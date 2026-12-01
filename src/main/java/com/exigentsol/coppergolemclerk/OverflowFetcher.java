@@ -136,7 +136,7 @@ final class OverflowFetcher {
         Set<HomeFinder.Pos> highHalves = null;
         for (BlockState state : HomeFinder.containersInRange(golem, Returns::isCopperChest)) {
             Inventory inventory = ((Container) state).getInventory();
-            if (!returns.hasPickable(inventory) || ChestLabels.noGolems(inventory, plugin)) {
+            if (!returns.mayWorkFrom(inventory)) {
                 continue;
             }
             Set<HomeFinder.Pos> halves = HomeFinder.halvesOf(inventory, state.getBlock());
@@ -181,6 +181,9 @@ final class OverflowFetcher {
                 continue; // other half of a double chest already checked
             }
             Inventory inventory = ((Container) state).getInventory();
+            if (inventory.isEmpty()) {
+                continue; // nothing to fetch: no need to read its signs
+            }
             Set<HomeFinder.Pos> halves = new HashSet<>();
             for (Block half : ChestLabels.blocksOf(inventory)) {
                 halves.add(HomeFinder.Pos.of(half));
@@ -192,7 +195,7 @@ final class OverflowFetcher {
             }
             ChestLabels.Labels labels = ChestLabels.of(inventory, plugin.groups(),
                     plugin.itemFrameLabels(), plugin.signLabels());
-            if (!labels.overflow() || labels.noGolems() || inventory.isEmpty()) {
+            if (!labels.overflow() || labels.noGolems()) {
                 continue;
             }
             if (HomeFinder.isLocked(state) || HomeFinder.cannotOpen(golem.getWorld(), state, halves)

@@ -310,4 +310,35 @@ class GolemCushionsPaperTest extends PaperTest {
         assertTrue(plugin.greetings().isVisiting(g.getUniqueId()));
         assertFalse(g.isInsideVehicle());
     }
+
+    // ---- cost
+
+    @Test
+    void containersAreOnlyLookedAtWithAFreeCushionNear() {
+        ScriptGolem g = golemAt(0, 0);
+        copperChest(4, 4);
+        longIdle(g);
+        assertEquals(0, chunkReads(this::tick), "no cushion: no scan");
+        CushionMock c = cushion(3, 0);
+        ScriptGolem other = golemAt(3, 0);
+        c.addPassenger(other);
+        map("workChecked").put(other.getUniqueId(), new long[] {System.currentTimeMillis(), 0});
+        map("nextCheck").clear();
+        assertEquals(0, chunkReads(cushions::tick), "only a taken one");
+        c.removePassenger(other);
+        other.remove();
+        assertTrue(chunkReads(this::tick) > 0);
+        assertTrue(cushions.isWalking(g.getUniqueId()));
+    }
+
+    @Test
+    void sortingWaitingStartsThe20SecondsAgain() {
+        ScriptGolem g = golemAt(0, 0);
+        cushion(3, 0);
+        copperChest(4, 4, item(Material.DIRT, 3));
+        longIdle(g);
+        tick();
+        assertFalse(cushions.isWalking(g.getUniqueId()));
+        assertFalse(map("idleSince").containsKey(g.getUniqueId()));
+    }
 }

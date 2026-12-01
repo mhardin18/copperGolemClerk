@@ -501,8 +501,26 @@ final class HomeFinder {
         }
         for (BlockState state : containersInRange(golem, HomeFinder::isDestination)) {
             Inventory inventory = ((Container) state).getInventory();
+            if (isLocked(state)) {
+                continue;
+            }
+            ChestLabels.Labels labels = matcher.labelsOf(inventory);
+            if (labels.overflow() && !labels.hasItemRules()) {
+                continue; // overflow chests are never a home
+            }
+            Set<Material> takes = EnumSet.noneOf(Material.class);
+            for (ItemStack item : candidates) {
+                if (!withHome.contains(item.getType()) && !refuses(state.getType(), item.getType())
+                        && matcher.classify(item, inventory, labels).kind().isHome()
+                        && ChestMatcher.hasRoom(item, inventory)) {
+                    takes.add(item.getType());
+                }
+            }
+            if (takes.isEmpty()) {
+                continue; // nothing here for it: before the dearer checks below
+            }
             Set<Pos> halves = halvesOf(inventory, state.getBlock());
-            if (cannotOpen(golem.getWorld(), state, halves) || isWaterlogged(golem.getWorld(), halves) || isLocked(state)
+            if (cannotOpen(golem.getWorld(), state, halves) || isWaterlogged(golem.getWorld(), halves)
                     || feedsCopperChest(golem.getWorld(), halves)
                     || (plugin.furnaceFeeding() && HopperLines.feedsFurnace(golem.getWorld(), halves))) {
                 continue;
@@ -511,17 +529,7 @@ final class HomeFinder {
                     && pluginRow(golem.getWorld(), halves) == Integer.MAX_VALUE) {
                 continue; // a barrel or shulker box, or a chest past vanilla's range, with nowhere to stand in reach of it
             }
-            ChestLabels.Labels labels = matcher.labelsOf(inventory);
-            if (labels.overflow() && !labels.hasItemRules()) {
-                continue; // overflow chests are never a home
-            }
-            for (ItemStack item : candidates) {
-                if (!withHome.contains(item.getType()) && !refuses(state.getType(), item.getType())
-                        && matcher.classify(item, inventory, labels).kind().isHome()
-                        && ChestMatcher.hasRoom(item, inventory)) {
-                    withHome.add(item.getType());
-                }
-            }
+            withHome.addAll(takes);
             if (withHome.size() == candidates.size()) {
                 break;
             }
@@ -550,7 +558,17 @@ final class HomeFinder {
             Inventory inventory = container.getInventory();
             Set<Pos> halves = halvesOf(inventory, block);
             seen.addAll(halves);
-            if (cannotOpen(world(golem), state, halves) || isWaterlogged(world(golem), halves) || isLocked(state)) {
+            if (isLocked(state) || refuses(state.getType(), held.getType())) {
+                continue; // it won't open; or a shulker box, which can't hold a shulker box
+            }
+            // Most chests aren't for this item: find that out before the dearer checks below (cats,
+            // hoppers, where a golem could stand).
+            ChestMatcher.Match match = matcher.classify(held, inventory);
+            ChestMatcher.Kind kind = match.kind();
+            if (!kind.isHome() && kind != ChestMatcher.Kind.OVERFLOW && kind != ChestMatcher.Kind.EMPTY) {
+                continue;
+            }
+            if (cannotOpen(world(golem), state, halves) || isWaterlogged(world(golem), halves)) {
                 continue; // it won't open, so it can't be anyone's destination
             }
             if (feedsCopperChest(world(golem), halves)) {
@@ -558,9 +576,6 @@ final class HomeFinder {
             }
             if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world(golem), halves)) {
                 continue; // feeds a smelter through hoppers: only furnace feeding puts things in it
-            }
-            if (refuses(state.getType(), held.getType())) {
-                continue; // a shulker box can't hold a shulker box
             }
 
             if (!isVanillaTarget(state.getType())) {
@@ -583,8 +598,6 @@ final class HomeFinder {
                 }
             }
 
-            ChestMatcher.Match match = matcher.classify(held, inventory);
-            ChestMatcher.Kind kind = match.kind();
             if (plugin.fullChestAlerts()) {
                 alertIfFull(block, halves, inventory, kind, held);
             }

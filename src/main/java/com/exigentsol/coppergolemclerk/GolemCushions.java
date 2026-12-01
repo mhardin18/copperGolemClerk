@@ -1,6 +1,8 @@
 package com.exigentsol.coppergolemclerk;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -28,7 +30,8 @@ import org.bukkit.persistence.PersistentDataType;
  *
  * Cost: the "nothing to do" check reads every container in range, so the answer about
  * sorting waiting nearby is kept for WORK_CHECK_MILLIS (the cheap checks, like holding an
- * item, are made every time). A seated golem gets up within 2 seconds of work appearing.
+ * item, are made every time), and it's only asked for a golem that is seated, on its way to
+ * a cushion, or has a free one in range. A seated golem gets up within 2 seconds of work appearing.
  *
  * Standing up: vanilla's AI does nothing while a golem sits (it would sit for ever), so the
  * plugin gets it up. Every plugin job walks through PluginPaths.moveTo, which stands a seated
@@ -113,7 +116,10 @@ final class GolemCushions {
                     continue;
                 }
                 unmark(golem); // got off some other way (the cushion broke, a job stood it up)
-                if (!idle(golem, now) || greetings.isBusy(id)) {
+                // Looking for sorting to do reads every container in range, so a golem that is
+                // just standing about isn't asked until there's a cushion for it (maybeStart).
+                boolean busy = walks.containsKey(id) ? !idle(golem, now) : greetings.occupied(golem);
+                if (busy || greetings.isBusy(id)) {
                     walks.remove(id); // work first, then greetings: they've taken over its pathfinder
                     idleSince.remove(id);
                     continue;
@@ -167,18 +173,28 @@ final class GolemCushions {
             return; // vanilla plans no path for a mob in the air
         }
         Location at = golem.getLocation();
+        List<Cushion> cushions = new ArrayList<>();
+        for (Entity e : golem.getNearbyEntities(RANGE, RANGE_UP_DOWN, RANGE)) {
+            if (e instanceof Cushion cushion && free(cushion, golem.getUniqueId())
+                    && Math.abs(cushion.getLocation().getY() - at.getY()) <= RANGE_UP_DOWN) {
+                cushions.add(cushion);
+            }
+        }
+        if (cushions.isEmpty()) {
+            return;
+        }
+        if (!idle(golem, now)) {
+            idleSince.remove(golem.getUniqueId()); // sorting to do: its 20 seconds start again
+            return;
+        }
         Location anchor = greetings.workAnchor(golem);
         Cushion best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (Entity e : golem.getNearbyEntities(RANGE, RANGE_UP_DOWN, RANGE)) {
-            if (e instanceof Cushion cushion && free(cushion, golem.getUniqueId())
-                    && Math.abs(cushion.getLocation().getY() - at.getY()) <= RANGE_UP_DOWN
-                    && flat(cushion.getLocation(), anchor) <= LEASH) {
-                double d = cushion.getLocation().distanceSquared(at);
-                if (d < bestDistance) {
-                    bestDistance = d;
-                    best = cushion;
-                }
+        for (Cushion cushion : cushions) {
+            double d = cushion.getLocation().distanceSquared(at);
+            if (d < bestDistance && flat(cushion.getLocation(), anchor) <= LEASH) {
+                bestDistance = d;
+                best = cushion;
             }
         }
         if (best == null) {

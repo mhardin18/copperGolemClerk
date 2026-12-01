@@ -115,6 +115,22 @@ abstract class PaperTest {
         return found;
     }
 
+    /** How many times chunks' block entities are read while this runs: the cost of looking for containers. */
+    int chunkReads(Runnable work) {
+        var real = HomeFinder.blockEntities;
+        int[] reads = {0};
+        HomeFinder.blockEntities = chunk -> {
+            reads[0]++;
+            return real.apply(chunk);
+        };
+        try {
+            work.run();
+        } finally {
+            HomeFinder.blockEntities = real;
+        }
+        return reads[0];
+    }
+
     Block block(int x, int z) {
         return world.getBlockAt(x, FLOOR, z);
     }

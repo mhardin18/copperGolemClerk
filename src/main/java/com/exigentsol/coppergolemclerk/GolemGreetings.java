@@ -1,7 +1,9 @@
 package com.exigentsol.coppergolemclerk;
 
 import com.destroystokyo.paper.entity.Pathfinder;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -162,7 +164,7 @@ final class GolemGreetings {
     boolean sortingWaiting(CopperGolem golem) {
         for (BlockState state : HomeFinder.containersInRange(golem, Returns::isCopperChest)) {
             var inventory = ((Container) state).getInventory();
-            if (returns.hasPickable(inventory) && !ChestLabels.noGolems(inventory, plugin)) {
+            if (returns.mayWorkFrom(inventory)) {
                 return true; // there's sorting to do
             }
         }
@@ -170,21 +172,30 @@ final class GolemGreetings {
     }
 
     private void maybeStart(CopperGolem golem, long now) {
-        if (!idle(golem)) {
+        if (occupied(golem)) {
             return;
         }
+        // Cheapest first: most golems have no iron or snow golem near, and looking for sorting
+        // to do and for the golem's work place both read every container in range.
         Location at = golem.getLocation();
+        List<Mob> others = new ArrayList<>();
+        for (Entity e : golem.getNearbyEntities(RANGE, RANGE_UP_DOWN, RANGE)) {
+            if ((e instanceof IronGolem || e instanceof Snowman) && e.isValid() && !((Mob) e).isDead()
+                    && upDown(e.getLocation(), at) <= RANGE_UP_DOWN) {
+                others.add((Mob) e);
+            }
+        }
+        if (others.isEmpty() || sortingWaiting(golem)) {
+            return;
+        }
         Location anchor = workAnchor(golem);
         Mob nearest = null;
         double best = Double.MAX_VALUE;
-        for (Entity e : golem.getNearbyEntities(RANGE, RANGE_UP_DOWN, RANGE)) {
-            if ((e instanceof IronGolem || e instanceof Snowman) && e.isValid() && !((Mob) e).isDead()
-                    && upDown(e.getLocation(), at) <= RANGE_UP_DOWN && flat(e.getLocation(), anchor) <= LEASH) {
-                double d = e.getLocation().distanceSquared(at);
-                if (d < best) {
-                    best = d;
-                    nearest = (Mob) e;
-                }
+        for (Mob other : others) {
+            double d = other.getLocation().distanceSquared(at);
+            if (d < best && flat(other.getLocation(), anchor) <= LEASH) {
+                best = d;
+                nearest = other;
             }
         }
         if (nearest == null) {
@@ -283,11 +294,12 @@ final class GolemGreetings {
 
     /** Walking back to its work: until it's there, work turns up, or RETURN_FOR_MILLIS pass. */
     private void continueReturn(CopperGolem golem, Return back, long now) {
-        if (!idle(golem) || now - back.startedMillis() > RETURN_FOR_MILLIS
+        boolean idle = idle(golem);
+        if (!idle || now - back.startedMillis() > RETURN_FOR_MILLIS
                 || !back.to().getWorld().equals(golem.getWorld())
                 || flat(golem.getLocation(), back.to()) <= BACK_DISTANCE) {
             returning.remove(golem.getUniqueId());
-            if (idle(golem)) {
+            if (idle) {
                 golem.getPathfinder().stopPathfinding();
             }
             return;
