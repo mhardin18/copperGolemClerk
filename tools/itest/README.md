@@ -282,6 +282,9 @@ last one as `STATE ticks`, then `NOW STATE ticks` for any still going.
 Paper's pathfinder, as vanilla's wandering does. Coming from another plugin, the walk counts
 as the golem's own (not a CopperGolemClerk job), which the cauldron keep-away scenarios rely on.
 
+`/golemperf` records tick lengths, deliveries and profiles for `tools/perf` (see its README).
+It does nothing until `/golemperf on`.
+
 Build it with `./gradlew build` in `hooks/` and copy the jar to pluginDev's plugins
 folder. Without it the `conflicts`, `lids` and `gestures` suites, and the cauldron
 keep-away scenarios, are skipped.

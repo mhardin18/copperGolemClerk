@@ -48,6 +48,45 @@ def parse_mspt(text):
     return tuple(float(x) for x in nums[0])
 
 
+def parse_probe(text):
+    """GolemTestHooks' /golemperf read reply -> (tick lengths in ms, items delivered, ticks dropped), or None."""
+    m = re.search(r"ticks (\d+) delivered (\d+) dropped (\d+):([\d. \n]*)", strip_colours(text))
+    if not m:
+        return None
+    ticks = [float(x) for x in m.group(4).split()]
+    return (ticks, int(m.group(2)), int(m.group(3))) if len(ticks) == int(m.group(1)) else None
+
+
+def tick_stats(ticks):
+    """Median, p99 and worst tick, and how many took over 50 ms."""
+    if not ticks:
+        return {}
+    return {"ticks": len(ticks), "tick_median": round(statistics.median(ticks), 2),
+            "tick_mean": round(statistics.fmean(ticks), 2), "tick_p99": round(percentile(ticks, 99), 2),
+            "tick_max": round(max(ticks), 2), "ticks_over_50ms": sum(1 for t in ticks if t > 50)}
+
+
+PLUGIN_PACKAGE = "com.exigentsol.coppergolemclerk."
+
+
+def attribute(jfr_text):
+    """`jfr print --events jdk.ExecutionSample` -> (main-thread samples, those inside the plugin,
+    {method: samples} for the plugin's frame nearest the leaf, the same for its outermost frame).
+    Both matter: the first is where time goes, the second which feature asked for it."""
+    total = inside = 0
+    inner, outer = {}, {}
+    for event in jfr_text.split("jdk.ExecutionSample {")[1:]:
+        if not re.search(r'sampledThread = "Server thread"', event):
+            continue
+        total += 1
+        frames = re.findall(re.escape(PLUGIN_PACKAGE) + r"([\w$]+\.[\w$<>]+)", event.split("stackTrace = [", 1)[-1])
+        if frames:
+            inside += 1
+            inner[frames[0]] = inner.get(frames[0], 0) + 1
+            outer[frames[-1]] = outer.get(frames[-1], 0) + 1
+    return total, inside, inner, outer
+
+
 def parse_players(text):
     m = re.search(r"There are (\d+)", strip_colours(text))
     return int(m.group(1)) if m else None
@@ -164,8 +203,9 @@ def plan(tests, opts):
                 for n in opts["counts"]:
                     points.append({"test": "golems", "mode": mode, "params": {"golems": n}})
         elif test == "search":
-            if "vanilla" in opts["modes"]:
-                points.append({"test": "search", "mode": "vanilla", "params": {"golems": opts["search_golems"], "distance": 32}})
+            for mode in ("vanilla", "nojar"):
+                if mode in opts["modes"]:
+                    points.append({"test": "search", "mode": mode, "params": {"golems": opts["search_golems"], "distance": 32}})
             if "plugin" in opts["modes"]:
                 for d in opts["distances"]:
                     points.append({"test": "search", "mode": "plugin", "params": {"golems": opts["search_golems"], "distance": d}})
@@ -174,6 +214,21 @@ def plan(tests, opts):
                 for d in opts["cauldron_distances"]:
                     points.append({"test": "cauldrons", "mode": "plugin",
                                    "params": {"golems": opts["search_golems"], "distance": d, "cauldrons": cauldrons}})
+        elif test == "idle":
+            # Golems with nothing to sort beside a big storage room: what standing about costs.
+            for mode in opts["modes"]:
+                for d in (opts["distances"] if mode == "plugin" else [32]):
+                    points.append({"test": "idle", "mode": mode, "params": {"golems": opts["search_golems"], "distance": d}})
+        elif test == "mobs":
+            # No golems at all: what having the plugin costs a server with ordinary mobs.
+            for mode in opts["modes"]:
+                for avoid in ((True, False) if mode == "plugin" else (True,)):
+                    points.append({"test": "mobs", "mode": mode, "params": {"mobs": opts["mobs"], "avoid_cauldrons": avoid}})
+        elif test == "labels":
+            # A working storage room: survival's settings, labelled chests and furnaces.
+            for mode in opts["modes"]:
+                points.append({"test": "labels", "mode": mode,
+                               "params": {"golems": opts["search_golems"], "distance": 64 if mode == "plugin" else 32}})
         elif test == "chests":
             points.append({"test": "chests", "mode": "plugin", "params": {}})
         elif test == "soak":
@@ -184,7 +239,7 @@ def plan(tests, opts):
 
 
 # How long the one-off builds take (a guess, seconds): the first run also generates chunks.
-BUILD_SECONDS = {"golems": 60, "search": 120, "cauldrons": 90}
+BUILD_SECONDS = {"golems": 60, "search": 120, "cauldrons": 90, "idle": 60, "mobs": 30, "labels": 90}
 CHESTS_SECONDS = 11 * 60  # the two itest perf scenarios, with their setup
 
 
@@ -199,7 +254,7 @@ def estimate_seconds(points, opts):
         elif p["test"] == "soak":
             total += SETUP_SECONDS + opts["warmup"] + p["params"]["minutes"] * 60
         else:
-            total += (SETUP_SECONDS + opts["warmup"] + opts["measure"]) * opts["reps"]
+            total += (SETUP_SECONDS + opts["warmup"] + opts["measure"]) * opts["reps"] + opts.get("jfr", 0)
     return total
 
 
@@ -210,6 +265,27 @@ def key(point):
 def label(point):
     params = ", ".join(f"{k} {v}" for k, v in point["params"].items())
     return f"{point['test']} [{point['mode']}]" + (f" {params}" if params else "")
+
+
+def against(points, reference):
+    """Rows (label, ms with the jar removed, ms now, added, p99 added, delivered/min then, now) for
+    points whose scene a run without the plugin (mode nojar) also measured. The plugin's own
+    settings don't exist there, so search-distance and avoid-cauldrons are left out of the match."""
+    def scene(p):
+        return p["test"], tuple(sorted((k, v) for k, v in p["params"].items() if k not in ("distance", "avoid_cauldrons")))
+
+    def ok(p):
+        return p.get("summary", {}).get("tick_mean") is not None
+    base = {scene(p): p["summary"] for p in reference if p["mode"] == "nojar" and ok(p)}
+    rows = []
+    for p in points:
+        b = base.get(scene(p))
+        if b is None or p["mode"] == "nojar" or not ok(p):
+            continue
+        s = p["summary"]
+        rows.append((label(p), b["tick_mean"], s["tick_mean"], round(s["tick_mean"] - b["tick_mean"], 2),
+                     round(s["tick_p99"] - b["tick_p99"], 2), b.get("delivered_per_min"), s.get("delivered_per_min")))
+    return rows
 
 
 def compare(old, new):
