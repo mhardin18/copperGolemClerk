@@ -834,4 +834,80 @@ class SortListenerMorePaperTest extends PaperTest {
         server.getScheduler().performTicks(20 * 60 + 1);
         assertFalse(searches.containsKey(gone), "pruned after ten minutes, and forgotten by the second timer anyway");
     }
+
+    // ---- cheap checks first: the same answers
+
+    @Test
+    void noGolemsHoldsInEveryCaseVanillaWouldOtherwiseBeLetThrough() throws Exception {
+        Block none = chest(4, 0);
+        sign(none, "[No Golems]");
+        assertFalse(validate(golemAt(0, 0, item(LOG, 2)), none), "nothing in range takes it: no steering");
+        setting("prefer-matching-chests", "false");
+        assertFalse(validate(golemAt(0, 2, item(LOG, 2)), none), "steering is off");
+        setting("prefer-matching-chests", "true");
+        fixedSteps(1);
+        ScriptGolem late = golemAt(0, 4, item(LOG, 2));
+        listener.homes().track(late, LOG);
+        activeMillis().put(late.getUniqueId(), 3_500L); // the vanilla step
+        assertNull(listener.homes().homesFor(late, item(LOG, 2)));
+        assertFalse(validate(late, none), "past the timeouts");
+        assertTrue(validate(late, chest(8, 0)));
+    }
+
+    @Test
+    void aNoGolemsSignCountsAtOnceEvenWhileTheSearchIsRemembered() {
+        Block c = chest(4, 0);
+        sign(c, "[logs]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 2));
+        assertTrue(validate(g, c)); // the answer is kept for a second
+        sign(c, "[logs]", "[No Golems]");
+        assertFalse(validate(g, c));
+    }
+
+    @Test
+    void aHighChestThatDoesntTakeTheItemIsStillRefusedWhenNothingDoes() throws Exception {
+        setting("deliver-reach", "4");
+        fixedSteps(30); // else a search with no home goes straight to the vanilla step
+        Block up = container(4, FLOOR + 3, 0, Material.CHEST);
+        sign(up, "[stone]");
+        Block low = chest(8, 0);
+        sign(low, "[stone]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 2));
+        assertFalse(validate(g, up), "vanilla can't open it");
+        assertTrue(validate(g, low), "vanilla may look");
+        setting("deliver-reach", "2");
+        assertTrue(validate(golemAt(0, 2, item(LOG, 2)), up), "deliver-reach off: vanilla's business");
+    }
+
+    @Test
+    void itemsInANoGolemsCopperChestAreNotMoved() {
+        Block c = copperChest(4, 0, item(Material.DIRT, 1), item(LOG, 1));
+        sign(c, "[No Golems]");
+        listener.returns().markHomeless(inv(c), Material.DIRT);
+        assertFalse(validate(golemAt(0, 0, null), c));
+        assertEquals(Material.DIRT, inv(c).getItem(0).getType());
+    }
+
+    @Test
+    void whereAGolemCouldStandIsOnlyWorkedOutForChestsThatTakeTheItem() {
+        setting("deliver-reach", "4");
+        for (int x = 4; x <= 24; x += 4) {
+            chest(x, 0, item(Material.STONE, 1));
+        }
+        Block logs = chest(0, 4);
+        sign(logs, "[logs]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 2));
+        var real = GolemTraffic.passable;
+        java.util.Set<Integer> columns = new java.util.HashSet<>();
+        GolemTraffic.passable = b -> {
+            columns.add(b.getX());
+            return real.test(b);
+        };
+        try {
+            assertEquals(Set.of(pos(logs)), listener.homes().homesFor(g, item(LOG, 2)).matching());
+        } finally {
+            GolemTraffic.passable = real;
+        }
+        assertTrue(columns.stream().allMatch(x -> Math.abs(x) <= 1), "only beside the [logs] chest: " + columns);
+    }
 }

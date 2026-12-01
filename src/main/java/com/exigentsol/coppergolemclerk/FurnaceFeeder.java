@@ -721,6 +721,9 @@ final class FurnaceFeeder {
                 continue;
             }
             Inventory inventory = container.getInventory();
+            if (inventory.isEmpty()) {
+                continue; // nothing to cook in it: no need to read its signs
+            }
             ChestLabels.Labels labels = labelsOf(inventory);
             if (!labels.supply() || labels.noGolems() || !claimAllows(golem, state.getBlock())) {
                 continue;
@@ -889,8 +892,11 @@ final class FurnaceFeeder {
                 continue;
             }
             Inventory inventory = container.getInventory();
+            if (!inventory.contains(type)) {
+                continue; // before reading its signs
+            }
             ChestLabels.Labels labels = ChestLabels.of(inventory, plugin.groups(), false, plugin.signLabels());
-            if (!labels.fuel() || labels.noGolems() || !inventory.contains(type)
+            if (!labels.fuel() || labels.noGolems()
                     || (Returns.isCopperChest(state.getType()) && !returns.mayTake(inventory, type))
                     || (golem != null && !claimAllows(golem, state.getBlock()))) {
                 continue;
@@ -1178,9 +1184,11 @@ final class FurnaceFeeder {
 
     /** True if the block is still a furnace golems may feed this item to (ignoring whether it has room). */
     private boolean stillTakes(Block block, ItemStack held) {
-        return block.getState(false) instanceof Furnace f && !HomeFinder.isLocked(f)
-                && !labelsOf(f.getInventory()).noGolems() && labelsOf(f.getInventory()).accepts(held.getType())
-                && canSmelt(f.getType(), held.getType());
+        if (!(block.getState(false) instanceof Furnace f) || HomeFinder.isLocked(f) || !canSmelt(f.getType(), held.getType())) {
+            return false;
+        }
+        ChestLabels.Labels labels = labelsOf(f.getInventory());
+        return !labels.noGolems() && labels.accepts(held.getType());
     }
 
     /** How many of this item the furnaces' input slots can still take, in all. */

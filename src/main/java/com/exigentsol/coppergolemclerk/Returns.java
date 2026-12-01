@@ -247,11 +247,20 @@ final class Returns {
 
     /** True if this copper chest has an item a golem would take (not empty, not only homeless). */
     boolean hasPickable(Inventory inventory) {
+        return !inventory.isEmpty() && hasPickable(inventory, ChestLabels.filterOf(inventory, plugin));
+    }
+
+    /** hasPickable, and no [No Golems] sign. Reads the signs once, and not at all for an empty chest. */
+    boolean mayWorkFrom(Inventory inventory) {
         if (inventory.isEmpty()) {
             return false;
         }
+        ChestLabels.Labels labels = ChestLabels.filterOf(inventory, plugin);
+        return !labels.noGolems() && hasPickable(inventory, labels);
+    }
+
+    private boolean hasPickable(Inventory inventory, ChestLabels.Labels filter) {
         Map<Kind, Long> marks = marksFor(inventory);
-        ChestLabels.Labels filter = ChestLabels.filterOf(inventory, plugin);
         for (ItemStack stack : inventory.getStorageContents()) {
             if (stack != null && !stack.isEmpty() && !marks.containsKey(Kind.of(stack))
                     && filter.mayTake(stack.getType())) {

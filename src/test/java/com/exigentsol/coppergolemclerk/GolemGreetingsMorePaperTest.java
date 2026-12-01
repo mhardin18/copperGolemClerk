@@ -511,4 +511,29 @@ class GolemGreetingsMorePaperTest extends PaperTest {
         assertTrue(map("returning").isEmpty());
         assertTrue(map("visits").isEmpty());
     }
+
+    // ---- cost
+
+    @Test
+    void containersAreOnlyLookedAtWithAnIronOrSnowGolemNear() {
+        ScriptGolem g = golemAt(0, 0);
+        copperChest(6, 6, item(Material.DIRT, 3));
+        assertEquals(0, chunkReads(this::tick), "nobody to greet: no scan");
+        iron(5, 0);
+        map("nextCheck").clear();
+        assertTrue(chunkReads(this::tick) > 0);
+        assertFalse(visiting(g), "there's sorting to do");
+    }
+
+    @Test
+    void aNearerGolemAwayFromWorkDoesntHideOneNearIt() {
+        ScriptGolem g = golemAt(0, 0);
+        plugin.rescue().noteHome(g, copperChest(14, 0));
+        iron(-4, 0); // nearest, but 18 from its chest
+        ScriptGolem.Iron other = iron(8, 0);
+        map("nextCheck").clear();
+        tick();
+        assertTrue(visiting(g));
+        assertTrue(map("visits").get(g.getUniqueId()).toString().contains(other.getUniqueId().toString()));
+    }
 }
