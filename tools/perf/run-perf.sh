@@ -1,12 +1,14 @@
 #!/bin/bash
 # Performance tests on pluginDev: build, deploy, (re)start the server, run tools/perf/perf.py.
-#   tools/perf/run-perf.sh all                       # ~3.5 h: baseline, golems, search, cauldrons, chests
+#   tools/perf/run-perf.sh all                       # ~5 h: everything except the soak
 #   tools/perf/run-perf.sh soak                      # ~1 h: 100 golems for 60 minutes
 #   tools/perf/run-perf.sh golems --counts 0,100 --modes plugin --reps 1   # perf.py options pass through
 #   tools/perf/run-perf.sh --no-deploy search        # the jar pluginDev already has
 #   tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0
 #                                                    # an older version, built from that tag; this
 #                                                    # tree's jar is put back afterwards
+#   tools/perf/run-perf.sh --no-plugin quick         # with CopperGolemClerk's jar taken out of pluginDev
+#                                                    # (put back afterwards): what the plugin really adds
 #   python3 -I tools/perf/perf.py --estimate all     # what a run would do, and how long, without running it
 # Results: ~/claude/perf-results/<time>-<label>/ (summary.md, results.json); latest -> the newest.
 # Compare with an earlier run: add --compare ~/claude/perf-results/<that run>.
@@ -19,11 +21,14 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 deploy=1
 ref=""
+noplugin=0
+PLUGINS=/opt/minecraft/pluginDev/plugins
 case "${1:-}" in
     --no-deploy) deploy=0; shift ;;
     --ref) ref=${2:?--ref needs a git ref}; shift 2 ;;
+    --no-plugin) noplugin=1; shift ;;
 esac
-[ $# -gt 0 ] || { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 log() { echo "[$(date +%T)] $*"; }
 
@@ -56,7 +61,30 @@ was_running=0
 systemctl is-active --quiet mcd && was_running=1
 here="$(git rev-parse --abbrev-ref HEAD) @ $(git rev-parse --short HEAD)"
 PERF_REF="jar as deployed"
-if [ -n "$ref" ]; then
+# The probe (/golemperf) the numbers come from: this tree's, whatever plugin version is measured.
+(cd tools/itest/hooks && ./gradlew -q build) && install -m 664 tools/itest/hooks/build/libs/GolemTestHooks-1.0.0.jar "$PLUGINS/" \
+    || { log "couldn't build or install GolemTestHooks"; exit 1; }
+
+# --no-plugin: the jar waits beside the plugins folder, and goes back however the run ends.
+aside=/opt/minecraft/pluginDev/perf-aside
+put_back() {
+    [ -d "$aside" ] || return 0
+    if ls "$PLUGINS"/CopperGolemClerk-*.jar >/dev/null 2>&1; then
+        rm -f "$aside"/CopperGolemClerk-*.jar && rmdir "$aside"  # one was deployed since: never put an older one over it
+        return 0
+    fi
+    mv "$aside"/CopperGolemClerk-*.jar "$PLUGINS/" && rmdir "$aside" && log "CopperGolemClerk's jar is back in pluginDev"
+}
+put_back  # left by a run that was killed
+
+if [ $noplugin = 1 ]; then
+    mkdir "$aside" || exit 1
+    trap put_back EXIT
+    mv "$PLUGINS"/CopperGolemClerk-*.jar "$aside/" || { log "no CopperGolemClerk jar to take out"; exit 1; }
+    PERF_REF="jar removed"
+    export PERF_NO_PLUGIN=1
+    restart || exit 1
+elif [ -n "$ref" ]; then
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/cgc-perf-ref.XXXXXX")
     log "building $ref"
     git worktree add -q --detach "$tmp/src" "$ref" || { log "no such ref: $ref"; exit 1; }
@@ -84,7 +112,7 @@ restore_governor() {
 }
 if [ "$governor" = schedutil ] && sudo -n /usr/bin/cpupower frequency-set -g performance >/dev/null; then
     log "CPU set to full speed (performance) for the run"
-    trap restore_governor EXIT
+    trap 'restore_governor; put_back' EXIT
     export PERF_GOVERNOR=performance
 else
     log "CPU left at ${governor:-unknown} (couldn't switch to performance): clock speeds will follow the load"
@@ -95,7 +123,11 @@ log "running: perf.py $*"
 PERF_REF="$PERF_REF" python3 -I tools/perf/perf.py "$@"
 status=$?
 restore_governor
+put_back
 trap - EXIT
+if [ $noplugin = 1 ] && [ $was_running = 1 ]; then
+    restart
+fi
 
 if [ -n "$ref" ]; then
     log "putting this tree's jar ($here) back on pluginDev"

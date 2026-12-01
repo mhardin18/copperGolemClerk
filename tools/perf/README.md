@@ -6,7 +6,7 @@ They are separate from the in-game tests in `tools/itest`. Those check what gole
 these measure what it costs. Both use pluginDev, so they can't run at the same time.
 
 ```
-tools/perf/run-perf.sh all                 # ~3.5 h: everything except the soak
+tools/perf/run-perf.sh all                 # ~5 h: everything except the soak
 tools/perf/run-perf.sh soak                # ~1 h
 tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0   # an older version
 python3 -I tools/perf/perf.py --estimate all   # what a run would do and how long, without running it
@@ -27,6 +27,27 @@ To keep a run going after you log out:
 ```
 nohup tools/perf/run-perf.sh all >/dev/null 2>&1 &
 ```
+
+## With the plugin removed
+
+`disabled-worlds` (the `vanilla` points) only stops the plugin working in that world: its
+listeners and timers still run. To see what the plugin really adds, take its jar out:
+
+```
+tools/perf/run-perf.sh --no-plugin quick --label nojar
+tools/perf/run-perf.sh quick --jfr 60 --no-plugin-run ~/claude/perf-results/<the run above>
+```
+
+`--no-plugin` moves the jar to `/opt/minecraft/pluginDev/perf-aside`, restarts pluginDev, runs
+the points as `nojar` and puts the jar back. If the run is killed, the next `run-perf.sh` puts
+it back first (unless a newer jar has been deployed). `--no-plugin-run` adds a table of what
+the plugin adds. Points are matched by scene, ignoring `search-distance` and `avoid-cauldrons`.
+
+## Profiles
+
+`--jfr SECONDS` profiles each point with Java Flight Recorder, after its samples so they aren't
+slowed. The summary lists the plugin methods the main thread was in: the one nearest the work,
+and the outermost one (which feature asked). The `.jfr` files are kept with the results.
 
 ## CPU speed
 
@@ -53,10 +74,13 @@ setting was in use.
 | `golems` | 0, 20, 50, 100, 150 and 200 golems sorting, with the plugin and with it off for the world (`disabled-worlds`) | 12 | 1 h 45 min |
 | `search` | 20 golems sorting among 1,849 chests they can't reach, out to 128 blocks: the plugin off, then `search-distance` 32, 64, 96, 128 | 5 | 50 min |
 | `cauldrons` | 20 idle golems with an empty bucket in a `[Fuel]` chest, at `search-distance` 32 and 128, without and then with an empty cauldron in every chunk out to 128 blocks | 4 | 40 min |
+| `idle` | 20 golems with nothing to sort beside 1,849 chests, plugin off and at each `search-distance` | 5 | 45 min |
+| `mobs` | 300 cows and no golems: `avoid-cauldrons` on, off, and the plugin off | 3 | 27 min |
+| `labels` | 20 golems sorting among 441 labelled chests and 8 labelled furnaces, `search-distance` 64, `deliver-reach` 4 | 2 | 18 min |
 | `chests` | the itest `perf` suite (`many-chests-tick-time`, `many-idle-golems-scan`): pass or fail | 1 | 11 min |
 | `soak` | 100 golems sorting for 60 minutes: whether tick time or memory creeps up | 1 | 1 h |
 
-`all` is the first five. The times are estimates (`--estimate` works them out for any
+`all` is everything but `soak`. `quick` is `baseline`, `golems` (0 and 200), `search`, `idle`, `mobs` and `labels`. The times are estimates (`--estimate` works them out for any
 options). The first run also generates the chunks the perf area uses.
 
 ### The golems' work
@@ -95,7 +119,11 @@ Each test loads the same chunks for all its points, so points within a test comp
 fairly. `golems` loads only the units' area. `search` and `cauldrons` load everything out
 to 144 blocks.
 
-Each sample records:
+Each sample records (the first two from `/golemperf` in GolemTestHooks, which `run-perf.sh`
+builds and installs):
+
+- every tick's length, so the summary has the p99 and the worst tick, which averages hide
+- items that left golems' hands, so faster ticks from sorting less show up
 
 - Paper's `/mspt` average over the last 5 seconds (the main number), and its maximum.
 - The CPU's package temperature, its fastest core's clock speed, and the host's load. Idle

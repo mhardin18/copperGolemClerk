@@ -53,11 +53,17 @@ public final class GolemTestHooks extends JavaPlugin implements Listener {
     private final Map<String, List<String>> ended = new HashMap<>();
     private final Map<UUID, Stretch> states = new HashMap<>();
     private long tick;
+    private final PerfProbe perf = new PerfProbe(this);
 
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::noteStates, 1, 1);
+    }
+
+    @Override
+    public void onDisable() {
+        perf.stop();
     }
 
     private void noteStates() {
@@ -139,6 +145,10 @@ public final class GolemTestHooks extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("golemperf")) {
+            sender.sendMessage(perf.command(args));
+            return true;
+        }
         if (command.getName().equals("golemwalk")) {
             return walk(sender, args);
         }

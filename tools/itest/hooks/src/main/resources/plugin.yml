@@ -13,6 +13,11 @@ commands:
   golemwalk:
     description: Test-only. Sends the copper golems in a box to a spot through Paper's pathfinder, as vanilla's wandering does.
     permission: golemtesthooks.lids
+  golemperf:
+    description: Test-only. Records tick lengths, deliveries and Java Flight Recorder profiles for tools/perf.
+    permission: golemtesthooks.perf
 permissions:
+  golemtesthooks.perf:
+    default: op
   golemtesthooks.lids:
     default: op
