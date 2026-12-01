@@ -109,6 +109,9 @@ groups:
   fireworks:
     - FIREWORK_ROCKET
     - FIREWORK_STAR
+  # Fish (6 items)
+  fish:
+    - "#minecraft:fishes"
   # Food (38 items)
   food:
     - "#minecraft:fishes"

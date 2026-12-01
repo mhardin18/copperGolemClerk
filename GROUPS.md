@@ -107,7 +107,7 @@ restart). A new one with the built-in groups and no aliases is written. Your set
 Only a fresh `groups.yml` gets these. See
 [What upgrading does to your groups](#what-upgrading-does-to-your-groups).
 
-### 3.3.0: 57 groups
+### 3.3.0: 58 groups
 
 - The groups and aliases moved from `config.yml` to their own file, `groups.yml`
   ([details](#groups-have-their-own-file-330)). Moving them doesn't change any group.
@@ -115,6 +115,9 @@ Only a fresh `groups.yml` gets these. See
   resin bricks (chiseled too) and resin brick slab, stairs and wall. The resin brick item
   moved there from `materials`; the blocks stay in `building` and the clump in `mob-drops`
   as well, but golems prefer `[resin]` (it has the fewest items).
+- New `fish` group with the 6 items in `#minecraft:fishes`: raw and cooked cod and salmon,
+  tropical fish and pufferfish. They stay in `food` as well, but golems prefer `[fish]` (it has
+  the fewest items). Fish buckets stay in `buckets`.
 - The nether brick item moved from `materials` to `nether`, next to the nether brick
   blocks. Before, golems took it to a `[materials]` chest and never to a `[nether]` one.
 
@@ -171,6 +174,7 @@ properties.
 | [`[books]`](#books) | `books` | Books & enchanting | 5 |
 | [`[maps]`](#maps) | `maps` | Maps & navigation | 23 |
 | [`[fireworks]`](#fireworks) | `fireworks` | Fireworks | 2 |
+| [`[fish]`](#fish) | `fish` | Fish | 6 |
 | [`[food]`](#food) | `food` | Food | 38 |
 | [`[seeds]`](#seeds) | `seeds` | Seeds | 7 |
 | [`[farming]`](#farming) | `farming` | Crops & farming | 14 |
@@ -314,6 +318,18 @@ Entries: `FIREWORK_ROCKET`, `FIREWORK_STAR`
 <details><summary>Items</summary>
 
 firework rocket, firework star
+
+</details>
+
+### fish
+
+`[fish]`: Fish, 6 items.
+
+Entries: `#minecraft:fishes`
+
+<details><summary>Items</summary>
+
+cod, cooked cod, cooked salmon, pufferfish, salmon, tropical fish
 
 </details>
 
