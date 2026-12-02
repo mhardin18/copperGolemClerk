@@ -46,6 +46,7 @@ final class OverflowFetcher {
     }
 
     private static final long CHECK_EVERY_MILLIS = 5_000;
+    private static final int CHECK_EVERY_TICKS = 100;
     private static final long WAIT_AFTER_GIVING_UP_MILLIS = 60_000;
     private static final double REACH = 2.0;
     /** Mob.setGuaranteedDrop's value: above 1.0 marks the item as the mob's own, as vanilla golems do on pickup. */
@@ -81,12 +82,17 @@ final class OverflowFetcher {
         return fetch == null ? null : fetch.type();
     }
 
-    /** Runs every second. */
+    /** Every managed golem that isn't fetching, as of the last tick(): the ones startChecks() picks from. */
+    private final List<CopperGolem> waiting = new ArrayList<>();
+
+    /** Runs every second: continues the fetches under way and notes the other golems for {@link #startChecks}. */
     void tick() {
         if (!plugin.fetchFromOverflow() && plugin.takeReach() <= Reach.VANILLA && !plugin.furnaceFeeding()) {
             stopAll();
+            waiting.clear();
             return;
         }
+        waiting.clear();
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
             for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
@@ -102,15 +108,39 @@ final class OverflowFetcher {
                 }
                 if (fetch != null) {
                     continueFetch(golem, fetch, now);
-                } else if (now >= nextCheck.getOrDefault(id, 0L)) {
-                    nextCheck.put(id, now + CHECK_EVERY_MILLIS);
-                    maybeStartFetch(golem, now);
+                } else {
+                    waiting.add(golem);
                 }
             }
         }
         // Forget golems that no longer exist.
         fetching.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
         nextCheck.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
+    }
+
+    /**
+     * Runs every tick: checks the golems that are due, longest overdue first. A check reads every
+     * container in range, so a tick takes one golem in CHECK_EVERY_TICKS (rounded up). Golems that
+     * came due together (a reload, a start-up) end up spread over the 5 s instead of sharing one long tick.
+     */
+    void startChecks() {
+        long now = System.currentTimeMillis();
+        int most = Math.ceilDiv(waiting.size(), CHECK_EVERY_TICKS);
+        List<CopperGolem> due = new ArrayList<>();
+        for (CopperGolem golem : waiting) {
+            if (golem.isValid() && now >= nextCheck.getOrDefault(golem.getUniqueId(), 0L)) {
+                due.add(golem);
+            }
+        }
+        due.sort(java.util.Comparator.comparingLong(g -> nextCheck.getOrDefault(g.getUniqueId(), 0L)));
+        for (CopperGolem golem : due.subList(0, Math.min(most, due.size()))) {
+            UUID id = golem.getUniqueId();
+            nextCheck.put(id, now + CHECK_EVERY_MILLIS);
+            if (!plugin.manages(golem)) {
+                continue; // changed since tick() listed it
+            }
+            maybeStartFetch(golem, now);
+        }
     }
 
     private void stopAll() {

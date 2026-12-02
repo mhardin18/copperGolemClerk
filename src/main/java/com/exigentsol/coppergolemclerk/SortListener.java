@@ -67,6 +67,7 @@ public final class SortListener implements Listener {
             returnHomelessItems();
         }, 20, 20);
         plugin.getServer().getScheduler().runTaskTimer(plugin, fetcher::tick, 40, 20);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, fetcher::startChecks, 40, 1);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::startPluginDeliveries, 40, 40);
         GolemTracer tracer = new GolemTracer(plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, tracer::tick, 20, 20);
