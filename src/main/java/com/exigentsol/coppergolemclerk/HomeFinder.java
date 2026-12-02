@@ -561,6 +561,13 @@ final class HomeFinder {
             if (isLocked(state) || refuses(state.getType(), held.getType())) {
                 continue; // it won't open; or a shulker box, which can't hold a shulker box
             }
+            // The hopper checks only look at the block below, unless there's a hopper: cheaper than reading labels.
+            if (feedsCopperChest(world(golem), halves)) {
+                continue; // an input chest for a copper chest: refilling it would loop items forever
+            }
+            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world(golem), halves)) {
+                continue; // feeds a smelter through hoppers: only furnace feeding puts things in it
+            }
             // Most chests aren't for this item: find that out before the dearer checks below (cats,
             // hoppers, where a golem could stand).
             ChestMatcher.Match match = matcher.classify(held, inventory);
@@ -571,13 +578,6 @@ final class HomeFinder {
             if (cannotOpen(world(golem), state, halves) || isWaterlogged(world(golem), halves)) {
                 continue; // it won't open, so it can't be anyone's destination
             }
-            if (feedsCopperChest(world(golem), halves)) {
-                continue; // an input chest for a copper chest: refilling it would loop items forever
-            }
-            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world(golem), halves)) {
-                continue; // feeds a smelter through hoppers: only furnace feeding puts things in it
-            }
-
             if (!isVanillaTarget(state.getType())) {
                 // A barrel or shulker box: vanilla golems never use them, so the plugin delivers.
                 if (pluginRow(world(golem), halves) == Integer.MAX_VALUE) {

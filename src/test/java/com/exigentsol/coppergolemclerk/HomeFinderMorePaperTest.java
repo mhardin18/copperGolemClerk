@@ -805,4 +805,33 @@ class HomeFinderMorePaperTest extends PaperTest {
         sign(box, "[blue shulker box]");
         assertNull(rival(me, item(Material.BLUE_SHULKER_BOX, 1), Set.of(pos(me)), 99));
     }
+
+    @Test
+    void aChestFeedingACopperChestIsDroppedBeforeItsLabelsAreRead() {
+        Block plain = chest(3, 0, new ItemStack(Material.STONE));
+        Block feeder = chest(-3, 0, new ItemStack(Material.STONE));
+        Block hopper = world.getBlockAt(-3, FLOOR - 1, 0);
+        hopper.setType(Material.HOPPER);
+        org.bukkit.block.data.type.Hopper data = (org.bukkit.block.data.type.Hopper) hopper.getBlockData();
+        data.setFacing(BlockFace.WEST);
+        hopper.setBlockData(data);
+        world.getBlockAt(-4, FLOOR - 1, 0).setType(Material.COPPER_CHEST);
+        ScriptGolem g = golemAt(0, 2, new ItemStack(LOG));
+        Map<Block, Integer> reads = new java.util.HashMap<>();
+        var real = ChestLabels.holderOf;
+        ChestLabels.holderOf = inv -> {
+            Location at = ChestLabels.locationOf.apply(inv);
+            if (at != null) {
+                reads.merge(at.getBlock(), 1, Integer::sum);
+            }
+            return real.apply(inv);
+        };
+        try {
+            assertFalse(homes().anyHomeFor(g, new ItemStack(LOG)));
+        } finally {
+            ChestLabels.holderOf = real;
+        }
+        assertTrue(reads.getOrDefault(plain, 0) > 0, "the plain chest is looked at: " + reads);
+        assertTrue(reads.getOrDefault(feeder, 0) < reads.get(plain), "the feeder's labels are never read: " + reads);
+    }
 }
