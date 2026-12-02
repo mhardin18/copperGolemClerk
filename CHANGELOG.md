@@ -35,6 +35,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A golem looks for sorting to do before saying hello or sitting down only when an iron or snow golem, or a free cushion, is actually near.
   - A golem carrying an item works out whether it could open and reach a chest only for chests that would take the item.
   - Signs are read after the cheap refusals when vanilla asks about a chest, once instead of twice per copper chest, and not at all for empty copper, `[Overflow]` and `[Furnace Supply]` chests.
+  - Idle golems look for something to fetch one after another, spread over 5 seconds. Before, golems that came due together all looked in the same tick, which made one long tick every 5 seconds. A golem may wait up to 5 seconds longer for its first check.
+  - With no labelled furnace in range, an idle golem no longer searches for fuel and items to cook.
   - **Cushions:** sorting to do only restarts a golem's 20 seconds of idling if it's seen when the golem is about to sit. It still never sits while there's sorting to do.
   - **Furnaces:** a golem holding an item for a furnace, or for a chest too high for vanilla, may set off for it even if the only chest near is a `[No Golems]` one. It still never uses that chest.
   - **High chests:** when no chest qualifies for an item, a chest too high for vanilla that is blocked or otherwise ruled out is now refused. Before, the golem could be let through to it.

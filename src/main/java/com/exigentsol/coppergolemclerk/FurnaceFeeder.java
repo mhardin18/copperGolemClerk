@@ -613,14 +613,18 @@ final class FurnaceFeeder {
             }
         }
         // 2b. An empty bucket waiting in a [Fuel] container and a lava cauldron full again: go and fill it.
-        Block bucketSource = fuelSource(golem, golem.getLocation(), Seats.riding(golem), Material.BUCKET);
-        if (bucketSource != null) {
-            Block full = lavaCauldron(golem);
-            if (full != null && claimAllows(golem, full)
+        // The cauldron first: looking for the bucket reads every container in range.
+        Block full = lavaCauldron(golem);
+        if (full != null) {
+            Block bucketSource = fuelSource(golem, golem.getLocation(), Seats.riding(golem), Material.BUCKET);
+            if (bucketSource != null && claimAllows(golem, full)
                     && !takenByOther(id, HomeFinder.Pos.of(full), Kind.BUCKET_FETCH, Kind.BUCKET_FILL)
                     && start(golem, Kind.BUCKET_FETCH, bucketSource, HomeFinder.Pos.of(full), Material.BUCKET, null, now)) {
                 return;
             }
+        }
+        if (furnaces.isEmpty()) {
+            return; // everything below is for a furnace
         }
         // 3. Fuel.
         Map<Material, Block> sources = null;

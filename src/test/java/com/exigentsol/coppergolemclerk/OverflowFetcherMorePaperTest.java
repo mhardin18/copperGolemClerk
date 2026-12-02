@@ -57,6 +57,14 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     }
 
     /** An [Overflow] chest at x,z holding these, and a [logs]/[dirt] home for them elsewhere. */
+    /** The fetcher's tick, then enough single-golem ticks for every golem in these tests to be checked. */
+    void check() {
+        fetcher().tick();
+        for (int i = 0; i < 3; i++) {
+            fetcher().startChecks();
+        }
+    }
+
     Block overflow(int x, int z, org.bukkit.inventory.ItemStack... items) {
         Block c = chest(x, z, items);
         sign(c, "[Overflow]");
@@ -82,13 +90,13 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 40));
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         assertEquals(Material.OAK_LOG, fetcher().fetchingType(g.getUniqueId()));
         assertEquals(1, g.moves.size());
         assertTrue(logged("is idle; fetching OAK_LOG from overflow chest at 3,64,0"), log.toString());
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(Material.OAK_LOG, g.getEquipment().getItemInMainHand().getType());
         assertEquals(16, g.getEquipment().getItemInMainHand().getAmount());
@@ -125,7 +133,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     PathGolem startFetching(Block of) {
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         return g;
     }
@@ -134,7 +142,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     void nothingToFetchWhenNoChestWantsIt() {
         overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "no [logs] chest anywhere");
         assertTrue(g.moves.isEmpty());
     }
@@ -146,7 +154,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("fetch-from-overflow", "false"));
         assertNull(setting("furnace-feeding", "false"));
         int stops = g.stops;
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(stops + 1, g.stops, "walk stopped");
     }
@@ -158,7 +166,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         g.remove();
         assertNull(setting("fetch-from-overflow", "false"));
         assertNull(setting("furnace-feeding", "false"));
-        fetcher().tick();
+        check();
         assertTrue(fetching().isEmpty());
     }
 
@@ -167,7 +175,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = startFetching(of);
         g.remove();
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertTrue(fetching().isEmpty());
         assertEquals(4, inv(of).getContents()[0].getAmount(), "nothing taken");
@@ -180,7 +188,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         setVanilla(g, true);
         int stops = g.stops;
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(stops + 1, g.stops);
         assertTrue(g.getEquipment().getItemInMainHand().isEmpty(), "a vanilla golem is left alone");
@@ -193,7 +201,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
         setVanilla(g, true);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -203,7 +211,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem g = startFetching(of);
         of.setType(Material.AIR);
         int stops = g.stops;
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(stops + 1, g.stops);
         assertTrue(nextCheckOf(g.getUniqueId()) - System.currentTimeMillis() <= 5_000, "retries after 5 s, not a minute");
@@ -214,7 +222,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = startFetching(of);
         inv(of).clear();
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertTrue(g.getEquipment().getItemInMainHand().isEmpty());
     }
@@ -225,13 +233,13 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         Block home = home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         for (int i = 0; i < 27; i++) {
             inv(home).addItem(item(Material.OAK_LOG, 64));
         }
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertTrue(g.getEquipment().getItemInMainHand().isEmpty(), "taking it would only mean carrying it back");
         assertTrue(logged("no longer has a home"), log.toString());
@@ -243,10 +251,10 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         Block home = home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         home.getRelative(org.bukkit.block.BlockFace.NORTH).setType(Material.AIR);
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "no [logs] label any more: no home");
         assertTrue(g.getEquipment().getItemInMainHand().isEmpty());
         assertEquals(4, inv(of).getItem(0).getAmount());
@@ -257,7 +265,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = startFetching(of);
         g.getEquipment().setItemInMainHand(item(Material.DIRT, 1));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(Material.DIRT, g.getEquipment().getItemInMainHand().getType());
         assertEquals(4, inv(of).getContents()[0].getAmount());
@@ -268,7 +276,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = startFetching(of);
         assertEquals(1, g.moves.size());
-        fetcher().tick();
+        check();
         assertEquals(2, g.moves.size(), "re-aimed at the chest");
         assertEquals(g.moves.get(0), g.moves.get(1));
         assertEquals(3.5, g.moves.get(0).getX(), 1.0, "a spot beside the chest");
@@ -281,13 +289,13 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem g = startFetching(of);
         stallClock(g.getUniqueId());
         int stops = g.stops;
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertEquals(stops + 1, g.stops);
         long wait = nextCheckOf(g.getUniqueId()) - System.currentTimeMillis();
         assertTrue(wait > 50_000 && wait <= 60_000, "waits about a minute: " + wait);
         assertTrue(logged("couldn't reach the overflow chest for OAK_LOG"), log.toString());
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "not retried straight away");
     }
 
@@ -299,7 +307,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
         g.reachable = l -> l.getZ() > 3;
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         assertTrue(g.lastMove().getZ() > 3);
         assertTrue(logged("no path to the overflow chest at 3,64,0"), "the nearer chest was skipped: " + log);
@@ -313,7 +321,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
         g.reachable = l -> false;
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertTrue(logged("has no path to the overflow chest at 3,64,0; skipping it"), log.toString());
     }
@@ -328,7 +336,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem a = pg(0, 0);
         PathGolem b = pg(0, 1);
         PathGolem c = pg(0, 2);
-        fetcher().tick();
+        check();
         long fetching = java.util.stream.Stream.of(a, b, c).filter(x -> fetcher().isFetching(x.getUniqueId())).count();
         assertEquals(2, fetching);
         // Which two of the three get the job depends on the order the server lists them: don't assume a.
@@ -352,7 +360,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem a = pg(0, 0);
         PathGolem b = pg(0, 1);
         PathGolem c = pg(0, 2);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(a.getUniqueId()) && fetcher().isFetching(b.getUniqueId())
                 && fetcher().isFetching(c.getUniqueId()));
     }
@@ -363,7 +371,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         PathGolem a = pg(0, 0);
         PathGolem b = pg(0, 1);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(a.getUniqueId()) ^ fetcher().isFetching(b.getUniqueId()));
     }
 
@@ -377,11 +385,11 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         hopper.setBlockData(data);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "3 logs < overflow-fetch-min (8), not waited long");
         inv(of).addItem(item(Material.OAK_LOG, 5));
         recheckNow();
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()), "8 logs are enough");
     }
 
@@ -395,11 +403,11 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         hopper.setBlockData(data);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertNull(setting("overflow-fetch-wait-seconds", "0"));
         recheckNow();
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()), "no waiting at all");
     }
 
@@ -413,7 +421,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         hopper.setBlockData(data);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         Field f = OverflowFetcher.class.getDeclaredField("waitingSince");
         f.setAccessible(true);
         assertEquals(1, ((Map<?, ?>) f.get(fetcher())).size());
@@ -427,7 +435,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
         plugin.sortListener().returns().markHomeless(inv(of), Material.OAK_LOG);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -439,7 +447,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
             inv(home).addItem(item(Material.OAK_LOG, 64));
         }
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -449,7 +457,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         sign(of, "[Overflow]", "[No Golems]");
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -459,7 +467,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         world.getBlockAt(3, FLOOR + 1, 0).setType(Material.STONE);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "vanilla couldn't open it, so neither can the plugin");
     }
 
@@ -468,7 +476,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         overflow(3, 0);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -478,7 +486,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         sign(of, "[Overflow]", "[logs]");
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -489,9 +497,9 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         inv(of).setItem(5, item(Material.OAK_LOG, 10));
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertEquals(16, g.getEquipment().getItemInMainHand().getAmount());
         assertNull(inv(of).getItem(0));
         assertEquals(4, inv(of).getItem(5).getAmount());
@@ -503,9 +511,9 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         home(-3, 0, "[logs]");
         assertNull(setting("carry-amount", "5"));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         g.teleport(new Location(world, 2.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertEquals(5, g.getEquipment().getItemInMainHand().getAmount());
         assertEquals(35, inv(of).getItem(0).getAmount());
     }
@@ -516,7 +524,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem g = startFetching(of);
         // pretend the chest's chunk went away
         world.unloadChunk(0, 0, false);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -526,7 +534,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem g = startFetching(of);
         org.mockbukkit.mockbukkit.world.WorldMock other = server.addSimpleWorld("other");
         g.teleport(new Location(other, 0.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -534,9 +542,9 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     void recentlyCheckedGolemIsNotRescanned() {
         overflow(3, 0, item(Material.OAK_LOG, 4));
         PathGolem g = pg(0, 0);
-        fetcher().tick(); // nothing: no home
+        check(); // nothing: no home
         home(-3, 0, "[logs]");
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "checked again only every 5 s");
     }
 
@@ -553,7 +561,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         b.setBlockData(db);
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -569,13 +577,13 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("take-reach", "4"));
         Block copper = highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         assertEquals(Material.DIRT, fetcher().fetchingType(g.getUniqueId()));
         assertEquals(FLOOR, g.lastMove().getBlockY());
         assertTrue(logged("taking DIRT from the copper chest at 2,67,0 (above vanilla's reach)"), log.toString());
         g.teleport(new Location(world, 1.5, FLOOR, 0.5)); // beside it: within reach (row 4)
-        fetcher().tick();
+        check();
         assertEquals(16, g.getEquipment().getItemInMainHand().getAmount());
         assertEquals(4, inv(copper).getItem(0).getAmount());
         assertTrue(logged("took 16 DIRT from copper chest at 2,67,0"), log.toString());
@@ -586,7 +594,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("take-reach", "4"));
         highCopper(2, 0, FLOOR + 4, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "row 5 > take-reach 4");
     }
 
@@ -594,7 +602,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     void highCopperChestWithTakeReachTwoIsVanillasBusiness() {
         highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -605,7 +613,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         overflow(0, 5, item(Material.OAK_LOG, 4));
         home(-3, 0, "[logs]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "sorting by vanilla comes before overflow fetching");
     }
 
@@ -615,7 +623,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
         g.reachable = l -> false;
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -625,7 +633,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block c = highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         plugin.sortListener().returns().markHomeless(inv(c), Material.DIRT);
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -635,7 +643,7 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         Block c = highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         sign(c, "[No Golems]");
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -645,9 +653,9 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("take-reach", "4"));
         highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         stallClock(g.getUniqueId());
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
         assertTrue(logged("couldn't reach the copper chest for DIRT"), log.toString());
     }
@@ -657,10 +665,10 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("take-reach", "4"));
         Block c = highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
         PathGolem g = pg(0, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         inv(c).clear();
-        fetcher().tick();
+        check();
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
@@ -670,11 +678,89 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertNull(setting("search-distance", "64"));
         Block c = copperChest(38, 0, item(Material.DIRT, 20));
         PathGolem g = pg(-12, 0);
-        fetcher().tick();
+        check();
         assertTrue(fetcher().isFetching(g.getUniqueId()));
         assertTrue(logged("past vanilla's range"), log.toString());
         g.teleport(new Location(world, 37.5, FLOOR, 0.5));
-        fetcher().tick();
+        check();
         assertEquals(Material.DIRT, g.getEquipment().getItemInMainHand().getType());
+    }
+
+    // ---- idle checks spread over ticks
+
+    @SuppressWarnings("unchecked")
+    Map<UUID, Long> nextChecks() throws ReflectiveOperationException {
+        Field f = OverflowFetcher.class.getDeclaredField("nextCheck");
+        f.setAccessible(true);
+        return (Map<UUID, Long>) f.get(fetcher());
+    }
+
+    @Test
+    void golemsDueTogetherAreCheckedInDifferentTicks() throws Exception {
+        pg(0, 0);
+        pg(0, 1);
+        pg(0, 2);
+        fetcher().tick();
+        assertEquals(0, nextChecks().size(), "tick() itself checks nobody");
+        for (int tick = 1; tick <= 3; tick++) {
+            fetcher().startChecks();
+            assertEquals(tick, nextChecks().size(), "one golem a tick");
+        }
+    }
+
+    @Test
+    void aTickTakesOneGolemInAHundredRoundedUp() throws Exception {
+        for (int i = 0; i < 101; i++) {
+            pg(0, 0);
+        }
+        fetcher().tick();
+        fetcher().startChecks();
+        assertEquals(2, nextChecks().size());
+    }
+
+    @Test
+    void theLongestOverdueGolemGoesFirst() throws Exception {
+        UUID a = pg(0, 0).getUniqueId();
+        UUID b = pg(0, 1).getUniqueId();
+        UUID c = pg(0, 2).getUniqueId();
+        long now = System.currentTimeMillis();
+        for (UUID oldest : java.util.List.of(b, c, a)) {
+            for (UUID id : java.util.List.of(a, b, c)) {
+                nextChecks().put(id, now - (id.equals(oldest) ? 2_000 : 1_000));
+            }
+            fetcher().tick();
+            fetcher().startChecks();
+            assertTrue(nextCheckOf(oldest) > now, "the one overdue longest");
+        }
+    }
+
+    @Test
+    void aGolemNotYetDueIsLeftAlone() throws Exception {
+        UUID a = pg(0, 0).getUniqueId();
+        long later = System.currentTimeMillis() + 60_000;
+        nextChecks().put(a, later);
+        check();
+        assertEquals(later, nextCheckOf(a));
+    }
+
+    @Test
+    void aGolemSwitchedToVanillaSinceTheListWasMadeIsNotSent() {
+        overflow(3, 0, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        fetcher().tick();
+        setVanilla(g, true);
+        fetcher().startChecks();
+        assertFalse(fetcher().isFetching(g.getUniqueId()));
+    }
+
+    @Test
+    void theServerStartsChecksOnItsOwn() {
+        overflow(3, 0, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        assertNull(setting("mode-markers", "false")); // their display entities need API the test server lacks
+        PathGolem g = pg(0, 0);
+        server.getScheduler().performTicks(45); // the fetcher's first tick is at 40, checks every tick from then
+        assertTrue(fetcher().isFetching(g.getUniqueId()));
     }
 }

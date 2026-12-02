@@ -216,6 +216,16 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         return n;
     }
 
+    // ---- nothing to do
+
+    @Test
+    void withNoFurnaceOnlyTheFurnaceSearchReadsContainers() {
+        int search = chunkReads(() -> HomeFinder.containersInRange(golem, t -> true));
+        furnace.setType(Material.AIR);
+        assertEquals(search, chunkReads(() -> feeder.findUpkeep(golem)), "one look for furnaces, nothing else");
+        assertNull(kind());
+    }
+
     // ---- items to cook
 
     @Test
