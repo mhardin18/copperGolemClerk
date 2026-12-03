@@ -107,9 +107,16 @@ final class HelpText {
                                     + " explanation from config.yml.",
                             "Item groups and group-aliases aren't included: see /cgc groups.")),
             new Entry("config", "/cgc config <setting> <value>", "/cgc config <setting> <value>",
-                    "Change a setting in config.yml.",
-                    List.of("Sets one setting in config.yml and applies it, like /cgc reload.",
-                            "default puts the default back.")),
+                    "Change one setting in config.yml, in game.",
+                    List.of("Changes one setting in config.yml and applies it at once, like /cgc reload.",
+                            "Only that line changes: other lines and comments stay. A setting missing from"
+                                    + " the file is added at the end.",
+                            "Values: true or false (on, off, yes, no work too), a whole number, or a list like"
+                                    + " coal, charcoal (none for an empty list).",
+                            "default puts the default back. /cgc config <setting> shows the setting.",
+                            "A value the plugin refuses (carry-amount 99) is put back, and you see the warning.",
+                            "A config.yml with a YAML mistake is left alone: fix it, then /cgc reload.",
+                            "Item groups and group-aliases are in groups.yml: edit that file.")),
             new Entry("groups", "/cgc groups [<group> | item <item>]", "/cgc groups [<group> | item <item>]",
                     "Your item groups compared with this version's built-in ones.",
                     List.of("Upgrading never changes the groups in groups.yml, so a server keeps the groups it started"

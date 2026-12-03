@@ -77,6 +77,7 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
 - **`/cgc golems`** finds every golem: where it is, what it's carrying and whether it's lost.
 - **`/cgc settings`** lists the settings that differ from the defaults, including old
   defaults an upgrade kept and misspelt settings.
+- **`/cgc config`** changes one setting from in game and applies it at once.
 - **`/cgc groups`** compares your item groups with the built-in ones and lists their
   problems, such as entries that match no item.
 - **Golem limits** (optional, off by default) cap how many golems in one claim use the
@@ -1163,6 +1164,7 @@ Everything else, and the forms with a position or `all`, is for admins
 - `/cgc reload`: reload `config.yml` and `groups.yml`. A mistake in either file changes nothing.
 - `/cgc version`: the installed version, and whether a newer release is out (checks now).
 - `/cgc settings`: the settings that differ from this version's defaults. See [`/cgc settings`](#cgc-settings).
+- `/cgc config <setting> <value>`: change one setting in `config.yml` and apply it. See [`/cgc config`](#cgc-config).
 - `/cgc groups`: your item groups compared with the built-in ones. See [`/cgc groups`](#cgc-groups).
 
 ### `/cgc check`
@@ -1274,6 +1276,30 @@ what differs, so you can spot settings worth a second look:
 `/cgc settings all` lists every setting. `/cgc settings <setting>` shows one, with its
 explanation from `config.yml`. Item groups and `group-aliases` aren't included: see
 [`/cgc groups`](#cgc-groups).
+
+### `/cgc config`
+
+For admins and the console. `/cgc config <setting> <value>` changes one setting in `config.yml`
+and applies it at once, like `/cgc reload`. Only that setting's line changes: other lines and
+comments stay, a comment at the end of the line stays, and a setting missing from the file is
+added at the end with its explanation. Each change is logged in the console with who made it,
+the new value and the old one.
+
+- **Values.** `true` or `false` (`on`/`off` and `yes`/`no` work too) for on/off settings, whole
+  numbers for numbers, and lists as `coal, charcoal` or `[coal, charcoal]` (`none` for an empty
+  list). `default` puts the shipped default back. Only letters, digits and `_ : # * . - /` can
+  be set this way; anything else needs editing `config.yml`.
+- **Refused values.** If the reload warns about the setting (for example `carry-amount 99`,
+  which must be 1 to 64), the change is put back and the warning shown, so `config.yml` never
+  keeps a value the plugin isn't using. The exception is `disabled-worlds`, which keeps a world
+  that doesn't exist yet and shows the warning.
+- **A mistake in the file.** A `config.yml` with a YAML mistake is left alone. Fix it, then run
+  `/cgc reload`.
+- **Groups.** Item groups and `group-aliases` can't be changed this way. They're in
+  `groups.yml`: see [`/cgc groups`](#cgc-groups).
+
+`/cgc config <setting>` with no value shows the setting like `/cgc settings <setting>`. Tab
+completion offers the setting names, then `true`/`false`, the current value and `default`.
 
 ### `/cgc groups`
 
@@ -1453,7 +1479,7 @@ line number, and the old settings are kept.
 | `coppergolemclerk.allclaims` | op | `find`, `check`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
 | `coppergolemclerk.alerts` | op | Alerts (full chests, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
 | `coppergolemclerk.teleport` | nobody | Stuck golems whose copper chest is in this player's claim may be teleported home, if `lost-golem-teleport-home` is `true`. |
-| `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `version`, positions and `golems all`), and being told about new releases. |
+| `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `config`, `version`, positions and `golems all`), and being told about new releases. |
 
 ## Building from source
 

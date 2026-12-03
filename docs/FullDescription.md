@@ -38,6 +38,8 @@ cobblestone.
   Unbreaking.
 - **More fetchers.** `fetchers-per-overflow-chest` now defaults to 4 (was 2), and 0 means no
   limit. Upgrading keeps your value.
+- **`/cgc config <setting> <value>`** changes one setting in `config.yml` from in game and
+  applies it at once.
 - **`/cgc settings`** lists the settings that differ from this version's defaults, and
   **`/cgc groups`** compares your item groups with the built-in ones (admins and the console).
 - **New and moved groups.** A new `resin` group holds all the resin items, a new `fish` group
@@ -269,6 +271,8 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - `/cgc stats` shows how much the golems have sorted, server-wide.
 - `/cgc settings` lists the settings that differ from the defaults, including old defaults
   an upgrade kept and misspelt settings.
+- `/cgc config <setting> <value>` changes one setting in `config.yml` and applies it at once,
+  without touching the rest of the file. A value the plugin refuses is put back.
 - `/cgc groups` compares your item groups with the built-in ones, lists entries that match
   no item, and shows which groups an item is in.
 - Players only see what they could open themselves. Admins can see into every claim.
