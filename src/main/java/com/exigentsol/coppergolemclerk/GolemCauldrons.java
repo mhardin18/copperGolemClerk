@@ -581,7 +581,7 @@ final class GolemCauldrons implements Listener {
                         if (!GolemTraffic.canStandIn(feet)) {
                             continue;
                         }
-                        Location spot = feet.getLocation().add(0.5, 0, 0.5);
+                        Location spot = GolemTraffic.standingSpot(feet);
                         spot.setYaw(from.getYaw());
                         double d = spot.distanceSquared(from);
                         if (d < bestDistance) {

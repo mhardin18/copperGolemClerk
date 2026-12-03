@@ -34,7 +34,7 @@ final class Reach {
     /** Where a golem can stand to reach a chest, and the chest's row from there. */
     record Spot(Block feet, int row) {
         Location target() {
-            return feet.getLocation().clone().add(0.5, 0, 0.5);
+            return GolemTraffic.standingSpot(feet);
         }
     }
 
