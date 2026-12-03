@@ -86,6 +86,7 @@ SOURCE_SUITES = {
     "SortListener": SORTING + ["reach", "destinations", "conflicts", "cauldrons"] + ["distance", "work-order"],
     "StorageReport": ["commands"],
     "UpdateChecker": ["commands"],
+    "UsageStats": ["lifecycle"],
     "WalkClock": FURNACE + ["reach", "destinations", "overflow-hopper", "distance"],
     "Versions": ["commands"],
     "src/main/resources/config.yml": ["options", "config", "distance"],
