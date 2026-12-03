@@ -32,8 +32,10 @@ esac
 
 log() { echo "[$(date +%T)] $*"; }
 
-if pgrep -f tools/itest/run.py >/dev/null; then
-    log "an itest run is going on pluginDev: wait for it to finish"
+force=0
+for a in "$@"; do [ "$a" = --force ] && force=1; done
+if [ $force = 0 ] && pgrep -f tools/itest/run.py >/dev/null; then
+    log "an itest run is going on pluginDev: wait for it to finish (or pass --force)"
     exit 1
 fi
 

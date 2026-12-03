@@ -209,12 +209,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         registerCommand("coppergolemclerk", "Copper Golem Clerk: smart copper golem sorting", List.of("cgc"), new Command());
     }
 
-    /**
-     * After an upgrade: add the settings this version has that config.yml doesn't, each with
-     * the comment that explains it, and bring the explanation above the other settings up to
-     * date; values are never changed. The old file is kept as config-before-<version>.yml.
-     * A config.yml with a YAML error is left alone.
-     */
     /** This version's config.yml on GitHub, with every setting explained. */
     private String configUrl() {
         return Versions.configUrl(getPluginMeta().getVersion(), getPluginMeta().getAPIVersion());
@@ -370,6 +364,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
     }
 
+    /**
+     * After an upgrade: add the settings this version has that config.yml doesn't, each with
+     * the comment that explains it, and bring the explanation above the other settings up to
+     * date; values are never changed. The old file is kept as config-before-<version>.yml.
+     * A config.yml with a YAML error is left alone.
+     */
     private void addMissingSettings() {
         File config = new File(getDataFolder(), "config.yml");
         try (java.io.InputStream in = getResource("config.yml")) {
