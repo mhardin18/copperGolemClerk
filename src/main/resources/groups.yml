@@ -25,7 +25,7 @@
 # A group's own name always wins over an alias. An alias that names a group that
 # doesn't exist is ignored, and the console says why.
 # When a group's name is too wide for a sign line, label suggestions use an alias
-# that fits. Empty ({}) by default. /cgc reload applies changes.
+# that fits. Empty ({}) by default.
 group-aliases: {}
 
 # Each group is a list of entries. An item can be in more than one group.

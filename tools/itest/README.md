@@ -20,8 +20,8 @@ python3 -I tools/itest/run.py --changed           # the same with the one-at-a-t
 python3 -I tools/itest/run.py                     # everything except manual scenarios (~1.5 h)
 python3 -I tools/itest/run.py core world          # suites or scenario names (substring match)
 python3 -I tools/itest/run.py server-restart      # manual: asks you to restart the server
-python3 -I tools/itest/run.py soak                # manual: ~15-minute soak test
-python3 -I tools/itest/run.py smelter-replica     # manual: 6 minutes of a copied smelter; prints trips and idle furnaces
+python3 -I tools/itest/run.py soak                # manual: ~10-minute soak test (soak-hopper-stream)
+python3 -I tools/itest/run.py smelter-replica     # manual: the three smelter-replica scenarios, 6 minutes each; prints trips and idle furnaces
 python3 -I tools/itest/run.py work-order-balance-0 work-order-balance-1 work-order-balance-3 \
     work-order-balance-6 work-order-balance-12   # manual, ~30 min: furnace-jobs-before-sorting at each value; prints log wait and furnace idle time
 python3 -I tools/itest/run.py --list              # what each scenario checks
@@ -97,8 +97,8 @@ Every `run.py` run saves its results in `~/claude/itest-results/<date>-<time>-<w
 `ITEST_RESULTS` overrides the folder. `~/claude/itest-results/latest` points at the
 newest. Older runs are kept.
 
-- `output.txt` is everything the run printed. Its last line is a plain summary, e.g.
-  `412/414 passed, 0 skipped, in 168.3 min`.
+- `output.txt` is everything the run printed. Its plain summary line comes just before the
+  `Results saved in` line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
@@ -153,12 +153,12 @@ run in parallel.
 1. It compares the branch with its release branch (`origin/release/<version>`, or
    `--changed=<ref>`).
 2. It maps each changed file to the suites that exercise it (`impact.SOURCE_SUITES`).
-3. It runs those suites, the smoke set, and every scenario the branch adds or edits.
+3. It runs those suites, the smoke set, and every scenario the branch adds or edits (manual ones only when named).
 4. It lists files with no mapping, so the table can be extended.
 
 Two mapping rules:
 
-- A `config.yml` change that only touches comments maps to nothing. ConfigDocsTest covers it.
+- A `config.yml` change that only touches comments maps to no suites (only the smoke set runs). ConfigDocsTest covers it.
 - `CopperGolemClerk.java` maps to the options and config suites only when the change reads
   settings.
 
@@ -181,7 +181,7 @@ error or exception in the server log during a scenario fails it.
 | world | the world changing mid-task: chests or signs destroyed or edited, golem killed, chunk unloaded, double chest split |
 | setup | blocked chests, trapped chests and barrels, enchanted items, partial deliveries, crowds |
 | edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |
-| scenes | whole sorting rooms end to end; a manual 15-minute soak |
+| scenes | whole sorting rooms end to end; a manual 10-minute soak |
 | conflicts | other plugins deciding where golems may put things (needs GolemTestHooks) |
 | commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc overflow`, `disabled-worlds` |
 | config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports |
@@ -216,7 +216,7 @@ error or exception in the server log during a scenario fails it.
 | cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; the survival hopper-fed smelter |
 | gestures | the chest animation for moves the plugin makes itself: reach deliveries, [Overflow] fetches, furnace takes and puts, with a vanilla delivery as the control (needs GolemTestHooks) |
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
-| tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `tune.py` |
+| tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
