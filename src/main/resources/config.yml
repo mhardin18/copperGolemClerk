@@ -389,6 +389,8 @@ avoid-cauldrons: true
 # coppergolemclerk.admin permission) are told once when they join.
 # Nothing is downloaded or sent besides the request itself.
 # /cgc version checks right away.
+# Anonymous usage statistics (bStats) are separate and have no setting here: turn them
+# off with enabled: false in plugins/bStats/config.yml, then restart.
 update-check: true
 
 # How high golems reach, in chest rows counted up from the floor they stand on:

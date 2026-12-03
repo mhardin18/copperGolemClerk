@@ -110,6 +110,10 @@ On first start the plugin creates two files in `plugins/CopperGolemClerk/`: `con
 The defaults work as they are. After editing either file, run `/cgc reload` to apply it
 without a restart.
 
+The plugin sends anonymous usage statistics to bStats. To turn them off, set
+`enabled: false` in `plugins/bStats/config.yml` and restart. See
+[Usage statistics (bStats)](#usage-statistics-bstats) for what is sent.
+
 ### Quick start
 
 1. Place a copper chest and fill it with mixed items.
