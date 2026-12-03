@@ -8,6 +8,10 @@ Versions are the plugin release each change came out with.
 
 ## 3.3.1 (in progress)
 
+### Fixed
+- `run-perf.sh` now honours `--force`. Before, it refused while an itest run was going even with `--force`, which only `perf.py` read.
+- `classify.py` now writes the board page with the item list filled in. The README said it did, but nothing did.
+
 ## 3.3.0 (2026-12-02)
 
 ### New

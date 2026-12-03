@@ -12,8 +12,9 @@
 #   python3 -I tools/perf/perf.py --estimate all     # what a run would do, and how long, without running it
 # Results: ~/claude/perf-results/<time>-<label>/ (summary.md, results.json); latest -> the newest.
 # Compare with an earlier run: add --compare ~/claude/perf-results/<that run>.
-# It refuses to start while an itest run is going (same server). Like run-tests.sh, it needs
-# the minecraft group and passwordless sudo systemctl start|restart|stop mcd.
+# It refuses to start while an itest run is going (same server); --force runs it anyway.
+# Like run-tests.sh, it needs the minecraft group and passwordless sudo
+# systemctl start|restart|stop mcd.
 # To keep it going after you log out:  nohup tools/perf/run-perf.sh all >/dev/null 2>&1 &
 set -uo pipefail
 
