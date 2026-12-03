@@ -913,7 +913,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return limits;
     }
 
-    /** find-enabled: /cgc find is available. */
     /** find-outside-own-claims: players' /cgc find also looks outside claims they own. */
     boolean findOutsideOwnClaims() {
         return findOutsideOwnClaims;
