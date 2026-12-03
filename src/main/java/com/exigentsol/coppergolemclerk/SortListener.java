@@ -67,6 +67,7 @@ public final class SortListener implements Listener {
             returnHomelessItems();
         }, 20, 20);
         plugin.getServer().getScheduler().runTaskTimer(plugin, fetcher::tick, 40, 20);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, fetcher::startChecks, 40, 1);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::startPluginDeliveries, 40, 40);
         GolemTracer tracer = new GolemTracer(plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, tracer::tick, 20, 20);
@@ -179,20 +180,22 @@ public final class SortListener implements Listener {
         Entity golem = event.getEntity();
         ItemStack held = heldItem(golem);
         Block block = event.getBlock();
-        boolean noGolems = block.getState(false) instanceof Container container
-                && ChestLabels.noGolems(container.getInventory(), plugin);
+        // Asked about every chest in range, so reading its signs comes after the cheap refusals.
         if (held.isEmpty()) {
             // Looking for a copper chest to take from: its next item starts a fresh search.
             homes.forget(golem);
-            if (noGolems) {
+            if (fetcher.isFetching(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
+                event.setAllowed(false); // walking to an overflow chest or a furnace; don't get pulled away
+            } else if (Returns.isCopperChest(block.getType()) && block.getState(false) instanceof Container c
+                    && c.getInventory().isEmpty()) {
+                event.setAllowed(false); // nothing to take: don't walk over for nothing
+            } else if (noGolems(block)) {
                 event.setAllowed(false); // [No Golems]: never take from it
             } else if (plugin.takeReach() > Reach.VANILLA && Returns.isCopperChest(block.getType())
                     && !Reach.vanillaReaches(rowOf(golem, block))) {
                 event.setAllowed(false); // too high for vanilla; idle golems fetch from it (OverflowFetcher)
-            } else if (fetcher.isFetching(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
-                event.setAllowed(false); // walking to an overflow chest or a furnace; don't get pulled away
             } else if (!returns.prepareSource(event.getBlock())) {
-                // Empty, or only items with no home: don't walk over for nothing.
+                // Only items with no home: don't walk over for nothing.
                 event.setAllowed(false);
             } else if (golem instanceof org.bukkit.entity.CopperGolem copper && Returns.isCopperChest(block.getType())) {
                 if (furnaces.upkeepBeforeVanillaTake(copper)) {
@@ -205,12 +208,24 @@ public final class SortListener implements Listener {
         }
         // Note where the item came from and start its timer, even if steering is off.
         homes.track(golem, held.getType());
-        if (noGolems || reach.isDelivering(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
-            // [No Golems]: never put anything in it, even after the timeouts.
+        if (reach.isDelivering(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
             // Delivering to a high chest or a furnace: keep vanilla from pulling it elsewhere.
             event.setAllowed(false);
             return;
         }
+        steer(event, golem, held, block);
+        if (event.isAllowed() && noGolems(block)) {
+            event.setAllowed(false); // [No Golems]: never put anything in it, even after the timeouts
+        }
+    }
+
+    private boolean noGolems(Block block) {
+        return block.getState(false) instanceof Container container
+                && ChestLabels.noGolems(container.getInventory(), plugin);
+    }
+
+    /** Whether a golem carrying this may go to this chest, apart from [No Golems] (checked last: it reads signs). */
+    private void steer(ItemTransportingEntityValidateTargetEvent event, Entity golem, ItemStack held, Block block) {
         if (golem instanceof org.bukkit.entity.CopperGolem copper && furnaces.offer(copper, held)) {
             event.setAllowed(false); // a labelled furnace takes it: it goes there first
             return;
@@ -272,7 +287,7 @@ public final class SortListener implements Listener {
         if (pick.isEmpty()) {
             // Nothing qualifies, so don't steer: let vanilla pick chests and decide on arrival.
             // (Another plugin may accept the item somewhere we wouldn't.) Vanilla can't open high chests.
-            if (high.contains(pos)) {
+            if (high.contains(pos) || plugin.deliverReach() > Reach.VANILLA && tooHigh(golem, block)) {
                 event.setAllowed(false);
             }
             return;
@@ -325,7 +340,7 @@ public final class SortListener implements Listener {
                     if (cameFromThisChest(event.getEntity(), held, container)) {
                         // Fetched from here and couldn't be delivered (e.g. its home is unreachable):
                         // don't let idle golems fetch it again straight away.
-                        returns.markHomeless(container, held.getType());
+                        returns.markHomeless(container, held);
                         reason = "overflow chest; fetched from here but undeliverable, so not fetched again for a while";
                     }
                 }
@@ -399,7 +414,8 @@ public final class SortListener implements Listener {
                         usable.add(p);
                     }
                 }
-                if (!usable.isEmpty() && found.high().containsAll(usable)) {
+                // A furnace or a lava cauldron comes first, as when vanilla asks (onValidateTarget).
+                if (!usable.isEmpty() && found.high().containsAll(usable) && !furnaces.offer(golem, held)) {
                     startHighDelivery(golem, held, usable);
                 }
             }
@@ -434,6 +450,12 @@ public final class SortListener implements Listener {
             return false;
         }
         return reach.start(golem, HomeFinder.halvesOf(container.getInventory(), chest), held.getType());
+    }
+
+    /** A chest above vanilla's reach but within deliver-reach (homesFor only lists those for chests that fit the item). */
+    private boolean tooHigh(Entity golem, Block block) {
+        int row = rowOf(golem, block);
+        return row > Reach.VANILLA && row <= plugin.deliverReach();
     }
 
     /** A chest's row above where a golem can stand beside it (Integer.MAX_VALUE if nowhere). */

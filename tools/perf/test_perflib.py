@@ -112,6 +112,45 @@ class Planning(unittest.TestCase):
         self.assertNotIn("golems [plugin] golems 150", rows, "not in the old run")
 
 
+class ProbeTest(unittest.TestCase):
+    def test_reading_the_probe(self):
+        self.assertEqual(L.parse_probe("ticks 3 delivered 32 dropped 0: 1.25 0.90 51.00"), ([1.25, 0.9, 51.0], 32, 0))
+        self.assertEqual(L.parse_probe("ticks 0 delivered 0 dropped 0:"), ([], 0, 0))
+        self.assertIsNone(L.parse_probe("Unknown or incomplete command"))
+        self.assertIsNone(L.parse_probe("ticks 3 delivered 1 dropped 0: 1.25"), "cut short")
+
+    def test_tick_stats_keep_the_spike_an_average_hides(self):
+        s = L.tick_stats([1.0] * 197 + [60.0] * 3)
+        self.assertEqual((s["tick_median"], s["tick_p99"], s["tick_max"], s["ticks_over_50ms"]), (1.0, 60.0, 60.0, 3))
+        self.assertEqual(L.tick_stats([]), {})
+
+    def test_attribution(self):
+        def ev(thread, *frames):
+            return ("jdk.ExecutionSample {\n  sampledThread = \"%s\" (javaThreadId = 1)\n  state = \"STATE_RUNNABLE\"\n"
+                    "  stackTrace = [\n%s\n  ]\n}\n" % (thread, "\n".join(f"    {f}() line: 1" for f in frames)))
+        pkg = L.PLUGIN_PACKAGE
+        text = (ev("Server thread", "java.util.HashMap.get", pkg + "HomeFinder.scan", pkg + "SortListener.onValidateTarget")
+                + ev("Server thread", "net.minecraft.world.Level.tick")
+                + ev("Worker-1", pkg + "UpdateChecker.check"))
+        self.assertEqual(L.attribute(text), (2, 1, {"HomeFinder.scan": 1}, {"SortListener.onValidateTarget": 1}))
+
+    def test_against_the_jar_removed(self):
+        def pt(mode, mean, p99, **params):
+            return {"test": "search", "mode": mode, "params": dict(golems=20, **params),
+                    "summary": {"tick_mean": mean, "tick_p99": p99, "delivered_per_min": 100}}
+        base = [pt("nojar", 2.0, 5.0, distance=32)]
+        rows = L.against([pt("plugin", 4.5, 9.0, distance=64), pt("vanilla", 2.3, 5.5, distance=32)], base)
+        self.assertEqual([(r[3], r[4]) for r in rows], [(2.5, 4.0), (0.3, 0.5)])
+        self.assertEqual(L.against([{"test": "chests", "mode": "plugin", "params": {}, "summary": {}}], base), [])
+
+    def test_the_new_tests_are_planned(self):
+        opts = dict(OPTS, mobs=300)
+        self.assertEqual([p["params"]["avoid_cauldrons"] for p in L.plan(["mobs"], opts)], [True, False, True])
+        self.assertEqual(len(L.plan(["idle"], opts)), 5)
+        for t in ("idle", "mobs", "labels", "search"):
+            self.assertEqual(len(L.plan([t], dict(opts, modes=["nojar"]))), 1, t)
+
+
 class PaperVersionTest(unittest.TestCase):
     def test_still_checking(self):
         self.assertIsNone(L.paper_version("§f§oChecking version, please wait...\n"))

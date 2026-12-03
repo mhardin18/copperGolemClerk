@@ -3,3 +3,21 @@ version: '1.0.0'
 main: com.exigentsol.golemtesthooks.GolemTestHooks
 api-version: '26.3'
 description: Test-only. Simulates other plugins deciding where golems may put items, inside the test arena only.
+commands:
+  golemlids:
+    description: Test-only. Lists open lids, and golems still holding a chest open, in a box.
+    permission: golemtesthooks.lids
+  golemstates:
+    description: Test-only. Copper golem states (the chest-interaction animation) seen in a box since the last call.
+    permission: golemtesthooks.lids
+  golemwalk:
+    description: Test-only. Sends the copper golems in a box to a spot through Paper's pathfinder, as vanilla's wandering does.
+    permission: golemtesthooks.lids
+  golemperf:
+    description: Test-only. Records tick lengths, deliveries and Java Flight Recorder profiles for tools/perf.
+    permission: golemtesthooks.perf
+permissions:
+  golemtesthooks.perf:
+    default: op
+  golemtesthooks.lids:
+    default: op

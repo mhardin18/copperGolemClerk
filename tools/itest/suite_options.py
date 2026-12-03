@@ -5,14 +5,27 @@ original config back after every scenario that runs on its own.
 """
 import re
 
-from arena import CONFIG, expect, scenario
+from arena import CONFIG, GROUPS, expect, scenario
 
 
 # Settings the plugin reads that aren't in config.yml (ConfigDocsTest.HIDDEN): set_options adds them.
 HIDDEN = {"fixed-step-seconds", "status-labels-everywhere", "update-check-url", "mode-marker-height"}
 
 
+# Keys that live in groups.yml since 3.3.0, not config.yml.
+GROUP_KEYS = {"group-aliases"}
+
+
 def set_options(c, **options):
+    for key in [k for k in options if k.replace("_", "-") in GROUP_KEYS]:
+        with open(GROUPS) as f:
+            groups = f.read()
+        name = key.replace("_", "-")
+        groups, n = re.subn(rf"(?m)^{name}: .*$", f"{name}: {options.pop(key)}", groups)
+        if n != 1:
+            raise RuntimeError(f"groups.yml has no single '{name}:' line")
+        with open(GROUPS, "w") as f:
+            f.write(groups)
     text = open(CONFIG).read()
     for key, value in options.items():
         key = key.replace("_", "-")
@@ -177,6 +190,32 @@ def _(c):
         return top
 
     return lambda: [(peak() <= 1, f"at most {peak()} fetching at once (want 1)")] + \
+                   [expect(c, name, fetch, 16) for fetch, _, name in items]
+
+
+@scenario("option-unlimited-fetchers", "options", 240, "fetchers-per-overflow-chest: 0 (no limit): six idle golems, six fetchable items, more than 4 fetching at once.", alone=True)
+def _(c):
+    from suite_edge import fetch_log
+    set_options(c, fetchers_per_overflow_chest="0")
+    items = [("birch_log", "oak_log", "logs"), ("granite", "andesite", "stone"),
+             ("orange_wool", "white_wool", "wool"), ("blue_dye", "red_dye", "dyes"),
+             ("gold_ingot", "iron_ingot", "ingots"), ("melon_seeds", "wheat_seeds", "seeds")]
+    c.chest("copper", 2, 10, block="waxed_copper_chest")
+    c.chest("overflow", 10, 2, [(fetch, 16) for fetch, _, _ in items])
+    c.sign(10, 2, "[Overflow]")
+    for n, (fetch, seed, name) in enumerate(items):
+        c.chest(name, 3 + 3 * n, 18, [(seed, 1)])
+    for n in range(6):
+        c.golem(3 + 2 * n, 10)
+
+    def peak():
+        active, top = set(), 0
+        for _, kind, item, _ in fetch_log(c):
+            active.add(item) if kind == "start" else active.discard(item)
+            top = max(top, len(active))
+        return top
+
+    return lambda: [(peak() > 4, f"at most {peak()} fetching at once (want more than 4)")] + \
                    [expect(c, name, fetch, 16) for fetch, _, name in items]
 
 

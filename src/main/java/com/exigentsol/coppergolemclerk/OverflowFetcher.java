@@ -28,8 +28,8 @@ import org.bukkit.inventory.ItemStack;
  * that a chest in range would accept (label, exact or group, with room), walks
  * there, and takes up to carry-amount (16 by default) of it, like a normal pickup. From then on, normal
  * sorting steers it to the item's home. At most fetchers-per-overflow-chest
- * golems fetch from one overflow chest at a time (each a different item), so
- * they don't crowd it.
+ * golems (0 = no limit) fetch from one overflow chest at a time (each a different
+ * item), so they don't crowd it.
  *
  * Vanilla only lets an empty-handed golem target copper chests, so the walk uses
  * Paper's pathfinder, and the item is handed over when the golem is within reach.
@@ -46,6 +46,7 @@ final class OverflowFetcher {
     }
 
     private static final long CHECK_EVERY_MILLIS = 5_000;
+    private static final int CHECK_EVERY_TICKS = 100;
     private static final long WAIT_AFTER_GIVING_UP_MILLIS = 60_000;
     private static final double REACH = 2.0;
     /** Mob.setGuaranteedDrop's value: above 1.0 marks the item as the mob's own, as vanilla golems do on pickup. */
@@ -81,12 +82,17 @@ final class OverflowFetcher {
         return fetch == null ? null : fetch.type();
     }
 
-    /** Runs every second. */
+    /** Every managed golem that isn't fetching, as of the last tick(): the ones startChecks() picks from. */
+    private final List<CopperGolem> waiting = new ArrayList<>();
+
+    /** Runs every second: continues the fetches under way and notes the other golems for {@link #startChecks}. */
     void tick() {
         if (!plugin.fetchFromOverflow() && plugin.takeReach() <= Reach.VANILLA && !plugin.furnaceFeeding()) {
             stopAll();
+            waiting.clear();
             return;
         }
+        waiting.clear();
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
             for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
@@ -102,15 +108,39 @@ final class OverflowFetcher {
                 }
                 if (fetch != null) {
                     continueFetch(golem, fetch, now);
-                } else if (now >= nextCheck.getOrDefault(id, 0L)) {
-                    nextCheck.put(id, now + CHECK_EVERY_MILLIS);
-                    maybeStartFetch(golem, now);
+                } else {
+                    waiting.add(golem);
                 }
             }
         }
         // Forget golems that no longer exist.
         fetching.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
         nextCheck.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
+    }
+
+    /**
+     * Runs every tick: checks the golems that are due, longest overdue first. A check reads every
+     * container in range, so a tick takes one golem in CHECK_EVERY_TICKS (rounded up). Golems that
+     * came due together (a reload, a start-up) end up spread over the 5 s instead of sharing one long tick.
+     */
+    void startChecks() {
+        long now = System.currentTimeMillis();
+        int most = Math.ceilDiv(waiting.size(), CHECK_EVERY_TICKS);
+        List<CopperGolem> due = new ArrayList<>();
+        for (CopperGolem golem : waiting) {
+            if (golem.isValid() && now >= nextCheck.getOrDefault(golem.getUniqueId(), 0L)) {
+                due.add(golem);
+            }
+        }
+        due.sort(java.util.Comparator.comparingLong(g -> nextCheck.getOrDefault(g.getUniqueId(), 0L)));
+        for (CopperGolem golem : due.subList(0, Math.min(most, due.size()))) {
+            UUID id = golem.getUniqueId();
+            nextCheck.put(id, now + CHECK_EVERY_MILLIS);
+            if (!plugin.manages(golem)) {
+                continue; // changed since tick() listed it
+            }
+            maybeStartFetch(golem, now);
+        }
     }
 
     private void stopAll() {
@@ -136,7 +166,7 @@ final class OverflowFetcher {
         Set<HomeFinder.Pos> highHalves = null;
         for (BlockState state : HomeFinder.containersInRange(golem, Returns::isCopperChest)) {
             Inventory inventory = ((Container) state).getInventory();
-            if (!returns.hasPickable(inventory) || ChestLabels.noGolems(inventory, plugin)) {
+            if (!returns.mayWorkFrom(inventory)) {
                 continue;
             }
             Set<HomeFinder.Pos> halves = HomeFinder.halvesOf(inventory, state.getBlock());
@@ -181,6 +211,9 @@ final class OverflowFetcher {
                 continue; // other half of a double chest already checked
             }
             Inventory inventory = ((Container) state).getInventory();
+            if (inventory.isEmpty()) {
+                continue; // nothing to fetch: no need to read its signs
+            }
             Set<HomeFinder.Pos> halves = new HashSet<>();
             for (Block half : ChestLabels.blocksOf(inventory)) {
                 halves.add(HomeFinder.Pos.of(half));
@@ -192,7 +225,7 @@ final class OverflowFetcher {
             }
             ChestLabels.Labels labels = ChestLabels.of(inventory, plugin.groups(),
                     plugin.itemFrameLabels(), plugin.signLabels());
-            if (!labels.overflow() || labels.noGolems() || inventory.isEmpty()) {
+            if (!labels.overflow() || labels.noGolems()) {
                 continue;
             }
             if (HomeFinder.isLocked(state) || HomeFinder.cannotOpen(golem.getWorld(), state, halves)
@@ -213,7 +246,7 @@ final class OverflowFetcher {
                 }
                 fetching.put(golem.getUniqueId(), new Fetch(block.getWorld().getUID(), HomeFinder.Pos.of(block),
                         halves, type, target, false, now, new WalkClock(target, now)));
-                golem.getPathfinder().moveTo(target, 1.0);
+                PluginPaths.moveTo(golem, target);
                 if (plugin.debug()) {
                     plugin.getLogger().info(String.format("%s is idle; fetching %s from overflow chest at %d,%d,%d",
                             golem.getType(), type, block.getX(), block.getY(), block.getZ()));
@@ -238,7 +271,7 @@ final class OverflowFetcher {
         Inventory inventory = ((Container) state).getInventory();
         Material type = null;
         for (ItemStack stack : inventory.getStorageContents()) {
-            if (stack != null && !stack.isEmpty() && returns.mayTake(inventory, stack.getType())) {
+            if (stack != null && !stack.isEmpty() && returns.mayTake(inventory, stack)) {
                 type = stack.getType();
                 break;
             }
@@ -253,7 +286,7 @@ final class OverflowFetcher {
         }
         fetching.put(golem.getUniqueId(), new Fetch(block.getWorld().getUID(), HomeFinder.Pos.of(block), halves,
                 type, target, true, now, new WalkClock(target, now)));
-        golem.getPathfinder().moveTo(target, 1.0);
+        PluginPaths.moveTo(golem, target);
         if (plugin.debug()) {
             plugin.getLogger().info(String.format("%s is idle; taking %s from the copper chest at %d,%d,%d (%s)",
                     golem.getType(), type, block.getX(), block.getY(), block.getZ(),
@@ -301,21 +334,28 @@ final class OverflowFetcher {
         List<ItemStack> candidates = new ArrayList<>();
         for (ItemStack stack : overflow.getStorageContents()) {
             if (stack == null || stack.isEmpty() || claimed.contains(stack.getType())
+                    // Before seen, so one book doesn't hide the others: a homeless Smite book, or
+                    // a Mending book in a chest signed [Mending] and [Overflow] (already home).
+                    || returns.isHomeless(overflow, stack) || (labels.hasItemRules() && labels.accepts(stack))
                     || !seen.add(stack.getType())) {
-                continue;
+                continue; // (a chest signed e.g. [logs] and [Overflow]: its logs are already home)
             }
             if (since != null && !worthFetching(stack, totals.get(stack.getType()), since.get(stack.getType()), now)) {
                 continue; // a hopper is still filling this in: wait for a fuller trip
             }
-            if (labels.hasItemRules() && labels.accepts(stack.getType())) {
-                continue; // a chest signed e.g. [logs] and [Overflow]: its logs are already home
-            }
-            if (!returns.isHomeless(overflow, stack.getType())) { // skip items returned here as homeless
-                candidates.add(stack);
-            }
+            candidates.add(stack);
         }
         Set<Material> withHome = homes.typesWithHome(golem, candidates);
         for (ItemStack stack : candidates) { // first in chest order
+            if (stack.getType() == Material.BUCKET && furnaces != null) {
+                FurnaceFeeder.Refill plan = bucketPlan(golem);
+                if (plan == FurnaceFeeder.Refill.WAIT_IN_OVERFLOW) {
+                    continue; // they wait here until a lava cauldron is full
+                }
+                if (plan != FurnaceFeeder.Refill.SORT) {
+                    return Material.BUCKET; // to be filled at a lava cauldron for a [Fuel] container
+                }
+            }
             if (withHome.contains(stack.getType())) {
                 return stack.getType();
             }
@@ -387,11 +427,17 @@ final class OverflowFetcher {
             return;
         }
         // Vanilla AI may have redirected it; keep it heading to the chest.
-        golem.getPathfinder().moveTo(fetch.target(), 1.0);
+        PluginPaths.moveTo(golem, fetch.target());
     }
 
     /** True if a chest in the golem's range (from where it is now) would still take this item from the overflow chest. */
     private boolean stillHasHome(CopperGolem golem, Inventory overflow, Material type) {
+        if (type == Material.BUCKET && furnaces != null) {
+            FurnaceFeeder.Refill plan = bucketPlan(golem);
+            if (plan != FurnaceFeeder.Refill.SORT) {
+                return plan != FurnaceFeeder.Refill.WAIT_IN_OVERFLOW;
+            }
+        }
         for (ItemStack stack : overflow.getStorageContents()) {
             if (stack != null && stack.getType() == type) {
                 return !homes.typesWithHome(golem, List.of(stack)).isEmpty();
@@ -404,6 +450,9 @@ final class OverflowFetcher {
     private void takeItem(CopperGolem golem, Block block, Inventory inventory, Material type, String what) {
         ItemStack[] contents = inventory.getStorageContents();
         int want = GolemCarry.amountFor(type, plugin.carryAmount());
+        if (type == Material.BUCKET && furnaces != null && furnaces.refillPlan(golem, 1) == FurnaceFeeder.Refill.FILL) {
+            want = 1; // one at a time, straight to a full lava cauldron
+        }
         ItemStack taken = null;
         for (int slot = 0; slot < contents.length && (taken == null || taken.getAmount() < want); slot++) {
             ItemStack stack = contents[slot];
@@ -434,6 +483,7 @@ final class OverflowFetcher {
             equipment.setItemInMainHandDropChance(GUARANTEED_DROP);
             homes.startSearch(golem, type, block);
             ReachDelivery.flashLid(plugin, block);
+            plugin.gestures().take(golem, block);
             block.getWorld().playSound(block.getLocation().clone().add(0.5, 0.5, 0.5), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.2f);
             if (plugin.debug()) {
                 plugin.getLogger().info(String.format("%s took %d %s from %s at %d,%d,%d",
@@ -449,9 +499,19 @@ final class OverflowFetcher {
         nextCheck.put(golem.getUniqueId(), now + (gaveUp ? WAIT_AFTER_GIVING_UP_MILLIS : CHECK_EVERY_MILLIS));
     }
 
+    /**
+     * What a fetch of empty buckets from [Overflow] is for (FurnaceFeeder.refillPlan): FILL for
+     * one bucket when a lava cauldron is full (only one is taken), else as for a full load.
+     */
+    private FurnaceFeeder.Refill bucketPlan(CopperGolem golem) {
+        FurnaceFeeder.Refill one = furnaces.refillPlan(golem, 1);
+        return one == FurnaceFeeder.Refill.FILL ? one
+                : furnaces.refillPlan(golem, GolemCarry.amountFor(Material.BUCKET, plugin.carryAmount()));
+    }
+
     private static boolean isIdle(CopperGolem golem) {
         EntityEquipment equipment = golem.getEquipment();
-        return golem.isValid() && !golem.isLeashed() && !golem.isInsideVehicle()
+        return golem.isValid() && !golem.isLeashed() && !Seats.riding(golem) // seated: stands up to go
                 && equipment.getItemInMainHand().isEmpty();
     }
 }

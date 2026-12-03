@@ -5,10 +5,13 @@ import java.nio.file.attribute.PosixFilePermissions
 
 plugins {
     java
+    jacoco
+    // Bundles bStats into the plugin jar under this plugin's own package (see shadowJar below).
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "com.exigentsol"
-version = "3.2.0"
+version = "3.3.0"
 
 repositories {
     mavenCentral()
@@ -25,6 +28,8 @@ val minPaper: Configuration by configurations.creating
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApi")
+    // Anonymous usage statistics (bstats.org), bundled into the jar.
+    implementation("org.bstats:bstats-bukkit:3.2.1")
     testImplementation("io.papermc.paper:paper-api:$paperApi")
     minPaper("io.papermc.paper:paper-api:$minPaperApi")
     // A fake Paper server for unit tests of the code that calls the Paper API.
@@ -36,6 +41,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Unit tests never start bStats (it would send reports from the test JVM).
+    systemProperty("coppergolemclerk.noUsageStats", "true")
     // MockBukkit reports Paper API it hasn't implemented as a skipped test: fail instead of
     // letting a whole test class go quietly green.
     addTestListener(object : TestListener {
@@ -53,6 +60,59 @@ tasks.test {
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+}
+
+// The plugin jar is the shadow jar: the plugin plus bStats, moved into this plugin's package so
+// it can't clash with another plugin's copy. It keeps the plain name CopperGolemClerk-<version>.jar.
+tasks.shadowJar {
+    archiveClassifier.set("")
+    relocate("org.bstats", "com.exigentsol.coppergolemclerk.bstats")
+}
+tasks.jar {
+    enabled = false // the shadow jar replaces it
+}
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
+}
+
+// Code coverage of the unit tests: ./gradlew test jacocoTestReport, then open
+// build/reports/jacoco/test/html/index.html (CSV and XML next to it for scripts).
+jacoco {
+    toolVersion = "0.8.14"
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        csv.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// Coverage of the in-game tests: run pluginDev with the JaCoCo agent (see tools/itest/README.md,
+// "Code coverage"), then ./gradlew jacocoItestReport -PitestExec=<.exec file> -PitestClasses=<dumped classes>.
+// It merges in the unit tests' data when there is some (./gradlew test first).
+// The classes must be the ones that ran on the server: build the same commit.
+val jacocoItestReport by tasks.registering(JacocoReport::class) {
+    description = "Coverage report for the in-game tests (and the unit tests, if they ran)."
+    group = "verification"
+    val itestExec = providers.gradleProperty("itestExec").orElse("/opt/minecraft/pluginDev/coverage/itest.exec")
+    executionData(files(itestExec, layout.buildDirectory.file("jacoco/test.exec")).filter { it.isFile })
+    sourceSets(sourceSets.main.get())
+    // Paper changes plugin classes as it loads them, so the report needs the classes as the agent
+    // saw them: give the agent classdumpdir=<dir> and pass -PitestClasses=<dir>.
+    providers.gradleProperty("itestClasses").orNull?.let { dir ->
+        classDirectories.setFrom(fileTree(dir).matching { include("com/exigentsol/**") })
+    }
+    reports {
+        xml.required.set(true)
+        csv.required.set(true)
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/itest/html"))
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/itest/itest.xml"))
+        csv.outputLocation.set(layout.buildDirectory.file("reports/jacoco/itest/itest.csv"))
+    }
 }
 
 tasks.processResources {
@@ -74,7 +134,7 @@ val compileAgainstMinPaper by tasks.registering(JavaCompile::class) {
     description = "Compiles the plugin against the oldest supported Paper API ($minPaperApi)."
     group = "verification"
     source = sourceSets.main.get().java
-    classpath = minPaper
+    classpath = minPaper + configurations.runtimeClasspath.get() // runtimeClasspath: the bundled bStats
     destinationDirectory.set(layout.buildDirectory.dir("min-paper-classes"))
     javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(25)) })
 }
@@ -87,8 +147,8 @@ tasks.check {
 // Writes a temp file and renames it over the old jar, so the running server keeps
 // its open copy intact until the restart.
 tasks.register("deploy") {
-    dependsOn(tasks.jar)
-    val jarFile = tasks.jar.flatMap { it.archiveFile }
+    dependsOn(tasks.shadowJar)
+    val jarFile = tasks.shadowJar.flatMap { it.archiveFile }
     doLast {
         val src = jarFile.get().asFile.toPath()
         val dir = Path.of("/opt/minecraft/pluginDev/plugins")

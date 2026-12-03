@@ -5,6 +5,8 @@
 # (a sign like [logs] or an item in a frame on the chest), and into [Overflow]
 # chests when nothing else fits.
 #
+# The item groups are in groups.yml, next to this file.
+#
 # Every setting has a default, so a setting missing from this file still works.
 # The README lists them all: https://github.com/mhardin18/copperGolemClerk
 #
@@ -78,13 +80,13 @@ allow-empty-chests: true
 # enchanted books count as the same item, for example.
 item-frame-labels: true
 
-# Sign labels: put a wall sign on any side of a chest (or a standing sign on top)
-# and write rules on it in square brackets, one or more per line.
+# Sign labels: put a wall sign on any side of a chest (or a standing or hanging sign
+# on top) and write rules on it in square brackets, one or more per line.
 # A rule too long for one line can continue on the next. Leave the [ open and close
 # it later: "[Only light" then "sources]" gives [Only light sources]. Lines are joined
 # with a space, or with nothing after a - or _. An unclosed rule is ignored
 # (/cgc check says so).
-#   [logs]           a group from the list below
+#   [logs]           a group from groups.yml
 #   [oak log]        one item (spaces or underscores, any capitalization)
 #   [*_ORE]          a name pattern. * stands for any letters (or none) in the item's ID,
 #                    and the whole ID must fit. [*sand] matches IDs ending in sand
@@ -96,6 +98,19 @@ item-frame-labels: true
 #   [#planks]        an item tag: # then a vanilla or datapack tag name ([#logs] or
 #                    [#minecraft:logs]). An unknown tag, or a bare [#], matches nothing.
 #   [@edible]        a property: @edible, @fuel (burns in a furnace) or @record
+#   [Mending]        enchanted books whose first enchantment (A to Z) is Mending. Any
+#                    enchantment's English name; "books", "bk" or "bks" may follow
+#                    ([Efficiency bks]). Short forms: [Bane], [Binding], [Vanishing],
+#                    [Projectile]. [Curse] takes both curses. Groups and items come first.
+#   [Books: Mending, Silk, Aqua]  several enchantments; Book:, Bks: or Bk: work too.
+#                    The first word of a name is enough here (Fire = both Fire
+#                    enchantments), and the list can carry on over the sign's lines.
+#                    Starts and ranges A to Z work too: [Bk: A*, Fi*, C-H, So*-U].
+#                    A name that isn't an enchantment is skipped (/cgc check says so).
+#   A book goes by its first enchantment A to Z. An enchantment label beats [books],
+#   [Enchanted Book] and a framed enchanted book, and the one covering fewer
+#   enchantments wins: [Bk: Protection] before [Bk: P*] before [Bk: A-Z].
+#   [Only ...] can't name an enchantment.
 # A label with *, # or @ is never read as a group name.
 # Golems then put only matching items in that chest, like item frame labels.
 #
@@ -136,9 +151,22 @@ overflow-before-empty: true
 # go back to that chest.
 fetch-from-overflow: true
 
-# How many golems may fetch from one overflow chest at the same time (each takes a
-# different item). Higher empties overflow faster but can crowd the chest.
-fetchers-per-overflow-chest: 2
+# How many golems may fetch from one [Overflow] chest at the same time. 0 = no limit.
+# Each fetcher takes a different item, so a chest holding 2 kinds of items never
+# draws more than 2 golems, whatever this is set to.
+# Fetching is the last thing an idle golem does (after furnace jobs and copper
+# chests), so a higher limit never takes a golem away from other work. It only puts
+# golems to work that would otherwise stand around.
+# Too many crowd the chest: each golem walks to the open spot beside the chest
+# nearest to it, so golems coming from the same side queue for the same spot. A
+# chest set into a wall has 1 open spot in front (2 for a double chest). More than
+# about 2 golems per open spot mostly wait their turn and get in the way of players
+# using the chest. A pickup only takes a moment, so a short queue is still faster
+# than golems standing idle.
+# 4 suits a double chest open at the front. Use 2 for a single chest in a wall, and
+# more for a chest open on several sides. 0 can put a dozen golems at one chest on a
+# big farm.
+fetchers-per-overflow-chest: 4
 
 # For an [Overflow] chest that a hopper fills (a hopper above it facing down, or
 # beside it facing into it, like a smelter's output chest): golems fetch an item from
@@ -185,7 +213,8 @@ carry-amount: 16
 #
 # An idle golem picks its furnace job in this order:
 #   1. Empty a furnace whose output slot is full (it has stopped).
-#   2. Take out an empty lava bucket.
+#   2. Take out an empty lava bucket (or fetch one waiting in [Fuel] once a lava cauldron
+#      is full).
 #   3. Bring fuel.
 #   4. Bring items to cook to a furnace running low.
 #   5. Take out finished items (see furnace-take-out-at).
@@ -205,6 +234,12 @@ furnace-feeding: true
 # buckets go into a [Fuel] container, and an idle golem fills one as soon as it is full.
 # With no such cauldron nearby and none full, an empty bucket is sorted like anything
 # else.
+# Empty buckets golems pick up for sorting (from an [Overflow] chest or a copper chest)
+# are refilled the same way when a lava cauldron is nearby and a [Fuel] container has
+# room: one at a time straight to a full cauldron, or into [Fuel] to wait. Empty buckets
+# never go into a [Fuel] container that feeds a furnace through a hopper (the hopper
+# would push them into the furnace); with only those, buckets in [Overflow] wait there
+# until a cauldron is full. Otherwise they are sorted like anything else.
 furnace-fuel: [charcoal, coal, lava_bucket]
 # The fuel golems bring also covers this many MORE items than are waiting (0 to 64).
 # The next load of items then doesn't need a fuel trip of its own. Golems only fetch
@@ -337,18 +372,32 @@ avoid-trapdoors: true
 # Golems on a lead or riding something go through as usual (a player is taking them).
 avoid-portals: true
 
+# Golems never step into or onto a cauldron holding lava, water or powder snow.
+# Vanilla golems keep their paths away from lava cauldrons but can still slip or be
+# pushed into one (and burn), and walk across a water or powder snow cauldron set into
+# the floor and drop in. A golem turned back from one is walked around it (up to 24
+# blocks out of its way). One that touches a lava cauldron anyway isn't hurt or set
+# alight. Golems filling buckets at a lava cauldron stand beside it as before.
+# An idle golem turned back from one doesn't wander within about 2 blocks of it for
+# 30 seconds, so a cauldron in a nook doesn't draw it back again and again.
+# Golems stepping aside for each other (golems-give-way) avoid these cauldrons too.
+# Golems on a lead or riding something are left alone (a player is taking them).
+avoid-cauldrons: true
+
 # Once a week (and a minute after the server starts), check GitHub for a newer release
 # of this plugin. If there is one, it is logged, and admins (op, or the
 # coppergolemclerk.admin permission) are told once when they join.
 # Nothing is downloaded or sent besides the request itself.
 # /cgc version checks right away.
+# Anonymous usage statistics (bStats) are separate and have no setting here: turn them
+# off with enabled: false in plugins/bStats/config.yml, then restart.
 update-check: true
 
 # How high golems reach, in chest rows counted up from the floor they stand on:
 # 1 is the chest at their feet, 2 the one on top of it. Vanilla golems reach 2.
 # Raise these (up to 6) for taller stacks of chests. Golems walk to the foot of the
-# stack and the plugin moves the items for them. They need floor to stand on in front
-# of the chest.
+# stack and the plugin moves the items for them, while the golem reaches in with vanilla's
+# animation. They need floor to stand on in front of the chest.
 # deliver-reach: chests golems put items into (labelled, matching, [Overflow], empty), 2 to 6.
 deliver-reach: 2
 # take-reach: copper chests golems take items from, and [Overflow] chests that idle
@@ -400,9 +449,11 @@ mode-markers: true
 status-labels: true
 
 # A copper golem with nothing to do walks over to say hello to an iron or snow golem
-# within 16 blocks of its home (see rescue-lost-golems). With no home in range, it uses
-# its nearest copper chest or furnace, or else where it stands. It turns back if it gets
-# more than 20 blocks from there. After a visit it goes back to its routine, and walks
+# it can walk up to, within 2 blocks up or down and within 16 blocks of its home (see
+# rescue-lost-golems). Greetings never get in the way of work, and never take a golem
+# anywhere it couldn't walk back to work from. With no home in range,
+# it uses its nearest copper chest or furnace, or else where it stands. It turns back if
+# it gets more than 20 blocks from there. After a visit it goes back to its routine, and walks
 # back to its chest or furnace if the visit ended without a hello. It doesn't follow
 # them, and waits greet-cooldown-minutes before greeting again.
 # true (default): greetings on.
@@ -411,6 +462,15 @@ greet-other-golems: true
 # How long a golem waits after greeting before it greets again (minutes). Lower means
 # more visits. They are purely for show, and any work that turns up ends a visit.
 greet-cooldown-minutes: 5
+# A copper golem that has had nothing to do for 20 seconds walks to a free cushion within
+# 8 blocks (2 up or down, and within 16 blocks of its work) and sits on it. It gets up
+# as soon as there's work, and greetings come first: a seated golem gets up to say hello.
+# It only takes a path it could walk back along. Golems have no sitting pose, so a seated
+# golem stands on the cushion. When the plugin stops (or this is turned off, or the golem
+# is switched to vanilla), golems it sat down get up; vanilla never gets a golem off a cushion.
+# true (default): golems sit on cushions.
+# false: they don't.
+sit-on-cushions: true
 
 # Lost golems: a golem's home is the last place it got work from (the copper chest it
 # took items from, the [Overflow] chest it fetched from, the [Furnace Supply] or [Fuel]
@@ -461,7 +521,9 @@ log-golem-deaths: true
 
 # Golems tidy a chest while putting something in it. Partial stacks of the same item
 # are merged, and like items are moved next to each other (by group, in the order the
-# groups are listed below). Copper chests and chests a player has open are left alone.
+# groups are listed in groups.yml). Enchanted books go A to Z by enchantment (curses under
+# C), then by level, lowest first. Other enchanted items keep their order. Copper chests
+# and chests a player has open are left alone.
 tidy-chests: true
 
 # Worlds where the plugin does nothing (golems there behave as in vanilla), by folder
@@ -532,647 +594,5 @@ debug: false
 # (for example during long pauses), and off again after. It doesn't change what golems do.
 trace-golems: false
 
-# Other names for groups. A sign with an alias means the same as the group's own name,
-# so [mechanisms] can mean the redstone group. Aliases work everywhere a group name
-# does: sign labels, [Only ...] filters, /cgc find and /cgc check.
-# Each line is alias: group, or alias: [group, group] for several groups at once.
-# Spaces, dashes and plurals work as for group names ([mechanism] = mechanisms).
-# Examples:
-#   group-aliases:
-#     mechanisms: redstone
-#     cooking: [food, seeds]
-# A group's own name always wins over an alias. An alias that names a group that
-# doesn't exist is ignored, and the console says why.
-# When a group's name is too wide for a sign line, label suggestions use an alias
-# that fits. Empty ({}) by default. /cgc reload applies changes.
-group-aliases: {}
-
-# Each group is a list of entries. An item can be in more than one group.
-# A group's name is its sign label ([light sources] for light-sources), so keep names
-# short. A sign line holds about 15 letters. A longer label can continue on the next
-# line, but one line is easier.
-# Upgrading never changes this list.
-# Entry formats:
-#   DIAMOND            one item (minecraft:diamond also works)
-#   *_ORE              name pattern; * matches any letters (or none), whole ID must fit
-#   #minecraft:logs    a vanilla or datapack item tag (#logs also works)
-#   @edible            items you can eat
-#   @fuel              items that burn in a furnace
-#   @record            music discs
-# The default groups cover nearly every item you can get in survival on 26.3.
-groups:
-  # Music discs (23 items)
-  music-discs:
-    - "*DISC*"
-  # Smithing templates (19 items)
-  templates:
-    - "*TEMPLATE*"
-  # Rare & trophies (25 items)
-  rare-items:
-    - BEACON
-    - CONDUIT
-    - CREAKING_HEART
-    - CREEPER_HEAD
-    - DRAGON_EGG
-    - DRAGON_HEAD
-    - DRIED_GHAST
-    - ECHO_SHARD
-    - ENCHANTED_GOLDEN_APPLE
-    - END_CRYSTAL
-    - GOAT_HORN
-    - HEART_OF_THE_SEA
-    - HEAVY_CORE
-    - NETHER_STAR
-    - OMINOUS_BOTTLE
-    - OMINOUS_TRIAL_KEY
-    - PIGLIN_HEAD
-    - PLAYER_HEAD
-    - SKELETON_SKULL
-    - SNIFFER_EGG
-    - TOTEM_OF_UNDYING
-    - TRIAL_KEY
-    - TURTLE_EGG
-    - WITHER_SKELETON_SKULL
-    - ZOMBIE_HEAD
-  # Buckets (12 items)
-  buckets:
-    - "*BUCKET*"
-  # Potions & brewing (9 items)
-  brewing:
-    - "*POTION*"
-    - BLAZE_POWDER
-    - DRAGON_BREATH
-    - FERMENTED_SPIDER_EYE
-    - GLASS_BOTTLE
-    - GLISTERING_MELON_SLICE
-    - NETHER_WART
-  # Books & enchanting (5 items)
-  books:
-    - BOOK
-    - ENCHANTED_BOOK
-    - WRITABLE_BOOK
-    - WRITTEN_BOOK
-    - EXPERIENCE_BOTTLE
-  # Maps & navigation (23 items)
-  maps:
-    - "*_MAP"
-    - CLOCK
-    - COMPASS
-    - LODESTONE
-    - MAP
-    - RECOVERY_COMPASS
-    - SPYGLASS
-  # Fireworks (2 items)
-  fireworks:
-    - FIREWORK_ROCKET
-    - FIREWORK_STAR
-  # Food (38 items)
-  food:
-    - "#minecraft:fishes"
-    - "*STEW*"
-    - "*COOKED*"
-    - "*POTATO*"
-    - APPLE
-    - BEEF
-    - BEETROOT
-    - BEETROOT_SOUP
-    - BREAD
-    - CAKE
-    - CARROT
-    - CHICKEN
-    - CHORUS_FRUIT
-    - COOKIE
-    - DRIED_KELP
-    - GLOW_BERRIES
-    - GOLDEN_APPLE
-    - GOLDEN_CARROT
-    - HONEY_BOTTLE
-    - MELON_SLICE
-    - MUTTON
-    - PORKCHOP
-    - PUMPKIN_PIE
-    - RABBIT
-    - SWEET_BERRIES
-  # Seeds (7 items)
-  seeds:
-    - "*SEEDS*"
-    - COCOA_BEANS
-    - PITCHER_POD
-  # Crops & farming (14 items)
-  farming:
-    - BEEHIVE
-    - BEE_NEST
-    - BONE_BLOCK
-    - BONE_MEAL
-    - CARVED_PUMPKIN
-    - DRIED_KELP_BLOCK
-    - HAY_BLOCK
-    - HONEYCOMB
-    - HONEYCOMB_BLOCK
-    - MELON
-    - PUMPKIN
-    - SUGAR
-    - SUGAR_CANE
-    - WHEAT
-  # Mob drops (27 items)
-  mob-drops:
-    - ARMADILLO_SCUTE
-    - BLAZE_ROD
-    - BLUE_EGG
-    - BONE
-    - BREEZE_ROD
-    - BROWN_EGG
-    - EGG
-    - ENDER_EYE
-    - ENDER_PEARL
-    - FEATHER
-    - GHAST_TEAR
-    - GLOW_INK_SAC
-    - GUNPOWDER
-    - INK_SAC
-    - LEATHER
-    - MAGMA_CREAM
-    - NAUTILUS_SHELL
-    - PHANTOM_MEMBRANE
-    - RABBIT_FOOT
-    - RABBIT_HIDE
-    - RESIN_CLUMP
-    - ROTTEN_FLESH
-    - SHULKER_SHELL
-    - SLIME_BALL
-    - SPIDER_EYE
-    - STRING
-    - TURTLE_SCUTE
-  # Ores (22 items)
-  ores:
-    - "*_ORE"
-    - ANCIENT_DEBRIS
-    - RAW_COPPER_BLOCK
-    - RAW_GOLD_BLOCK
-    - RAW_IRON_BLOCK
-  # Mineral blocks (8 items)
-  mineral-blocks:
-    - COAL_BLOCK
-    - DIAMOND_BLOCK
-    - EMERALD_BLOCK
-    - GOLD_BLOCK
-    - IRON_BLOCK
-    - LAPIS_BLOCK
-    - NETHERITE_BLOCK
-    - REDSTONE_BLOCK
-  # Ingots & gems (19 items)
-  ingots-and-gems:
-    - "*INGOT*"
-    - "*NUGGET*"
-    - CHARCOAL
-    - COAL
-    - DIAMOND
-    - EMERALD
-    - LAPIS_LAZULI
-    - NETHERITE_SCRAP
-    - PRISMARINE_CRYSTALS
-    - PRISMARINE_SHARD
-    - QUARTZ
-    - RAW_COPPER
-    - RAW_GOLD
-    - RAW_IRON
-  # Crafting materials (9 items)
-  materials:
-    - BOWL
-    - BRICK
-    - CLAY_BALL
-    - FLINT
-    - GLOWSTONE_DUST
-    - NETHER_BRICK
-    - PAPER
-    - RESIN_BRICK
-    - STICK
-  # Amethyst (6 items)
-  amethyst:
-    - "AMETHYST_*"
-    - "*_AMETHYST_BUD"
-  # Saddles & animal armor (31 items)
-  animal-gear:
-    - "#minecraft:harnesses"
-    - "*_ARMOR"
-    - LEAD
-    - NAME_TAG
-    - SADDLE
-  # Armor (31 items)
-  armor:
-    - "#minecraft:leg_armor"
-    - "#minecraft:foot_armor"
-    - "#minecraft:head_armor"
-    - "#minecraft:chest_armor"
-    - ELYTRA
-    - SHIELD
-  # Weapons & ammo (23 items)
-  weapons:
-    - "#minecraft:arrows"
-    - "#minecraft:spears"
-    - "#minecraft:swords"
-    - BOW
-    - CROSSBOW
-    - FIRE_CHARGE
-    - MACE
-    - TRIDENT
-    - WIND_CHARGE
-  # Tools (34 items)
-  tools:
-    - "#minecraft:axes"
-    - "#minecraft:hoes"
-    - "#minecraft:shovels"
-    - "#minecraft:pickaxes"
-    - BRUSH
-    - CARROT_ON_A_STICK
-    - FISHING_ROD
-    - FLINT_AND_STEEL
-    - SHEARS
-    - WARPED_FUNGUS_ON_A_STICK
-  # Boats (22 items)
-  boats:
-    - "#minecraft:boats"
-  # Rails & minecarts (9 items)
-  rails:
-    - "#minecraft:rails"
-    - CHEST_MINECART
-    - FURNACE_MINECART
-    - HOPPER_MINECART
-    - MINECART
-    - TNT_MINECART
-  # Redstone (72 items)
-  redstone:
-    - "#minecraft:buttons"
-    - "*BULB*"
-    - "*_PLATE"
-    - "*LIGHTNING*"
-    - CALIBRATED_SCULK_SENSOR
-    - COMPARATOR
-    - CRAFTER
-    - DAYLIGHT_DETECTOR
-    - DISPENSER
-    - DROPPER
-    - HONEY_BLOCK
-    - HOPPER
-    - IRON_DOOR
-    - IRON_TRAPDOOR
-    - LEVER
-    - NOTE_BLOCK
-    - OBSERVER
-    - PISTON
-    - REDSTONE
-    - REDSTONE_LAMP
-    - REDSTONE_TORCH
-    - REPEATER
-    - SCULK_SENSOR
-    - SLIME_BLOCK
-    - STICKY_PISTON
-    - TARGET
-    - TNT
-    - TRIPWIRE_HOOK
-  # Light sources (40 items)
-  light-sources:
-    - "#minecraft:candles"
-    - "*LANTERN*"
-    - "*FROGLIGHT*"
-    - CAMPFIRE
-    - COPPER_TORCH
-    - END_ROD
-    - GLOWSTONE
-    - SHROOMLIGHT
-    - SOUL_CAMPFIRE
-    - SOUL_TORCH
-    - TORCH
-  # Storage (45 items)
-  storage:
-    - "#minecraft:bundles"
-    - "#minecraft:shulker_boxes"
-    - "*_CHEST"
-    - CHEST
-  # Workstations (22 items)
-  workstations:
-    - "*ANVIL*"
-    - BARREL
-    - BELL
-    - BLAST_FURNACE
-    - BREWING_STAND
-    - CARTOGRAPHY_TABLE
-    - CAULDRON
-    - COMPOSTER
-    - CRAFTING_TABLE
-    - ENCHANTING_TABLE
-    - FLETCHING_TABLE
-    - FURNACE
-    - GRINDSTONE
-    - JUKEBOX
-    - LECTERN
-    - LOOM
-    - RESPAWN_ANCHOR
-    - SMITHING_TABLE
-    - SMOKER
-    - STONECUTTER
-  # Signs (26 items)
-  signs:
-    - "*_SIGN"
-  # Banners & patterns (26 items)
-  banners:
-    - "*BANNER*"
-  # Pottery sherds & decorated pot (24 items)
-  pottery:
-    - "#minecraft:decorated_pot_sherds"
-    - DECORATED_POT
-  # Beds (17 items)
-  beds:
-    - "*_BED"
-  # Decorations (44 items)
-  decorations:
-    - "*GOLEM_STATUE"
-    - "*_SHELF"
-    - "*CUSHION*"
-    - ARMOR_STAND
-    - BOOKSHELF
-    - CHISELED_BOOKSHELF
-    - FLOWER_POT
-    - GLOW_ITEM_FRAME
-    - ITEM_FRAME
-    - PAINTING
-  # Wool & carpet (64 items)
-  wool:
-    - "#minecraft:wool_carpets"
-    - "*WOOL*"
-  # Concrete: blocks, powder, slabs & stairs (64 items)
-  concrete:
-    - "*CONCRETE*"
-  # Terracotta: plain, dyed & glazed (33 items)
-  terracotta:
-    - "*TERRACOTTA*"
-  # Glass (35 items)
-  glass:
-    - "*STAINED*"
-    - GLASS
-    - GLASS_PANE
-    - TINTED_GLASS
-  # Dyes (16 items)
-  dyes:
-    - "#minecraft:dyes"
-  # Mushrooms (6 items)
-  mushrooms:
-    - "#minecraft:mushrooms"
-    - BROWN_MUSHROOM_BLOCK
-    - MUSHROOM_STEM
-    - RED_MUSHROOM_BLOCK
-  # Flowers (27 items)
-  flowers:
-    - ALLIUM
-    - AZURE_BLUET
-    - BLUE_ORCHID
-    - CACTUS_FLOWER
-    - CLOSED_EYEBLOSSOM
-    - CORNFLOWER
-    - DANDELION
-    - FLOWERING_AZALEA
-    - GOLDEN_DANDELION
-    - LILAC
-    - LILY_OF_THE_VALLEY
-    - OPEN_EYEBLOSSOM
-    - ORANGE_TULIP
-    - OXEYE_DAISY
-    - PEONY
-    - PINK_PETALS
-    - PINK_TULIP
-    - PITCHER_PLANT
-    - POPPY
-    - RED_TULIP
-    - ROSE_BUSH
-    - SPORE_BLOSSOM
-    - SUNFLOWER
-    - TORCHFLOWER
-    - WHITE_TULIP
-    - WILDFLOWERS
-    - WITHER_ROSE
-  # Saplings & leaves (26 items)
-  foliage:
-    - "*SAPLING*"
-    - "*_POPLAR_LEAVES"
-    - ACACIA_LEAVES
-    - AZALEA
-    - AZALEA_LEAVES
-    - BIRCH_LEAVES
-    - CHERRY_LEAVES
-    - DARK_OAK_LEAVES
-    - FLOWERING_AZALEA_LEAVES
-    - JUNGLE_LEAVES
-    - LEAF_LITTER
-    - MANGROVE_LEAVES
-    - MANGROVE_PROPAGULE
-    - OAK_LEAVES
-    - PALE_OAK_LEAVES
-    - SPRUCE_LEAVES
-  # Sculk (4 items)
-  sculk:
-    - SCULK
-    - SCULK_CATALYST
-    - SCULK_SHRIEKER
-    - SCULK_VEIN
-  # Sulfur & cinnabar (28 items)
-  sulfur:
-    - "*_SULFUR"
-    - "*CINNABAR*"
-    - "SULFUR_BRICK_*"
-    - "POLISHED_SULFUR_*"
-    - SULFUR
-    - SULFUR_BRICKS
-    - SULFUR_SLAB
-    - SULFUR_SPIKE
-    - SULFUR_STAIRS
-    - SULFUR_WALL
-  # Ocean (45 items)
-  ocean:
-    - "*CORAL*"
-    - DARK_PRISMARINE
-    - DARK_PRISMARINE_SLAB
-    - DARK_PRISMARINE_STAIRS
-    - KELP
-    - PRISMARINE
-    - PRISMARINE_BRICKS
-    - PRISMARINE_BRICK_SLAB
-    - PRISMARINE_BRICK_STAIRS
-    - PRISMARINE_SLAB
-    - PRISMARINE_STAIRS
-    - PRISMARINE_WALL
-    - SEAGRASS
-    - SEA_PICKLE
-    - SPONGE
-    - WET_SPONGE
-  # Nether (44 items)
-  nether:
-    - "*BASALT*"
-    - "*_BLACKSTONE"
-    - "BLACKSTONE_*"
-    - "RED_NETHER_*"
-    - "NETHER_BRICK_*"
-    - "POLISHED_BLACKSTONE_BRICK_*"
-    - BLACKSTONE
-    - CHISELED_NETHER_BRICKS
-    - CRACKED_NETHER_BRICKS
-    - CRACKED_POLISHED_BLACKSTONE_BRICKS
-    - CRIMSON_FUNGUS
-    - CRIMSON_NYLIUM
-    - CRIMSON_ROOTS
-    - MAGMA_BLOCK
-    - NETHERRACK
-    - NETHER_BRICKS
-    - NETHER_SPROUTS
-    - NETHER_WART_BLOCK
-    - POLISHED_BLACKSTONE_BRICKS
-    - POLISHED_BLACKSTONE_SLAB
-    - POLISHED_BLACKSTONE_STAIRS
-    - POLISHED_BLACKSTONE_WALL
-    - SOUL_SAND
-    - SOUL_SOIL
-    - TWISTING_VINES
-    - WARPED_FUNGUS
-    - WARPED_NYLIUM
-    - WARPED_ROOTS
-    - WARPED_WART_BLOCK
-    - WEEPING_VINES
-  # The End (11 items)
-  end:
-    - "*PURPUR*"
-    - "END_STONE_*"
-    - CHORUS_FLOWER
-    - END_STONE
-    - POPPED_CHORUS_FRUIT
-  # Copper blocks (80 items)
-  copper:
-    - "#minecraft:copper"
-    - "*GRATE*"
-    - "*_CUT_COPPER"
-    - "*_COPPER_BARS"
-    - "*_COPPER_DOOR"
-    - "*_COPPER_SLAB"
-    - "*_COPPER_CHAIN"
-    - "*_COPPER_STAIRS"
-    - "*_CHISELED_COPPER"
-    - "*_COPPER_TRAPDOOR"
-    - CHISELED_COPPER
-    - COPPER_BARS
-    - COPPER_CHAIN
-    - COPPER_DOOR
-    - COPPER_TRAPDOOR
-    - CUT_COPPER
-  # Logs & planks (64 items)
-  logs:
-    - "#minecraft:logs"
-    - "#minecraft:planks"
-    - BAMBOO_BLOCK
-    - BAMBOO_MOSAIC
-    - STRIPPED_BAMBOO_BLOCK
-  # Wooden building (80 items)
-  wooden-building:
-    - "#minecraft:fence_gates"
-    - "#minecraft:wooden_doors"
-    - "#minecraft:wooden_slabs"
-    - "#minecraft:wooden_fences"
-    - "#minecraft:wooden_stairs"
-    - "#minecraft:wooden_trapdoors"
-    - BAMBOO_MOSAIC_SLAB
-    - BAMBOO_MOSAIC_STAIRS
-  # Dirt, sand & gravel (12 items)
-  dirt-and-sand:
-    - "#minecraft:dirt"
-    - CLAY
-    - GRASS_BLOCK
-    - GRAVEL
-    - MUD
-    - MYCELIUM
-    - PACKED_MUD
-    - PODZOL
-    - RED_SAND
-    - SAND
-  # Ice & snow (6 items)
-  ice-and-snow:
-    - BLUE_ICE
-    - ICE
-    - PACKED_ICE
-    - SNOW
-    - SNOWBALL
-    - SNOW_BLOCK
-  # Plants (26 items)
-  plants:
-    - "*_GRASS"
-    - BAMBOO
-    - BIG_DRIPLEAF
-    - BUSH
-    - CACTUS
-    - COBWEB
-    - DEAD_BUSH
-    - FERN
-    - FIREFLY_BUSH
-    - GLOW_LICHEN
-    - HANGING_ROOTS
-    - LARGE_FERN
-    - LILY_PAD
-    - MANGROVE_ROOTS
-    - MOSS_BLOCK
-    - MOSS_CARPET
-    - MUDDY_MANGROVE_ROOTS
-    - PALE_HANGING_MOSS
-    - PALE_MOSS_BLOCK
-    - PALE_MOSS_CARPET
-    - RED_SHRUB
-    - SMALL_DRIPLEAF
-    - VINE
-  # Stone (47 items)
-  stone:
-    - "#minecraft:stone_bricks"
-    - "MOSSY_COBBLESTONE*"
-    - "MOSSY_STONE_BRICK*"
-    - "*DIORITE*"
-    - "*GRANITE*"
-    - "*ANDESITE*"
-    - "COBBLESTONE*"
-    - "STONE_BRICK_*"
-    - CALCITE
-    - DRIPSTONE_BLOCK
-    - POINTED_DRIPSTONE
-    - SMOOTH_STONE
-    - SMOOTH_STONE_SLAB
-    - STONE
-    - STONE_SLAB
-    - STONE_STAIRS
-  # Deepslate (20 items)
-  deepslate:
-    - DEEPSLATE
-    - CHISELED_DEEPSLATE
-    - "COBBLED_DEEPSLATE*"
-    - "POLISHED_DEEPSLATE*"
-    - "DEEPSLATE_BRICK*"
-    - "DEEPSLATE_TILE*"
-    - "CRACKED_DEEPSLATE_*"
-  # Tuff (14 items)
-  tuff:
-    - "*TUFF*"
-  # Sandstone (20 items)
-  sandstone:
-    - "*SANDSTONE*"
-  # Bricks, quartz & other building (29 items)
-  building:
-    - "MUD_*"
-    - "BRICK_*"
-    - "QUARTZ_*"
-    - "RESIN_BRICK_*"
-    - BRICKS
-    - CHISELED_QUARTZ_BLOCK
-    - CHISELED_RESIN_BRICKS
-    - CRYING_OBSIDIAN
-    - IRON_BARS
-    - IRON_CHAIN
-    - LADDER
-    - OBSIDIAN
-    - RESIN_BLOCK
-    - RESIN_BRICKS
-    - SCAFFOLDING
-    - SMOOTH_QUARTZ
-    - SMOOTH_QUARTZ_SLAB
-    - SMOOTH_QUARTZ_STAIRS
+# The item groups and their other names (group-aliases) are in groups.yml, next to this
+# file. Before 3.3.0 they were here; the first start of 3.3.0 moves them there unchanged.

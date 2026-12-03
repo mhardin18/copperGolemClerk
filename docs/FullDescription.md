@@ -3,16 +3,62 @@
 **Now hiring: storage clerks.** Must be small, shiny and good with chests. Pay is one copper
 block and a pumpkin. Your new clerks sort the way you would: birch logs in with the oak logs,
 pickaxes with the tools, whatever your signs say where they say it. Every chest they touch is
-left tidy. More than 50 ready-made item groups mean they start work the moment you drop the plugin in.
+left tidy. 58 ready-made item groups mean they start work the moment you drop the plugin in.
 
 For server owners, the clerks come with good manners. Commands respect GriefPrevention claims,
 claim owners get full-chest alerts, golem limits per claim are optional, and nearly every
-feature can be tuned in one config file. They never ask for a raise and never complain about the
+feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
+
+## New in 3.3.0
+
+- **Golems keep out of cauldrons.** With `avoid-cauldrons` (on by default), a golem never
+  steps into or onto a cauldron of lava, water or powder snow. It walks around one instead,
+  and one that touches lava anyway isn't hurt. Vanilla golems could slip into a lava cauldron and
+  burn.
+- **Empty buckets come back full.** Empty buckets golems pick up for sorting, from an
+  `[Overflow]` chest or a copper chest, are refilled at a lava cauldron and put in a `[Fuel]`
+  chest, like the empty buckets from furnaces. Empty buckets never go into a `[Fuel]` chest that
+  feeds a furnace through a hopper, since the hopper would push them into the furnace.
+- **Golems look like they use the chest.** When the plugin moves an item for a golem (chests
+  past vanilla's reach, fetching from `[Overflow]`, furnace jobs), the golem now turns to the
+  chest and reaches in.
+- **No more open lids.** A golem waits until the chest lid closes before it goes to say hello.
+- **Golems take a seat.** A golem with nothing to do for a while walks to a free cushion nearby
+  and sits on it, and gets up the moment there's work, or an iron or snow golem to greet.
+  Turn it off with `sit-on-cushions: false`.
+- **A chest per enchantment.** Name an enchantment on a sign, like `[Mending]` or
+  `[Efficiency bks]`, or several with `[Books: Mending, Aqua, Silk]`, a start like `[Bk: Fi*]`
+  or a range like `[Bk: A-E]`, and golems take those enchanted books there. A book goes by its
+  first enchantment A to Z. The label covering fewer enchantments wins, and all of them beat
+  `[books]` and a framed enchanted book, so `[Bk: A-Z]` is a catch-all. A homeless book no
+  longer holds up the other books in a copper chest.
+- **Enchanted books in order.** When golems tidy a chest (`tidy-chests`), enchanted books go
+  A to Z by enchantment, then by level, lowest first: Protection I, II, III, IV, then
+  Unbreaking.
+- **More fetchers.** `fetchers-per-overflow-chest` now defaults to 4 (was 2), and 0 means no
+  limit. Upgrading keeps your value.
+- **`/cgc settings`** lists the settings that differ from this version's defaults, and
+  **`/cgc groups`** compares your item groups with the built-in ones (admins and the console).
+- **New and moved groups.** A new `resin` group holds all the resin items, a new `fish` group
+  gives fish their own `[fish]` chest (they stay in `food` too), and the nether brick item is
+  in `nether` now, not `materials`. Your own `groups.yml` is never changed: add them yourself
+  (see [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)) and
+  `/cgc groups` shows what differs.
+- **Greetings stay out of the way.** A golem only says hello to an iron or snow golem it can
+  walk up to within 2 blocks up or down, and never goes where it couldn't walk back to work.
+- **Groups have their own file.** Item groups and their aliases are in `groups.yml` now, and
+  `config.yml` has only the settings. Upgrading moves yours there unchanged.
+- **Anonymous usage statistics.** The plugin now sends anonymous statistics to
+  [bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857), including a golem count
+  as a range. Easy to turn off (see "Usage statistics" under For admins).
+- **Lighter on the server.** Cheap checks now come before the ones that read every chest in
+  range, and idle golems look for something to fetch one after another instead of all in the
+  same tick, so the long tick every 5 seconds is gone.
 
 ## New in 3.2.0
 
-- **Other names for groups.** Add `group-aliases` to `config.yml`, for example
+- **Other names for groups.** Add `group-aliases` to `config.yml` (`groups.yml` from 3.3.0), for example
   `mechanisms: redstone`, and `[mechanisms]` on a sign means that group. Aliases work in
   `[Only ...]` filters and `/cgc find` too. It's empty by default.
 - **Finished items come out first.** Golems take what a furnace made out before they go back
@@ -30,7 +76,7 @@ cobblestone.
 - **Tidier default groups.** `decorations` is split into `signs`, `banners`, `pottery` and
   `beds`, `stone` into `stone`, `deepslate` and `tuff`, and `utility-blocks` is now part of
   `workstations`. Your own `groups:` are left alone. Copy the new ones from the default
-  `config.yml` if you want them.
+  `groups.yml` if you want them.
 - **Chest lids open.** A chest, barrel or shulker box opens briefly when a golem takes from
   it or fills it for you.
 - **Hopper minecarts respected.** Golems leave a furnace's output alone when a hopper minecart
@@ -88,9 +134,10 @@ love to hear about it.)
 
 ### 🧩 Sort by kind, not just by exact item
 A golem carrying spruce planks uses your chest of oak planks. Stews go with the food,
-swords with the weapons, every colour of wool together. Groups are plain lists in the
-config, so you can change them or make your own. Give a group other names with
-`group-aliases` (say `mechanisms: redstone`), and `[mechanisms]` on a sign means that group. Players can add their own with `/cgc alias`, for signs in claims they own.
+swords with the weapons, every colour of wool together. Groups are plain lists in
+`groups.yml`, so you can change them or make your own. Give a group other names with
+`group-aliases` (say `mechanisms: redstone`), and `[mechanisms]` on a sign means that group.
+Players can add their own with `/cgc alias`, for signs in claims they own.
 
 ### 🏷️ Read signs and item frames
 Write `[logs]`, `[ores]`, `[oak log]`, `[*_ORE]` or `[#planks]` on a sign on a chest, or
@@ -126,11 +173,11 @@ output, say), golems wait until 8 of an item have built up, or 2 minutes. They d
 over for every ingot.
 
 ### 🗄️ Bigger storage rooms
-- Golems **tidy** as they go: partial stacks are merged and like items kept together.
+- Golems **tidy** as they go: partial stacks are merged, like items kept together and enchanted books put in order.
 - They **step aside** for each other in one-wide aisles instead of getting stuck.
 
 Each of these is an optional setting:
-- Reach chests stacked up to **6 high** (vanilla: 2).
+- Reach chests stacked up to **6 high** (vanilla: 2). Golems reach in with vanilla's animation, so you can see them use the high ones.
 - Look up to **128 blocks** away for chests (vanilla: 32).
 - Carry up to **64 items** a trip (vanilla: 16).
 - Use **barrels and shulker boxes** as well as chests.
@@ -165,7 +212,11 @@ Don't put these on a furnace. `[Furnace]` is the furnace item, which nothing coo
 | `[Fuel]` | golems take fuel from it: charcoal, then coal, then lava buckets | `[Fuel]`, `[Fuels]` |
 
 Lava buckets go in only when a furnace has 100 or more items to cook. Empty buckets go back to
-the `[Fuel]` chest and wait for a lava cauldron that dripstone refills.
+a `[Fuel]` chest and wait for a lava cauldron that dripstone refills. A `[Fuel]` chest that
+feeds a furnace through a hopper doesn't take empty buckets (the hopper would push them into
+the furnace); buckets in `[Overflow]` wait there instead. Empty buckets golems pick up for
+sorting, from `[Overflow]` or a copper chest, are refilled the same way when a lava cauldron is
+in range and a `[Fuel]` chest has room.
 
 Neither chest receives sorted items unless it also has an item label. Put both on one sign:
 `[Fuel] [charcoal]` or `[Furnace Supply] [raw iron]`.
@@ -173,7 +224,11 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 ### 🦺 Look after themselves
 - A golem that falls down a shaft or wanders off **walks back home**, the last place it got
   work from. One that's stuck gets reported, with where it is.
-- Golems **keep off trapdoors** and **stay out of portals**.
+- Golems **keep off trapdoors**, **stay out of portals** and **keep out of cauldrons** of
+  lava, water or powder snow, walking around them (vanilla golems can slip into a lava
+  cauldron and burn).
+- A golem **finishes at a chest** before it goes to say hello or steps aside for another
+  golem, so lids close behind it.
 - Every copper golem death is written to the server log with its cause, so you can see what
   happened to a golem that went missing.
 
@@ -213,6 +268,10 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - `/cgc golems` shows where the golems are, what they're carrying and whether any are lost.
   Add a radius to list only those nearby.
 - `/cgc stats` shows how much the golems have sorted, server-wide.
+- `/cgc settings` lists the settings that differ from the defaults, including old defaults
+  an upgrade kept and misspelt settings.
+- `/cgc groups` compares your item groups with the built-in ones, lists entries that match
+  no item, and shows which groups an item is in.
 - Players only see what they could open themselves. Admins can see into every claim.
 - Optional golem limits cap how many golems in one claim use the plugin. Bigger claims can get
   more. Off by default.
@@ -222,6 +281,13 @@ Neither chest receives sorted items unless it also has an item label. Put both o
   applies changes without a restart.
 - Only copper golems are affected. Iron and snow golems, villagers and other mobs are left
   alone.
+
+### 📊 Usage statistics
+
+From 3.3.0 the plugin sends anonymous statistics to
+[bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857): server and plugin
+versions, players online, and a golem count as a range. No player names, UUIDs, coordinates or
+chest contents. To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart.
 
 ---
 
@@ -255,11 +321,14 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 | `coppergolemclerk.toggle` | everyone | switching a golem to vanilla and back |
 | `coppergolemclerk.allclaims` | op | the commands above see into every claim |
 | `coppergolemclerk.alerts` | op | alerts about things outside any claim, where there's no owner to tell |
+| `coppergolemclerk.teleport` | nobody | lost golems in the player's claims may be teleported home, if the server sets `lost-golem-teleport-home` |
 | `coppergolemclerk.admin` | op | all `/cgc` commands |
 
 ## 🌐 Links
 
+- Download: [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk) and [Modrinth](https://modrinth.com/plugin/copper-golem-clerk)
 - Full documentation and every setting: [README on GitHub](https://github.com/mhardin18/copperGolemClerk#readme)
+- Every built-in item group, its items, and what upgrading does to your groups: [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)
 - Changelog: [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
 - Bugs and ideas: [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues)
 - Licence: GPL-3.0, source on [GitHub](https://github.com/mhardin18/copperGolemClerk)
