@@ -20,6 +20,7 @@ exception in the server log while a scenario runs fails it.
 Suites: core, world, setup, edge, scenes, conflicts, config, options, lifecycle, perf.
 """
 import os
+import re
 import signal
 import sys
 import time
@@ -29,6 +30,7 @@ import arena  # noqa: E402
 import impact  # noqa: E402
 import results as saved  # noqa: E402
 import suite_alerts  # noqa: E402,F401
+import suite_books  # noqa: E402,F401
 import suite_commands  # noqa: E402,F401
 import suite_config  # noqa: E402
 import suite_conflicts  # noqa: E402,F401
@@ -36,8 +38,12 @@ import suite_core  # noqa: E402,F401
 import suite_edge  # noqa: E402,F401
 import suite_filters  # noqa: E402,F401
 import suite_finder  # noqa: E402,F401
+import suite_gestures  # noqa: E402,F401
+import suite_cauldrons  # noqa: E402,F401
+import suite_cushions  # noqa: E402,F401
 import suite_greet  # noqa: E402,F401
 import suite_labels  # noqa: E402,F401
+import suite_lids  # noqa: E402,F401
 import suite_lifecycle  # noqa: E402,F401
 import suite_modes  # noqa: E402,F401
 import suite_options  # noqa: E402,F401
@@ -209,6 +215,31 @@ def run_batch(r, log, batch, keep, results=None):
     return cells, done
 
 
+
+def read_or_none(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def put_back(config_before, groups_before):
+    """Write back config.yml and groups.yml if a scenario changed them. True if either was."""
+    changed = False
+    for path, before in ((arena.CONFIG, config_before), (arena.GROUPS, groups_before)):
+        if before is not None and read_or_none(path) != before:
+            with open(path, "w") as f:
+                f.write(before)
+            changed = True
+    return changed
+
+
+def with_debug(text):
+    """config.yml's text with debug: true (set, or added at the end)."""
+    out, n = re.subn(r"(?m)^debug:.*$", "debug: true", text, count=1)
+    return out if n else text.rstrip("\n") + "\ndebug: true\n"
+
 def main(argv):
     problem = check_args(argv)
     if problem:
@@ -232,7 +263,15 @@ def main(argv):
 
     r = from_properties(os.path.join(arena.SERVER, "server.properties"))
     log = arena.Log(os.path.join(arena.SERVER, "logs/latest.log"))
-    config_before = open(arena.CONFIG).read()
+    config_as_found = open(arena.CONFIG).read()
+    # The checks read the plugin's debug lines: the run turns debug on, so pluginDev's config can
+    # stay at the defaults. This is the run's baseline; the file as found is put back at the end.
+    config_before = with_debug(config_as_found)
+    if config_before != config_as_found:
+        with open(arena.CONFIG, "w") as f:
+            f.write(config_before)
+        print("Turned on debug in config.yml for the run.")
+    groups_before = read_or_none(arena.GROUPS)
     r.cmd("coppergolemclerk reload")  # start clean: clears "no home" marks from earlier runs
     r.cmd("weather clear 1000000")  # rain hurts snow golems (greet tests) and changes nothing else we test
 
@@ -253,15 +292,11 @@ def main(argv):
                     cells, done = run_batch(r, log, [(i, s)], keep, results)
                     results.update({i: (cells[i], d) for i, d in done.items()})
                 finally:
-                    if open(arena.CONFIG).read() != config_before:  # options/config tests change settings
-                        with open(arena.CONFIG, "w") as f:
-                            f.write(config_before)
+                    if put_back(config_before, groups_before):  # options/config tests change settings and groups
                         r.cmd("coppergolemclerk reload")
         finally:
-            if open(arena.CONFIG).read() != config_before:  # a config test was interrupted
-                with open(arena.CONFIG, "w") as f:
-                    f.write(config_before)
-                print("Restored config.yml.")
+            if put_back(config_as_found, groups_before):  # the run's debug, or an interrupted config test
+                print("Restored config.yml and groups.yml.")
             r.cmd("coppergolemclerk reload")
     except KeyboardInterrupt:
         interrupted = True

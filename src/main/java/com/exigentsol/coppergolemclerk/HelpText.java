@@ -91,9 +91,33 @@ final class HelpText {
                                     + " items and the busiest claims.",
                             "Players are also told what golems sorted while they were away when they join (join-summary).")),
             new Entry("reload", "/cgc reload", "/cgc reload",
-                    "Reload config.yml.",
-                    List.of("Reads plugins/CopperGolemClerk/config.yml again: item groups and settings.",
-                            "If the file has a mistake, nothing changes and you're told which line to fix.")),
+                    "Reload config.yml and groups.yml.",
+                    List.of("Reads plugins/CopperGolemClerk/config.yml (settings) and groups.yml (item groups) again.",
+                            "If either file has a mistake, nothing changes and you're told which line to fix.")),
+            new Entry("settings", "/cgc settings [all | <setting>]", "/cgc settings [all | <setting>]",
+                    "Settings that differ from this version's defaults.",
+                    List.of("Lists the settings in config.yml that aren't at this version's default, and why that may matter:",
+                            "- still at an old default: upgrading keeps your values, so a default that changed"
+                                    + " stays the old one until you change it",
+                            "- not a setting (a typo?), with the nearest real name; no longer used; or missing"
+                                    + " from the file (the default is used)",
+                            "- problems the console reported when config.yml was last loaded",
+                            "- the settings you changed, each with its default",
+                            "/cgc settings all lists every setting. /cgc settings <setting> shows one, with its"
+                                    + " explanation from config.yml.",
+                            "Item groups and group-aliases aren't included: see /cgc groups.")),
+            new Entry("groups", "/cgc groups [<group> | item <item>]", "/cgc groups [<group> | item <item>]",
+                    "Your item groups compared with this version's built-in ones.",
+                    List.of("Upgrading never changes the groups in groups.yml, so a server keeps the groups it started"
+                                    + " with. This shows:",
+                            "- problems the console reported when the groups were loaded: entries that match no item,"
+                                    + " group-aliases that point to no group, names signs can't use",
+                            "- items you put in more than one group (other than the built-in ones), and which group"
+                                    + " golems prefer for them: the one with the fewest items",
+                            "- built-in groups you don't have (and older names you have instead), built-in groups"
+                                    + " with other items, and your own groups",
+                            "/cgc groups <group> lists one group's items, its entries, its sign label and what it"
+                                    + " shares with other groups. /cgc groups item <item> shows which groups an item is in.")),
             new Entry("version", "/cgc version", "/cgc version",
                     "The installed version, and whether a newer release is out.",
                     List.of("Shows the installed version and checks GitHub for a newer release for this server.",

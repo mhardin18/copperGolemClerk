@@ -97,6 +97,28 @@ final class ConfigUpgrade {
         return new Result(text, added, explained, removed);
     }
 
+    /**
+     * groups.yml on upgrade: only the explanation right above group-aliases: and groups: is
+     * brought up to date. Nothing is added or removed, so the owner's groups stay exactly theirs.
+     */
+    static Result explainOnly(String current, String shipped) {
+        List<String> lines = new ArrayList<>(List.of(current.split("\n", -1)));
+        boolean endsWithNewline = current.endsWith("\n");
+        if (endsWithNewline) {
+            lines.remove(lines.size() - 1);
+        }
+        List<String> explained = new ArrayList<>();
+        for (Setting setting : parse(shipped)) {
+            if (!setting.comment().isEmpty() && explain(lines, setting)) {
+                explained.add(setting.key());
+            }
+        }
+        if (explained.isEmpty()) {
+            return new Result(current, List.of(), explained, List.of());
+        }
+        return new Result(String.join("\n", lines) + (endsWithNewline ? "\n" : ""), List.of(), explained, List.of());
+    }
+
     /** Take out a setting (its line, anything nested under it, the comment above it and one blank line). */
     private static boolean remove(List<String> lines, String key) {
         int line = lineOf(lines, key);
@@ -200,6 +222,19 @@ final class ConfigUpgrade {
 
     private static boolean isNested(String line) {
         return !line.isEmpty() && (Character.isWhitespace(line.charAt(0)) || line.startsWith("- "));
+    }
+
+    /** The comment right above each top-level setting of the shipped config, without the '#'. */
+    static Map<String, List<String>> explanations(String shipped) {
+        Map<String, List<String>> out = new java.util.LinkedHashMap<>();
+        for (Setting setting : parse(shipped.replace("\r\n", "\n"))) {
+            List<String> text = new ArrayList<>();
+            for (String line : setting.comment()) {
+                text.add(line.replaceFirst("^# ?", ""));
+            }
+            out.put(setting.key(), text);
+        }
+        return out;
     }
 
     /** The shipped config's top-level settings, in order, each with the comment lines right above it. */

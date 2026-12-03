@@ -20,8 +20,8 @@ python3 -I tools/itest/run.py --changed           # the same with the one-at-a-t
 python3 -I tools/itest/run.py                     # everything except manual scenarios (~1.5 h)
 python3 -I tools/itest/run.py core world          # suites or scenario names (substring match)
 python3 -I tools/itest/run.py server-restart      # manual: asks you to restart the server
-python3 -I tools/itest/run.py soak                # manual: ~15-minute soak test
-python3 -I tools/itest/run.py smelter-replica     # manual: 6 minutes of a copied smelter; prints trips and idle furnaces
+python3 -I tools/itest/run.py soak                # manual: ~10-minute soak test (soak-hopper-stream)
+python3 -I tools/itest/run.py smelter-replica     # manual: the three smelter-replica scenarios, 6 minutes each; prints trips and idle furnaces
 python3 -I tools/itest/run.py work-order-balance-0 work-order-balance-1 work-order-balance-3 \
     work-order-balance-6 work-order-balance-12   # manual, ~30 min: furnace-jobs-before-sorting at each value; prints log wait and furnace idle time
 python3 -I tools/itest/run.py --list              # what each scenario checks
@@ -64,8 +64,12 @@ they can't run alongside these.
 - **One run at a time.** Two runs on the same server spoil each other's results.
 - **Three starts per ten minutes.** pluginDev's service refuses a fourth start within ten
   minutes. If the script says it couldn't start or restart `mcd`, wait and run it again.
-- The survival server isn't touched, but it shares the machine. A run stops itself if
-  survival's tick time or the host's load gets too high.
+- **bStats is off on pluginDev** (`enabled: false` in `plugins/bStats/config.yml`), so test
+  runs aren't counted in the plugin's public usage statistics. Keep it that way.
+- The survival server isn't touched, but it shares the machine, and a run doesn't watch the
+  host's load. Heavy work alongside one (a big build, a BlueMap render) can slow golems enough
+  to fail timed scenarios. (Only `tune.py`, the tuning tool, records the host's load and the
+  server's tick time while it runs.)
 
 ### Long runs
 
@@ -85,7 +89,7 @@ To stop the run early:
 pkill -TERM -f 'tools/itest/run.py'
 ```
 
-The run then restores pluginDev's `config.yml` and saves the results of every scenario that
+The run then restores pluginDev's `config.yml` and `groups.yml` and saves the results of every scenario that
 finished. The rest are `NOT RUN`. The script stops pluginDev if it had started it.
 Don't use `kill -9`, which skips all of this.
 
@@ -95,8 +99,8 @@ Every `run.py` run saves its results in `~/claude/itest-results/<date>-<time>-<w
 `ITEST_RESULTS` overrides the folder. `~/claude/itest-results/latest` points at the
 newest. Older runs are kept.
 
-- `output.txt` is everything the run printed. Its last line is a plain summary, e.g.
-  `412/414 passed, 0 skipped, in 168.3 min`.
+- `output.txt` is everything the run printed. Its plain summary line comes just before the
+  `Results saved in` line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
@@ -106,7 +110,7 @@ newest. Older runs are kept.
     plugin's log lines for the scenario's platform.
 
 Scenario status is `PASS`, `FAIL`, `SKIP`, or `NOT RUN` when the run was stopped first.
-A stopped run (Ctrl-C or SIGTERM) still restores `config.yml` and saves what finished.
+A stopped run (Ctrl-C or SIGTERM) still restores `config.yml` and `groups.yml` and saves what finished.
 
 A quick look from the shell:
 
@@ -151,12 +155,12 @@ run in parallel.
 1. It compares the branch with its release branch (`origin/release/<version>`, or
    `--changed=<ref>`).
 2. It maps each changed file to the suites that exercise it (`impact.SOURCE_SUITES`).
-3. It runs those suites, the smoke set, and every scenario the branch adds or edits.
+3. It runs those suites, the smoke set, and every scenario the branch adds or edits (manual ones only when named).
 4. It lists files with no mapping, so the table can be extended.
 
 Two mapping rules:
 
-- A `config.yml` change that only touches comments maps to nothing. ConfigDocsTest covers it.
+- A `config.yml` change that only touches comments maps to no suites (only the smoke set runs). ConfigDocsTest covers it.
 - `CopperGolemClerk.java` maps to the options and config suites only when the change reads
   settings.
 
@@ -166,7 +170,9 @@ edits. Those scenarios change server-wide settings, so they can't share the serv
 Add `--list` to any of these to see what would run without running it.
 
 Exit code 0 means all passed. On failure, the run prints each check and the plugin's debug
-log lines for that scenario's area (pluginDev runs with `debug: true`). Any unexpected
+log lines for that scenario's area. The runner turns on `debug: true` in pluginDev's
+`config.yml` for the run and puts the file back as it found it afterwards, so pluginDev's
+config can stay at the defaults. Any unexpected
 error or exception in the server log during a scenario fails it.
 
 ## Suites
@@ -177,17 +183,19 @@ error or exception in the server log during a scenario fails it.
 | world | the world changing mid-task: chests or signs destroyed or edited, golem killed, chunk unloaded, double chest split |
 | setup | blocked chests, trapped chests and barrels, enchanted items, partial deliveries, crowds |
 | edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |
-| scenes | whole sorting rooms end to end; a manual 15-minute soak |
+| scenes | whole sorting rooms end to end; a manual 10-minute soak |
 | conflicts | other plugins deciding where golems may put things (needs GolemTestHooks) |
 | commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc overflow`, `disabled-worlds` |
-| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands |
-| tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, option off |
+| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports |
+| books | sign labels naming an enchantment (`[Mending]`, `[Efficiency bks]`, `[Books: Silk, Aqua]` over two lines, ranges like `[Bk: A-E]`) send enchanted books to their own chests; a homeless book doesn't block the others |
+| tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off |
 | options | each config switch changes what golems do |
 | lifecycle | reloads mid-task, reload spam; manual server restart |
 | perf | hundreds of chests in range, many golems: tick time stays healthy |
 | dimensions | sorting, overflow, fetching, returns, giving way and `/cgc check` in the Nether and the End |
 | reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default |
-| greet | idle copper golems greeting iron and snow golems: cooldown, not while sorting, off, vanilla mode, unreachable, crowds, work interrupting a visit, a golem that dies on the way, no visits far from the copper chest |
+| cushions | idle copper golems sitting on cushions: sitting down, one golem per cushion, getting up for work and sitting again, greetings first (and getting up to greet), `sit-on-cushions: false`, turning it off stands golems up but not one put there with `/ride` |
+| greet | idle copper golems greeting iron and snow golems: cooldown, not while sorting, off, vanilla mode, unreachable, another floor, no way back, crowds, work interrupting a visit, a golem that dies on the way, no visits far from the copper chest |
 | limits | `max-golems-per-claim` / `claim-blocks-per-extra-golem`: the newest golem over a limit sorts like vanilla and the owner is told; each claim on its own, admin claims, bigger claims get more, under the limit, unclaimed land not limited, vanilla-mode golems not counted, the removed `max-golems-outside-claims` warned about, bad values |
 | work-order | what an idle golem does first: furnace upkeep (including taking out finished items) before sorting, `furnace-jobs-before-sorting` (1, and 0 for the old order); manual `work-order-balance-<n>` benchmarks for choosing its default |
 | distance | `search-distance` above 32: golems finding, walking to and moving items for chests, copper chests, `[Overflow]` chests and furnaces past vanilla's range |
@@ -206,11 +214,15 @@ error or exception in the server log during a scenario fails it.
 | portals | `avoid-portals`: golems stay out of Nether portals unless the option is off or they're in vanilla mode |
 | rescue | lost or stuck golems (`rescue-lost-golems`): walking back to their home (copper chest, furnace, `[Furnace Supply]`), alerts, teleport home, adopting a new home, golems with no home seeking work |
 | stats | `/cgc stats` counts deliveries and saves them to `stats.yml` |
+| lids | chest lids left open: busy rooms, fetching, reach, furnaces, give-way corridors and greetings soak for minutes while every lid on the platform is sampled; one open over 20 s fails, naming the golem still holding it (needs GolemTestHooks) |
+| cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; the survival hopper-fed smelter |
+| gestures | the chest animation for moves the plugin makes itself: reach deliveries, [Overflow] fetches, furnace takes and puts, with a vanilla delivery as the control (needs GolemTestHooks) |
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
+| tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
-time after the others. The runner restores `config.yml` after each.
+time after the others. The runner restores `config.yml` and `groups.yml` after each.
 
 ## Reading containers in a check
 
@@ -258,13 +270,65 @@ the effect out. The `sleepy-golem-*` scenarios test the far-from-players case.
 golems may put items, keyed on the block under a chest. It only acts inside the test arena
 (x < -400, y >= 140).
 
+It also adds `/golemlids x1 y1 z1 x2 y2 z2`, which lists the open chest, barrel and shulker
+lids in a box (vanilla's opener count and the `Lidded.open()` flag) and the copper golems
+there that vanilla still counts as holding a chest open. It reads server internals by
+reflection, so a new Paper version may break it.
+
+`/golemstates x1 y1 z1 x2 y2 z2` records the state of every copper golem in a box each tick
+(`IDLE`, or the chest animation: `GETTING_ITEM`, `DROPPING_ITEM` and their `_NO_ITEM`
+forms). The first call starts watching; each call lists the stretches that ended since the
+last one as `STATE ticks`, then `NOW STATE ticks` for any still going.
+
+`/golemwalk x1 y1 z1 x2 y2 z2 tx ty tz` sends every copper golem in a box to a spot through
+Paper's pathfinder, as vanilla's wandering does. Coming from another plugin, the walk counts
+as the golem's own (not a CopperGolemClerk job), which the cauldron keep-away scenarios rely on.
+
+`/golemperf` records tick lengths, deliveries and profiles for `tools/perf` (see its README).
+It does nothing until `/golemperf on`.
+
 Build it with `./gradlew build` in `hooks/` and copy the jar to pluginDev's plugins
-folder. Without it the `conflicts` suite is skipped.
+folder. Without it the `conflicts`, `lids` and `gestures` suites, and the cauldron
+keep-away scenarios, are skipped.
+
+## Code coverage
+
+Unit tests: `./gradlew test jacocoTestReport`, then open
+`build/reports/jacoco/test/html/index.html`.
+
+In-game tests: give pluginDev the JaCoCo agent for the run with a systemd drop-in, for example
+`/etc/systemd/system/mcd.service.d/coverage.conf`:
+
+```
+[Service]
+Environment="JVM_MISC=<the unit's JVM_MISC> -javaagent:/opt/minecraft/pluginDev/coverage/jacocoagent.jar=destfile=/opt/minecraft/pluginDev/coverage/itest.exec,append=true,includes=com.exigentsol.coppergolemclerk.*"
+```
+
+(`jacocoagent.jar` is inside `org.jacoco.agent-<version>.jar` in Gradle's cache.) Run
+`systemctl daemon-reload`, run the tests (the data is written when the server stops), then
+`./gradlew jacocoItestReport -PitestExec=<the .exec file> -PitestClasses=<dir>` for the
+report, in `build/reports/jacoco/itest/html/index.html`. Paper changes plugin classes as it
+loads them, so the report needs the classes exactly as the agent saw them: add
+`classdumpdir=<dir>` to the agent's options and pass that folder as `-PitestClasses`
+(classes built from the same commit don't match). A JaCoCo `.exec` written that way can't be
+merged with the unit tests' data for the same reason; report them separately. Remove the
+drop-in and reload afterwards.
 
 ## Unit tests
 
-`./gradlew test` in the project root runs the JUnit tests (sign word matching, YAML error
-summaries). They need no server.
+`./gradlew test` in the project root runs the JUnit tests (over 1,100). They need no server:
+most run the plugin on MockBukkit, a fake Paper server, and cover about 94% of the plugin's
+lines (`./gradlew test jacocoTestReport` for the report). MockBukkit has no pathfinder, so
+the tests that walk golems use small fake golems with scripted pathfinders (`DisplayGolem`,
+`PathGolem`, `ScriptGolem`, `WalkGolem` in `src/test`), and fake GriefPrevention and
+LuckPerms classes (`src/test/java/me/ryanhamshire`, `src/test/java/net/luckperms`) stand in
+for those plugins. What only a real server shows (real paths, timing, chunk loading) is what
+these in-game tests are for.
+
+MockBukkit quirks the tests work around: `Block.getLocation()` hands out one shared Location
+(real Paper returns a new one), entities aren't on the ground until `setOnGround(true)`,
+`getTargetBlockExact`, `Mob.getPathfinder` and a golem's height aren't implemented, and an
+unimplemented call shows up as a skipped test, which the build turns into a failure.
 
 ## RCON access
 

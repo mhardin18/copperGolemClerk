@@ -30,7 +30,15 @@ public final class ItemGroups {
      * A label rule and how many item types it covers (fewer = more specific).
      * meaning says in words what the label was read as, for /cgc check.
      */
-    record Rule(Predicate<Material> test, int size, String meaning) {
+    record Rule(Predicate<Material> test, int size, String meaning, Predicate<org.bukkit.enchantments.Enchantment> enchantment) {
+        Rule(Predicate<Material> test, int size, String meaning) {
+            this(test, size, meaning, null);
+        }
+
+        /** An enchanted-book label ([Mending books]): matches books, not item types (see EnchantmentLabels). */
+        boolean byEnchantment() {
+            return enchantment != null;
+        }
     }
 
     /** Another name for one or more groups, from group-aliases. */
@@ -63,16 +71,21 @@ public final class ItemGroups {
 
     /** The groups, plus their other names from group-aliases (aliasSection may be null). */
     public static ItemGroups load(ConfigurationSection section, ConfigurationSection aliasSection, Logger log) {
-        ItemGroups groups = loadGroups(section, log);
+        return load(section, aliasSection, log, "groups.yml");
+    }
+
+    /** As above; file is where the groups were read from, for the console's messages. */
+    public static ItemGroups load(ConfigurationSection section, ConfigurationSection aliasSection, Logger log, String file) {
+        ItemGroups groups = loadGroups(section, log, file);
         groups.aliases = loadAliases(groups, aliasSection, log);
         return groups;
     }
 
-    private static ItemGroups loadGroups(ConfigurationSection section, Logger log) {
+    private static ItemGroups loadGroups(ConfigurationSection section, Logger log, String file) {
         List<String> names = new ArrayList<>();
         Map<Material, BitSet> membership = new EnumMap<>(Material.class);
         if (section == null) {
-            log.warning("No 'groups' section in config.yml; only vanilla sorting will apply.");
+            log.warning("No 'groups' section in " + file + "; only vanilla sorting will apply.");
             return new ItemGroups(names, membership, allItems());
         }
 
@@ -87,14 +100,19 @@ public final class ItemGroups {
                 if (matcher == null) {
                     continue;
                 }
+                boolean any = false;
                 for (Material m : items) {
                     if (matcher.test(m)) {
+                        any = true;
                         BitSet bits = membership.computeIfAbsent(m, k -> new BitSet());
                         if (!bits.get(index)) {
                             bits.set(index);
                             matched++;
                         }
                     }
+                }
+                if (!any) {
+                    log.warning("Group '" + groupName + "': " + entry.trim() + " matches no items.");
                 }
             }
             if (matched == 0) {
@@ -250,6 +268,9 @@ public final class ItemGroups {
     }
 
     private Optional<Rule> parseSignRule(String key) {
+        if (EnchantmentLabels.isList(key)) { // [Books: Mending, Aqua]: enchantments, never a group or item
+            return Optional.ofNullable(EnchantmentLabels.rule(key));
+        }
         boolean plainName = !key.startsWith("#") && !key.startsWith("@") && !key.contains("*");
         if (plainName) {
             // A group wins: exact name first, then allowing singular/plural ("rail" = "rails").
@@ -288,6 +309,12 @@ public final class ItemGroups {
             rule = ruleFor(dyed::contains, "item and its dyed versions");
         }
         if (rule == null && plainName) {
+            Rule book = EnchantmentLabels.rule(key); // [Mending books]
+            if (book != null) {
+                return Optional.of(book);
+            }
+        }
+        if (rule == null && plainName) {
             // Last try: items with these words in their name ([stew] = mushroom/rabbit/suspicious stew).
             rule = ruleFor(m -> containsWords(m.name(), words(key)), "items with \"" + key + "\" in their name");
         }
@@ -296,7 +323,7 @@ public final class ItemGroups {
 
     /**
      * Default groups renamed in 3.1.0 to fit on a sign line, both ways round, so a sign
-     * keeps working whichever names the server's config.yml has: [smithing templates]
+     * keeps working whichever names the server's groups.yml has: [smithing templates]
      * finds the new templates group, and [templates] finds an older config's
      * smithing-templates. The old concrete-and-terracotta became two groups; [concrete]
      * and [terracotta] on an older config already mean those items by name.
@@ -380,8 +407,30 @@ public final class ItemGroups {
         return result;
     }
 
+    /**
+     * The group a player means by this name, or -1: its exact name (dashes, spaces and
+     * underscores alike), then singular or plural, then an alias for that one group.
+     */
+    int findGroup(String name) {
+        int exact = namedGroup(name);
+        if (exact >= 0) {
+            return exact;
+        }
+        String[] words = words(name);
+        int fuzzy = groupMatching(words);
+        if (fuzzy >= 0) {
+            return fuzzy;
+        }
+        for (Alias alias : aliases) {
+            if (alias.targets().size() == 1 && sameWordsIgnoringPlural(words, alias.words())) {
+                return alias.targets().get(0);
+            }
+        }
+        return -1;
+    }
+
     /** The index of the group with exactly this name (dashes, spaces and underscores alike), or -1. */
-    private int namedGroup(String name) {
+    int namedGroup(String name) {
         String key = String.join("-", words(name));
         for (int i = 0; i < groupNames.size(); i++) {
             if (String.join("-", words(groupNames.get(i))).equals(key)) {
@@ -458,6 +507,11 @@ public final class ItemGroups {
             }
         }
         return result;
+    }
+
+    /** Every item in a group (by config index), in registry order. */
+    List<Material> itemsIn(int index) {
+        return itemsMatching(inGroup(index));
     }
 
     /** Index of a group name, or -1. */

@@ -7,9 +7,16 @@ Tests (see tools/perf/README.md):
     golems     0 to 200 golems sorting, with the plugin and with it switched off (cost per golem)
     search     20 golems among 1,849 out-of-reach chests at search-distance 32, 64, 96, 128
     cauldrons  20 idle golems with an empty bucket in [Fuel]: the lava cauldron lookup, with and without cauldrons
+    idle       20 idle golems beside 1,849 chests: what standing about costs
+    mobs       300 cows and no golems: what having the plugin costs, with and without avoid-cauldrons
+    labels     20 golems sorting among 441 labelled chests and 8 labelled furnaces, search-distance 64, deliver-reach 4
     chests     the itest perf suite (363 chests, 20 idle golems): pass/fail and tick time
     soak       100 golems sorting for 60 minutes: does tick time or memory creep up?
-    all        baseline golems search cauldrons chests (soak only when named)
+    quick      baseline, golems (0 and 200), search, idle, mobs, labels
+    all        baseline golems search cauldrons idle mobs labels chests (soak only when named)
+
+--jfr SECONDS profiles each point after it's measured (Java Flight Recorder, through
+GolemTestHooks) and lists the plugin methods the main thread spent its time in.
 
 Each point is reset, warmed up, then sampled every 5 seconds: Paper's /mspt (the 5-second
 average), the CPU's temperature and clock, the host's load, the server's memory and CPU use,
@@ -36,6 +43,8 @@ SURVIVAL = "/opt/minecraft/survival"
 CONFIG = SERVER + "/plugins/CopperGolemClerk/config.yml"
 WORLD = "pluginDev_world"
 RESULTS = os.path.expanduser("~/claude/perf-results")
+# Groups that don't take birch logs: the golems' work stays the units' own.
+LABELS = ["stone", "ores", "food", "tools", "seeds", "maps", "books", "wool"]
 SAMPLE_SECONDS = 5
 SOAK_SAMPLE_SECONDS = 30
 LUCK = '{id:"minecraft:luck",duration:-1,show_particles:0b,show_icon:0b}'
@@ -141,6 +150,7 @@ class Sampler:
         self.srv, self.selector = srv, selector
         self.pid = server_pid()
         self.last = None
+        self.since = self.last_read = time.time()
 
     def sample(self, t0):
         mspt = L.parse_mspt(self.srv.cmd("mspt"))
@@ -150,16 +160,20 @@ class Sampler:
         cpu_pct = None
         if self.last and cpu is not None and now > self.last[0]:
             cpu_pct = round((cpu - self.last[1]) / (now - self.last[0]) * 100)
+        self.since, self.last_read = self.last_read, now
         self.last = (now, cpu)
         holding = None
         if self.selector:
             out = self.srv.cmd(f"execute if items entity {self.selector} weapon.mainhand *")
             holding = count(out)
+        probe = L.parse_probe(self.srv.cmd("golemperf read"))
         s_mspt = self.srv.survival("mspt")
         s_list = self.srv.survival("list")
         return {"t": round(now - t0, 1), "mspt": mspt[0] if mspt else None, "mspt_max": mspt[2] if mspt else None,
                 "temp_c": cpu_temp(), "mhz_top": mhz_top, "mhz_avg": mhz_avg, "load1": float(open("/proc/loadavg").read().split()[0]),
                 "rss_mb": rss, "server_cpu_pct": cpu_pct, "holding": holding,
+                "ticks": probe[0] if probe else None, "delivered": probe[1] if probe else None,
+                "dropped": probe[2] if probe else None, "seconds": round(now - self.since, 2),
                 "survival_players": L.parse_players(s_list) if s_list else None,
                 "survival_mspt": (L.parse_mspt(s_mspt) or (None,))[0] if s_mspt else None}
 
@@ -250,7 +264,44 @@ class Arena:
                 self.set(x + 1, L.FY + 1, z - 1, "air")
                 self.set(x + 1, L.FY + 1, z, "chest[facing=south]")
 
+    def mobs(self, n):
+        for i in range(n):
+            x, z = L.unit_positions()[i % len(L.unit_positions())]
+            self.srv.run(f"summon minecraft:cow {x + 0.5 + i // 210} {L.FY} {z + 2.5} {{active_effects:[{LUCK}]}}")
+
+    def build_labels(self):
+        """Signs on the filler chests within 64 blocks, and 8 labelled furnaces on the floor."""
+        if "labels" in self.built:
+            return
+        self.build_filler()
+        log("labelling the filler chests within 64 blocks")
+        for i, (x, z) in enumerate(self.label_spots()):
+            text = LABELS[i % len(LABELS)]
+            self.set(x, L.FY + L.FILLER_DY, z + 1, 'oak_wall_sign[facing=south]{front_text:{messages:["[%s]","","",""]}}' % text)
+        for x, z in self.furnace_spots():
+            self.set(x, L.FY, z, "furnace[facing=south]")
+            self.set(x, L.FY, z + 1, 'oak_wall_sign[facing=south]{front_text:{messages:["[ores]","","",""]}}')
+        self.built.add("labels")
+
+    @staticmethod
+    def label_spots():
+        return [(x, z) for x, z in L.filler_positions() if abs(x - L.CX) <= 64 and abs(z - L.CZ) <= 64]
+
+    @staticmethod
+    def furnace_spots():
+        return [(x + 3, z) for x, z in L.spread(L.unit_positions(), 8)]
+
+    def remove_labels(self):
+        if "labels" in self.built:
+            for x, z in self.label_spots():
+                self.srv.cmd(f"setblock {x} {L.FY + L.FILLER_DY} {z + 1} minecraft:air")
+            for x, z in self.furnace_spots():
+                self.srv.cmd(f"setblock {x} {L.FY} {z + 1} minecraft:air")
+                self.srv.cmd(f"setblock {x} {L.FY} {z} minecraft:air")
+            self.built.discard("labels")
+
     def clear_golems(self):
+        self.srv.cmd(f"kill {golem_selector().replace('copper_golem', 'cow')}")
         self.srv.cmd(f"kill {golem_selector()}")
         self.srv.cmd(f"kill {item_selector()}")
 
@@ -271,6 +322,7 @@ class Arena:
         self.built.add("filler")
 
     def remove_filler(self):
+        self.remove_labels()
         if "filler" in self.built:
             for x, z in L.filler_positions():
                 self.srv.cmd(f"setblock {x} {L.FY + L.FILLER_DY} {z} minecraft:air")
@@ -303,11 +355,14 @@ def count(out):
 # ---- settings
 
 class Settings:
-    def __init__(self, srv):
+    def __init__(self, srv, installed=True):
         self.srv = srv
+        self.installed = installed  # False: the jar is out of pluginDev, so there's nothing to set
         self.base = open(CONFIG).read()
 
     def apply(self, values):
+        if not self.installed:
+            return
         import re
         text = self.base
         for k, v in values.items():
@@ -321,6 +376,8 @@ class Settings:
             raise RuntimeError(f"reload failed: {reply}")
 
     def restore(self):
+        if not self.installed:
+            return
         with open(CONFIG, "w") as f:
             f.write(self.base)
         self.srv.cmd("coppergolemclerk reload")
@@ -330,6 +387,8 @@ def settings_for(point):
     """The settings a point runs with: everything else stays as pluginDev's config.yml has it."""
     return {"disabled-worlds": f"[{WORLD}]" if point["mode"] == "vanilla" else "[]",
             "search-distance": str(point["params"].get("distance", 32)),
+            "avoid-cauldrons": "true" if point["params"].get("avoid_cauldrons", True) else "false",
+            "deliver-reach": "4" if point["test"] == "labels" else "2",
             "furnace-feeding": "true"}
 
 
@@ -367,34 +426,69 @@ def run_point(srv, arena, settings, point, opts):
             arena.build_cauldrons(False)
             arena.unload()  # the server on its own: none of the perf area loaded
         else:
-            far = test in ("search", "cauldrons")
+            far = test in ("search", "cauldrons", "idle", "labels")
             if not far:
                 arena.remove_filler()          # while the far chunks are still loaded
                 arena.build_cauldrons(False)
             arena.forceload(L.FAR + 16 if far else UNITS_RADIUS)
             arena.build_units()
-            if test == "search":
+            if test in ("search", "idle"):
                 arena.build_cauldrons(False)
+                arena.remove_labels()
                 arena.build_filler()
+            elif test == "labels":
+                arena.build_cauldrons(False)
+                arena.build_labels()
             elif test == "cauldrons":
                 arena.remove_filler()
                 arena.build_cauldrons(params["cauldrons"])
             if test == "cauldrons":
                 arena.reset_units(birch=False, hoppers=False, fuel_chests=4)
+            elif test in ("idle", "mobs"):
+                arena.reset_units(birch=False, hoppers=False)
             else:
                 arena.reset_units()
+            arena.mobs(params.get("mobs", 0))
             arena.summon(params.get("golems", 0))
             selector = golem_selector()
         time.sleep(opts["warmup"])
+        probing = "golemperf on" in srv.cmd("golemperf on")
+        if not probing:
+            log("    GolemTestHooks has no /golemperf: no p99, worst tick or deliveries (see tools/perf/README.md)")
         if test == "soak":
             samples = measure(srv, params["minutes"] * 60, SOAK_SAMPLE_SECONDS, selector)
         else:
             samples = measure(srv, opts["measure"], SAMPLE_SECONDS, selector)
         end = count(srv.cmd(f"execute if entity {selector}")) if selector else None
+        srv.cmd("golemperf off")
+        if opts.get("jfr") and probing and rep == reps - 1:
+            profile(srv, point, opts)
         summary = L.summarize([s["mspt"] for s in samples])
         point["reps"].append({"rep": rep + 1, "median": summary["median"], "golems_at_end": end})
         point["samples"] += samples
     finish(point)
+
+
+def profile(srv, point, opts):
+    """After the measured samples, so the profiler doesn't slow them."""
+    log(f"    profiling for {opts['jfr']} s")
+    if "started" not in srv.cmd("golemperf jfr start"):
+        log("    the profiler didn't start")
+        return
+    time.sleep(opts["jfr"])
+    reply = srv.cmd("golemperf jfr stop perf.jfr")
+    m = re.search(r"wrote (\S+)", L.strip_colours(reply))
+    if not m:
+        log(f"    the profiler didn't stop: {reply}")
+        return
+    kept = os.path.join(opts["out_dir"], re.sub(r"[^a-z0-9]+", "-", L.label(point).lower()).strip("-") + ".jfr")
+    with open(m.group(1), "rb") as src, open(kept, "wb") as dst:
+        dst.write(src.read())
+    out = subprocess.run(["jfr", "print", "--events", "jdk.ExecutionSample", "--stack-depth", "64", kept],
+                         capture_output=True, text=True).stdout
+    total, inside, inner, outer = L.attribute(out)
+    top = lambda d: sorted(d.items(), key=lambda e: -e[1])[:15]  # noqa: E731
+    point["profile"] = {"file": kept, "samples": total, "in_plugin": inside, "inner": top(inner), "outer": top(outer)}
 
 
 def finish(point):
@@ -406,6 +500,13 @@ def finish(point):
         "mhz_top_low": min((s["mhz_top"] for s in samples if s["mhz_top"]), default=None),
         "holding": L.summarize([s["holding"] for s in samples])["median"],
         "noise": L.noise(samples)})
+    ticks = [t for s in samples for t in s.get("ticks") or []]
+    point["summary"].update(L.tick_stats(ticks))
+    seconds = sum(s["seconds"] for s in samples if s.get("delivered") is not None)
+    if seconds and point["params"].get("golems"):
+        point["summary"]["delivered_per_min"] = round(sum(s["delivered"] or 0 for s in samples) / seconds * 60)
+    if any(s.get("dropped") for s in samples):
+        point["summary"]["noise"].append("some ticks weren't recorded")
     if point["test"] == "soak":
         times = [s["t"] for s in samples]
         point["summary"]["mspt_per_hour"] = L.slope_per_hour(times, [s["mspt"] for s in samples])
@@ -422,7 +523,7 @@ def run_chests(point):
 
 # ---- report
 
-def report(points, meta, compare_with):
+def report(points, meta, compare_with, no_plugin=None):
     lines = [f"# Performance run {meta['started']}", "",
              f"Plugin {meta['plugin']}, {meta['paper']}. {meta['ref']}. Warm-up {meta['opts']['warmup']} s, "
              f"{meta['opts']['measure']} s measured per point, {meta['opts']['reps']} repeats. CPU governor: {meta.get('governor')}.", ""]
@@ -458,6 +559,23 @@ def report(points, meta, compare_with):
             notes.append(f"golems at the end: {ends} (want {n})")
         lines.append(f"| {L.label(p)} | {s.get('median')} | {s.get('p95')} | {added} | {per} | {s.get('server_cpu_pct')}% | "
                      f"{s.get('temp_max')} | {s.get('mhz_top_low')} | {s.get('holding')} | {'; '.join(notes)} |")
+    ticked = [p for p in points if p.get("summary", {}).get("ticks")]
+    if ticked:
+        lines += ["", "## Every tick", "", "| Point | Mean | Median | p99 | Worst | Over 50 ms | Delivered/min |", "|---|---|---|---|---|---|---|"]
+        for p in ticked:
+            s = p["summary"]
+            lines.append(f"| {L.label(p)} | {s['tick_mean']} | {s['tick_median']} | {s['tick_p99']} | {s['tick_max']} | "
+                         f"{s['ticks_over_50ms']} | {s.get('delivered_per_min', '')} |")
+    if no_plugin:
+        lines += ["", f"## Added by the plugin (against the jar removed, {no_plugin['meta']['started']})", "",
+                  "| Point | Without | With | Added (mean) | Added (p99) | Delivered/min without | with |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]:+.2f} | {r[4]:+.2f} | {r[5]} | {r[6]} |" for r in L.against(points, no_plugin["points"])]
+    for p in points:
+        if p.get("profile"):
+            f = p["profile"]
+            lines += ["", f"## Profile: {L.label(p)}", "", f"{f['in_plugin']} of {f['samples']} main-thread samples were in the plugin.", ""]
+            for title, key in (("Where the time went", "inner"), ("Which feature asked", "outer")):
+                lines += [f"{title}:", ""] + [f"- {n} {m}" for m, n in f[key]] + [""]
     if compare_with:
         rows = L.compare(compare_with["points"], points)
         lines += ["", f"## Compared with {compare_with['meta']['started']} ({compare_with['meta']['plugin']}, {compare_with['meta']['ref']})", "",
@@ -468,11 +586,11 @@ def report(points, meta, compare_with):
     return "\n".join(lines) + "\n"
 
 
-def save(out_dir, points, meta, compare_with):
+def save(out_dir, points, meta, compare_with, no_plugin=None):
     with open(os.path.join(out_dir, "results.json"), "w") as f:
         json.dump({"meta": meta, "points": points}, f, indent=1)
     with open(os.path.join(out_dir, "summary.md"), "w") as f:
-        f.write(report([p for p in points if "summary" in p], meta, compare_with))
+        f.write(report([p for p in points if "summary" in p], meta, compare_with, no_plugin))
 
 
 # ---- main
@@ -502,18 +620,29 @@ def main(argv):
     ap.add_argument("--soak-golems", type=int, default=100)
     ap.add_argument("--soak-minutes", type=int, default=60)
     ap.add_argument("--compare", help="an earlier results folder to compare with")
+    ap.add_argument("--mobs", type=int, default=300)
+    ap.add_argument("--jfr", type=int, default=0, metavar="SECONDS", help="profile each point this long after measuring it")
+    ap.add_argument("--no-plugin-run", help="a results folder from run-perf.sh --no-plugin, to show what the plugin adds")
     ap.add_argument("--clear", action="store_true", help="remove the whole perf area at the end")
     ap.add_argument("--estimate", action="store_true", help="print the points and how long they'd take, and stop")
     ap.add_argument("--force", action="store_true", help="run even while an itest run is going")
     a = ap.parse_args(argv)
     tests = []
     for t in a.tests:
-        tests += ["baseline", "golems", "search", "cauldrons", "chests"] if t == "all" else [t]
+        tests += {"all": ["baseline", "golems", "search", "cauldrons", "idle", "mobs", "labels", "chests"],
+                  "quick": ["baseline", "golems", "search", "idle", "mobs", "labels"]}.get(t, [t])
+    if "quick" in a.tests and a.counts == ap.get_default("counts"):
+        a.counts = "0,200"
+    removed = os.environ.get("PERF_NO_PLUGIN") == "1"
+    if removed:
+        a.modes = "nojar"
+        tests = [t for t in tests if t not in ("cauldrons", "chests", "soak")]  # these are about the plugin itself
     opts = {"reps": a.reps, "warmup": a.warmup, "measure": a.measure,
             "counts": [int(x) for x in a.counts.split(",")], "modes": a.modes.split(","),
             "distances": [int(x) for x in a.distances.split(",")],
             "cauldron_distances": [int(x) for x in a.cauldron_distances.split(",")],
-            "search_golems": a.search_golems, "soak_golems": a.soak_golems, "soak_minutes": a.soak_minutes}
+            "search_golems": a.search_golems, "soak_golems": a.soak_golems, "soak_minutes": a.soak_minutes,
+            "mobs": a.mobs, "jfr": a.jfr}
     if max(opts["counts"]) > len(L.unit_positions()):
         ap.error(f"at most {len(L.unit_positions())} golems")
     points = L.plan(tests, opts)
@@ -533,6 +662,11 @@ def main(argv):
         with open(os.path.join(a.compare, "results.json")) as f:
             compare_with = json.load(f)
 
+    no_plugin = None
+    if a.no_plugin_run:
+        with open(os.path.join(a.no_plugin_run, "results.json")) as f:
+            no_plugin = json.load(f)
+
     srv = Server()
     players = L.parse_players(srv.cmd("list")) or 0
     if players:
@@ -548,12 +682,14 @@ def main(argv):
         os.remove(latest)
     os.symlink(out_dir, latest)
     meta = {"started": started.isoformat(timespec="seconds"), "label": a.label, "opts": opts,
-            "plugin": L.strip_colours(srv.cmd("version CopperGolemClerk")).strip().splitlines()[0][:120],
+            "plugin": "removed" if removed else
+                      L.strip_colours(srv.cmd("version CopperGolemClerk")).strip().splitlines()[0][:120],
             "paper": paper_version(srv),
             "ref": os.environ.get("PERF_REF", "jar as deployed"),
             "governor": os.environ.get("PERF_GOVERNOR") or open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").read().strip(), "host_throttles_before": throttles()}
     log(f"results: {out_dir}")
-    settings = Settings(srv)
+    opts["out_dir"] = out_dir
+    settings = Settings(srv, installed=not removed)
     arena = Arena(srv)
     done = []
     try:
@@ -565,7 +701,7 @@ def main(argv):
             log(f"    median {s.get('median')} ms/tick, p95 {s.get('p95')}, max {s.get('temp_max')}°C"
                 + (f"; NOISY: {'; '.join(s['noise'])}" if s.get("noise") else ""))
             meta["host_throttles_after"] = throttles()
-            save(out_dir, done, meta, compare_with)
+            save(out_dir, done, meta, compare_with, no_plugin)
     finally:
         log("cleaning up: golems, config.yml, force-loaded chunks" + (", the perf area" if a.clear else ""))
         try:
@@ -581,7 +717,7 @@ def main(argv):
             settings.restore()
             arena.unload()
             meta["finished"] = datetime.datetime.now().isoformat(timespec="seconds")
-            save(out_dir, done, meta, compare_with)
+            save(out_dir, done, meta, compare_with, no_plugin)
     log(f"done: {out_dir}/summary.md")
     print(open(os.path.join(out_dir, "summary.md")).read())
     return 0

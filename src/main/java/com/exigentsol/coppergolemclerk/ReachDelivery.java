@@ -40,7 +40,7 @@ final class ReachDelivery {
     }
 
     private static final long SKIP_AFTER_GIVING_UP_MILLIS = 60_000;
-    private static final long LID_OPEN_TICKS = 40;
+    static final long LID_OPEN_TICKS = 40;
 
     private final CopperGolemClerk plugin;
     private final ChestMatcher matcher;
@@ -83,7 +83,7 @@ final class ReachDelivery {
         long now = System.currentTimeMillis();
         jobs.put(golem.getUniqueId(), new Job(golem.getWorld().getUID(), halves, type, spot.target(),
                 now, HomeFinder.isVanillaTarget(container), far, new WalkClock(spot.target(), now)));
-        copper.getPathfinder().moveTo(spot.target(), 1.0);
+        PluginPaths.moveTo(copper, spot.target());
         if (plugin.debug()) {
             HomeFinder.Pos p = halves.iterator().next();
             Material what = golem.getWorld().getBlockAt(p.x(), p.y(), p.z()).getType();
@@ -145,7 +145,7 @@ final class ReachDelivery {
                 }
                 continue;
             }
-            golem.getPathfinder().moveTo(job.target(), 1.0); // vanilla AI may have redirected it
+            PluginPaths.moveTo(golem, job.target()); // vanilla AI may have redirected it
         }
     }
 
@@ -166,6 +166,7 @@ final class ReachDelivery {
             return; // changed while the golem walked over; its search goes on
         }
         flashLid(plugin, block);
+        plugin.gestures().put(golem, block);
         int before = held.getAmount();
         Map<Integer, ItemStack> leftover = inventory.addItem(held.clone());
         ItemStack rest = leftover.isEmpty() ? ItemStack.empty() : leftover.values().iterator().next();
