@@ -8,7 +8,7 @@ survival item into a category, and generate the `groups:` section of `config.yml
 These are not committed. Regenerate them when Minecraft updates.
 
 - Item reports: `java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports --output <dir>/datagen/out`
-- Item tags: unzip `data/minecraft/tags/item/*` from the vanilla server jar into `<dir>/tags`
+- Item tags: unzip `data/minecraft/tags/item/*` from the vanilla server jar into `<dir>/tags` (so that `<dir>/tags/data/minecraft/tags/item/` exists)
 
 ## Files
 
@@ -20,9 +20,9 @@ These are not committed. Regenerate them when Minecraft updates.
 
 ## Group names
 
-Group names are the sign labels players write. `to_config.py` fails if a name is too wide
-for one sign line (90 pixels, measured the way `ChestReports.fitsOnSign` does). `NAMES`
-maps long board ids to short names.
+Group names are the sign labels players write. `to_config.py` reports a problem (and still
+writes the file) if a name is too wide for one sign line (90 pixels, measured the way
+`ChestReports.fitsOnSign` does). `NAMES` maps long board ids to short names.
 
 In 3.1.0 the board's single "Concrete & terracotta" category was split in two (`concrete`,
 `terracotta`) in `classify.py` and in `config.yml`. A board layout saved before then still

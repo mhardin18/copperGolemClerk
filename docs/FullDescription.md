@@ -7,7 +7,7 @@ left tidy. 58 ready-made item groups mean they start work the moment you drop th
 
 For server owners, the clerks come with good manners. Commands respect GriefPrevention claims,
 claim owners get full-chest alerts, golem limits per claim are optional, and nearly every
-feature can be tuned in one config file. They never ask for a raise and never complain about the
+feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
 ## New in 3.3.0
@@ -41,12 +41,17 @@ cobblestone.
 - **`/cgc settings`** lists the settings that differ from this version's defaults, and
   **`/cgc groups`** compares your item groups with the built-in ones (admins and the console).
 - **New and moved groups.** A new `resin` group holds all the resin items, a new `fish` group
-  gives fish their own `[fish]` chest (they stay in `food` too), and the nether brick item is in `nether` now, not `materials`. Your own `groups.yml` is never changed: add them
-  yourself (see GROUPS.md) and `/cgc groups` shows what differs.
+  gives fish their own `[fish]` chest (they stay in `food` too), and the nether brick item is
+  in `nether` now, not `materials`. Your own `groups.yml` is never changed: add them yourself
+  (see [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)) and
+  `/cgc groups` shows what differs.
 - **Greetings stay out of the way.** A golem only says hello to an iron or snow golem it can
   walk up to within 2 blocks up or down, and never goes where it couldn't walk back to work.
 - **Groups have their own file.** Item groups and their aliases are in `groups.yml` now, and
   `config.yml` has only the settings. Upgrading moves yours there unchanged.
+- **Lighter on the server.** Cheap checks now come before the ones that read every chest in
+  range, and idle golems look for something to fetch one after another instead of all in the
+  same tick, so the long tick every 5 seconds is gone.
 
 ## New in 3.2.0
 
@@ -68,7 +73,7 @@ cobblestone.
 - **Tidier default groups.** `decorations` is split into `signs`, `banners`, `pottery` and
   `beds`, `stone` into `stone`, `deepslate` and `tuff`, and `utility-blocks` is now part of
   `workstations`. Your own `groups:` are left alone. Copy the new ones from the default
-  `config.yml` if you want them.
+  `groups.yml` if you want them.
 - **Chest lids open.** A chest, barrel or shulker box opens briefly when a golem takes from
   it or fills it for you.
 - **Hopper minecarts respected.** Golems leave a furnace's output alone when a hopper minecart

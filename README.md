@@ -100,7 +100,7 @@ Spigot and Bukkit aren't supported. The plugin uses Paper-only golem events.
    [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
    [Modrinth](https://modrinth.com/plugin/copper-golem-clerk) or the
    [latest GitHub release](https://github.com/mhardin18/copperGolemClerk/releases/latest).
-   GitHub release tags name the Paper version they're for (for example `v3.2.0-paper26.3`).
+   GitHub release tags name the Paper version they're for (for example `v3.3.0-paper26.3`).
 2. Put the jar in your server's `plugins/` folder.
 3. Restart the server (don't use `/reload`).
 4. Check the console for `Enabling CopperGolemClerk`, or run `/plugins` in game.
@@ -139,8 +139,15 @@ to date at startup:
 - The old file is saved as `config-before-<version>.yml` before anything is changed.
 - The console lists what was added and which explanations changed.
 
+Your item groups are in `groups.yml`, and an update never changes them. The first start of
+3.3.0 or later moves the groups and aliases out of an older `config.yml` into it, line for
+line. See [GROUPS.md](GROUPS.md#what-upgrading-does-to-your-groups).
+
 If the plugin can't write `config.yml` (a permissions problem), the console says so and new
 settings use their defaults. A `config.yml` with a YAML error is left alone.
+
+When a default changes, your old value stays. `/cgc settings` lists settings still at an old
+default, so you can change them if you want the new one.
 
 ### Uninstalling
 
@@ -589,6 +596,9 @@ chest at the same time. 0 means no limit.
   1 open spot in front (2 for a double chest). More than about 2 golems per open spot mostly
   wait their turn and get in the way of players using the chest. A pickup only takes a
   moment, so a short queue is still faster than golems standing idle.
+
+Upgrading keeps your value, so a server still on the old default of 2 stays at 2 until you
+change it. A negative value is reported in the console and 4 is used.
 
 4 suits a double chest open at the front. Use 2 for a single chest in a wall, and more for a
 chest open on several sides. 0 can put a dozen golems at one chest on a big farm.
@@ -1117,7 +1127,7 @@ Everything else, and the forms with a position or `all`, is for admins
 (`coppergolemclerk.admin`, op by default).
 
 - `/cgc help`: list the commands. `/cgc help <command>` explains one.
-- `/cgc reload`: reload `config.yml`.
+- `/cgc reload`: reload `config.yml` and `groups.yml`. A mistake in either file changes nothing.
 - `/cgc version`: the installed version, and whether a newer release is out (checks now).
 - `/cgc settings`: the settings that differ from this version's defaults. See [`/cgc settings`](#cgc-settings).
 - `/cgc groups`: your item groups compared with the built-in ones. See [`/cgc groups`](#cgc-groups).

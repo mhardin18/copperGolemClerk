@@ -20,7 +20,15 @@ python3 -I tools/perf/perf.py --estimate all   # what a run would do and how lon
 3. Runs `perf.py`.
 
 `--no-deploy` uses the jar pluginDev already has. Options after the test names go to
-`perf.py` (`--help` lists them).
+`perf.py` (`--help` lists them):
+
+- `--label NAME` names the results folder; `--compare FOLDER` and `--no-plugin-run FOLDER` take an earlier one.
+- `--reps` (2), `--warmup` (60 s) and `--measure` (180 s) set how each point is repeated and sampled.
+- `--counts` (0,20,50,100,150,200) sets the golem counts for `golems`; `--modes` (plugin,vanilla) picks the modes for the tests that have them.
+- `--distances` (32,64,96,128), `--cauldron-distances` (32,128) and `--search-golems` (20) set the search, idle, cauldron and labels points.
+- `--mobs` (300), `--soak-golems` (100) and `--soak-minutes` (60) size the `mobs` and `soak` points.
+- `--jfr SECONDS` is under "Profiles"; `--clear` is under "When it's interrupted"; `--estimate` is at the top.
+- `--force` runs even while an itest run is going or with players on pluginDev. `run-perf.sh` checks for an itest run itself and refuses before `perf.py` starts, so `--force` only helps when `perf.py` is run directly.
 
 To keep a run going after you log out:
 
