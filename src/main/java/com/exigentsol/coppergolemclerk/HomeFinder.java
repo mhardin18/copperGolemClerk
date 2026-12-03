@@ -733,7 +733,6 @@ final class HomeFinder {
     }
 
     /**
-    /**
      * True if a chest in this golem's range would take the item: a matching one or an
      * [Overflow] chest with room, or an empty chest (with allow-empty-chests). Used before the
      * plugin hands a golem something it would otherwise have to hold forever.
@@ -744,6 +743,7 @@ final class HomeFinder {
                 || (plugin.allowEmptyChests() && !homes.empty().isEmpty());
     }
 
+    /**
      * True if a chest that would take this item (matching, overflow, or an allowed
      * empty chest) is within a few blocks of the golem. A golem standing there is
      * waiting its turn (vanilla queues golems at a chest that's open, and can even

@@ -34,13 +34,13 @@ final class ChestMatcher {
     }
 
     /**
-    /**
      * Added to contents-based matches (exact item, group) so any label (frame or sign)
      * outranks them: a label is the player's stated intent; contents can be incidental,
      * like the input chest of a hopper feeding a copper chest.
      */
     static final int CONTENTS_RANK = 1_000_000;
 
+    /**
      * @param specificity lower is more specific: a label's item count (1 for a framed
      *                    item), or CONTENTS_RANK plus the count for an exact (1) or group
      *                    match, else Integer.MAX_VALUE. Golems prefer the most specific home.

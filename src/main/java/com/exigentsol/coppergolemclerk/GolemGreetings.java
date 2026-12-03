@@ -346,7 +346,6 @@ final class GolemGreetings {
         return spot != null ? spot.target() : anchor.clone().add(0, 1, 0);
     }
 
-    /**
     /** Where a path that falls short ends, for the debug line. */
     private static String ending(Pathfinder.PathResult path, Mob other) {
         Location end = path == null ? null : path.getFinalPoint();
@@ -358,6 +357,7 @@ final class GolemGreetings {
                 upDown(end, other.getLocation()));
     }
 
+    /**
      * True if the path ends close enough to say hello to the other golem: within greeting
      * distance sideways (a golem in a fence pen stands a little higher) and 2 blocks up or down.
      */
