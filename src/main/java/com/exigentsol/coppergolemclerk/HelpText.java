@@ -106,6 +106,10 @@ final class HelpText {
                             "/cgc settings all lists every setting. /cgc settings <setting> shows one, with its"
                                     + " explanation from config.yml.",
                             "Item groups and group-aliases aren't included: see /cgc groups.")),
+            new Entry("config", "/cgc config <setting> <value>", "/cgc config <setting> <value>",
+                    "Change a setting in config.yml.",
+                    List.of("Sets one setting in config.yml and applies it, like /cgc reload.",
+                            "default puts the default back.")),
             new Entry("groups", "/cgc groups [<group> | item <item>]", "/cgc groups [<group> | item <item>]",
                     "Your item groups compared with this version's built-in ones.",
                     List.of("Upgrading never changes the groups in groups.yml, so a server keeps the groups it started"

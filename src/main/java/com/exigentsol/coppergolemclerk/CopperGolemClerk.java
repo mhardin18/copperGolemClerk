@@ -87,6 +87,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private LabelAdvisor labelAdvisor;
     private StorageReport storageReport;
     private SettingsReport settingsReport;
+    private ConfigCommand configCommand;
     private GroupsReport groupsReport;
     /** config.yml as last loaded (null if it couldn't be read at startup), and the warnings that load logged about settings. */
     private volatile YamlConfiguration loadedConfig;
@@ -198,6 +199,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         labelAdvisor = new LabelAdvisor(this);
         storageReport = new StorageReport(this);
         settingsReport = new SettingsReport(this);
+        configCommand = new ConfigCommand(this);
         groupsReport = new GroupsReport(this);
         limits = new GolemLimits(this);
         getServer().getScheduler().runTaskTimer(this, limits::tick, 100, 100);
@@ -557,6 +559,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         } catch (IOException e) {
             return "";
         }
+    }
+
+    SettingsReport settingsReport() {
+        return settingsReport;
     }
 
     YamlConfiguration shippedConfig() {
@@ -1358,6 +1364,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 }
                 case "version" -> updates.report(sender);
                 case "settings" -> settingsReport.report(sender, args.length > 1 ? args[1] : null);
+                case "config" -> configCommand.run(sender, args);
                 case "groups" -> groupsReport.report(sender, args);
                 case "stats" -> stats.report(sender);
                 case "golems" -> {
@@ -1496,6 +1503,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     out.add("all");
                 }
                 return out;
+            }
+            if (args.length >= 2 && args[0].equalsIgnoreCase("config") && admin) {
+                return configCommand.suggest(args);
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("settings") && admin) {
                 String prefix = args[1].toLowerCase(Locale.ROOT);
