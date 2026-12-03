@@ -1112,8 +1112,37 @@ to the server log. Players with `coppergolemclerk.admin` are told when they join
 release), with a link to the release page. A release that needs a newer Minecraft version is
 mentioned in the log only.
 
-Nothing is downloaded or installed, and nothing is sent besides the request for the release
-list. `/cgc version` checks right away. Turn it off with `update-check: false`.
+Nothing is downloaded or installed, and the update check sends nothing besides the request
+for the release list. `/cgc version` checks right away. Turn it off with `update-check: false`.
+(The plugin also sends anonymous usage statistics, which are separate: see
+[Usage statistics (bStats)](#usage-statistics-bstats).)
+
+## Usage statistics (bStats)
+
+From 3.3.0 the plugin sends anonymous usage statistics to
+[bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857). The numbers are public on
+that page.
+
+**What is sent:**
+
+- bStats' standard data: server software and Minecraft version, Java version, the plugin
+  version, the number of players online, the core count and OS, and a rough location (the
+  country, which bStats works out from the IP address; it doesn't store IPs).
+- A `golems` chart: how many copper golems the plugin looks after in loaded chunks, only as a
+  range (0, 1-5, 6-10, 11-25, 26-50, 51-100, 101-200 or over 200). Golems switched to vanilla
+  and golems in `disabled-worlds` aren't counted.
+- A `features` chart: which of these are on: `furnace-feeding`, reach above vanilla
+  (`deliver-reach` or `take-reach` above 2), `greet-other-golems`, `sit-on-cushions` and
+  `avoid-cauldrons`.
+
+**What is not sent:** player names, UUIDs, coordinates, chest contents or any config text.
+
+The data is collected every 30 minutes. Counting golems takes a moment on the main thread,
+and bStats sends the data from its own background thread, so there's no measurable tick cost.
+
+**To opt out,** set `enabled: false` in `plugins/bStats/config.yml` and restart. That one file
+covers every plugin on the server that uses bStats. There's no setting for it in this plugin's
+`config.yml`.
 
 ## Commands
 
@@ -1459,3 +1488,5 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+The jar bundles [bStats](https://github.com/Bastian/bStats-Metrics) (MIT licence).

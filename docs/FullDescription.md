@@ -49,6 +49,9 @@ cobblestone.
   walk up to within 2 blocks up or down, and never goes where it couldn't walk back to work.
 - **Groups have their own file.** Item groups and their aliases are in `groups.yml` now, and
   `config.yml` has only the settings. Upgrading moves yours there unchanged.
+- **Anonymous usage statistics.** The plugin now sends anonymous statistics to
+  [bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857), including a golem count
+  as a range. Easy to turn off (see "Usage statistics" under For admins).
 - **Lighter on the server.** Cheap checks now come before the ones that read every chest in
   range, and idle golems look for something to fetch one after another instead of all in the
   same tick, so the long tick every 5 seconds is gone.
@@ -277,6 +280,13 @@ Neither chest receives sorted items unless it also has an item label. Put both o
   applies changes without a restart.
 - Only copper golems are affected. Iron and snow golems, villagers and other mobs are left
   alone.
+
+### 📊 Usage statistics
+
+From 3.3.0 the plugin sends anonymous statistics to
+[bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857): server and plugin
+versions, players online, and a golem count as a range. No player names, UUIDs, coordinates or
+chest contents. To opt out, set `enabled: false` in `plugins/bStats/config.yml` and restart.
 
 ---
 

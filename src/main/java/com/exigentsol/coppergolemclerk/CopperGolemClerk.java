@@ -67,6 +67,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private volatile boolean avoidCauldrons = true;
     private GolemCauldrons cauldrons;
     private UpdateChecker updates;
+    private org.bstats.bukkit.Metrics usageStats;
     private volatile boolean logGolemDeaths;
     private volatile int deliverReach = Reach.VANILLA;
     private volatile int takeReach = Reach.VANILLA;
@@ -204,6 +205,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         updates = new UpdateChecker(this);
         getServer().getPluginManager().registerEvents(updates, this);
         updates.configure(updateCheck, updateCheckUrl);
+        usageStats = UsageStats.start(this);
         registerCommand("coppergolemclerk", "Copper Golem Clerk: smart copper golem sorting", List.of("cgc"), new Command());
     }
 
@@ -443,6 +445,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     @Override
     public void onDisable() {
+        if (usageStats != null) {
+            usageStats.shutdown();
+            usageStats = null;
+        }
         CauldronIndex.clear();
         if (cushions != null) {
             cushions.standUpAll(); // vanilla never gets a golem off a cushion
