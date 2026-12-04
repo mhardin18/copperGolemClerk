@@ -6,6 +6,11 @@ jar. Plugin changes are in the main [CHANGELOG](../CHANGELOG.md).
 
 Versions are the plugin release each change came out with.
 
+## 3.4.0 (in progress)
+
+### New
+- `config-command`: a new scenario in the `config` suite for `/cgc config`. `impact.py` maps `ConfigCommand` to the config suite.
+
 ## 3.3.0 (2026-12-02)
 
 ### New

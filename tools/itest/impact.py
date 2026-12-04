@@ -83,6 +83,7 @@ SOURCE_SUITES = {
     "ReachDelivery": ["reach", "destinations", "edge30", "gestures"] + ["distance"],
     "Returns": ["books", "core", "edge", "world", "edge26"],
     "SettingsReport": ["config"],
+    "ConfigCommand": ["config"],
     "SortListener": SORTING + ["reach", "destinations", "conflicts", "cauldrons"] + ["distance", "work-order"],
     "StorageReport": ["commands"],
     "UpdateChecker": ["commands"],

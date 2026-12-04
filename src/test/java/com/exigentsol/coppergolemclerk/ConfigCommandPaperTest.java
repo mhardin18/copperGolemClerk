@@ -1,0 +1,188 @@
+package com.exigentsol.coppergolemclerk;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+/** /cgc config: one setting's line changed in config.yml, applied, and put back when the reload refuses it. */
+class ConfigCommandPaperTest extends PaperTest {
+
+    @AfterEach
+    void restoreStaticSettings() {
+        HomeFinder.setDestinations(java.util.Set.of(Material.CHEST, Material.TRAPPED_CHEST));
+        HomeFinder.setSearchDistance(HomeFinder.VANILLA_DISTANCE);
+    }
+
+    private File config() {
+        return new File(plugin.getDataFolder(), "config.yml");
+    }
+
+    private String text() throws Exception {
+        return Files.readString(config().toPath(), StandardCharsets.UTF_8);
+    }
+
+    private String run(CommandSender who, String line) {
+        assertTrue(server.dispatchCommand(who, line));
+        return String.join("\n", CommandDispatchPaperTest.drain(who));
+    }
+
+    private ConsoleCommandSenderMock console() {
+        return server.getConsoleSender();
+    }
+
+    /** The lines that differ between two texts of the same length in lines. */
+    private static List<String> changedLines(String a, String b) {
+        String[] x = a.split("\n", -1);
+        String[] y = b.split("\n", -1);
+        assertEquals(x.length, y.length, "no lines added or removed");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < x.length; i++) {
+            if (!x[i].equals(y[i])) {
+                out.add(y[i]);
+            }
+        }
+        return out;
+    }
+
+    // ---- the file edit
+
+    @Test
+    void onlyTheSettingsLineChangesAndItsCommentStays() {
+        String text = "# about a\na: true  # keep me\nb: 3\n";
+        assertEquals("# about a\na: false  # keep me\nb: 3\n", ConfigCommand.withValue(text, "a", "false", List.of()));
+        assertEquals("ab: 1\na: 2\n", ConfigCommand.withValue("ab: 1\na: 1\n", "a", "2", List.of()), "not a longer name");
+        assertEquals("a: 1\r\nb: 9\r\n", ConfigCommand.withValue("a: 1\r\nb: 2\r\n", "b", "9", List.of()), "CRLF kept");
+    }
+
+    @Test
+    void aBlockListIsReplacedByTheNewList() {
+        String text = "fuel:\n  - coal\n  - charcoal\n\n# next\nb: 1\n";
+        assertEquals("fuel: [coal]\n\n# next\nb: 1\n", ConfigCommand.withValue(text, "fuel", "[coal]", List.of()));
+        String flush = "fuel:\n- coal\n- charcoal\nb: 1\n";
+        assertEquals("fuel: [coal]\nb: 1\n", ConfigCommand.withValue(flush, "fuel", "[coal]", List.of()));
+    }
+
+    @Test
+    void aSettingNotInTheFileIsAddedWithItsExplanation() {
+        assertEquals("a: 1\n\n# What b does.\n#\n# More.\nb: 2\n",
+                ConfigCommand.withValue("a: 1", "b", "2", List.of("What b does.", "", "More.")));
+    }
+
+    @Test
+    void valuesAreCheckedAgainstTheDefaultsType() {
+        assertEquals("false", ConfigCommand.yamlValue(true, "off"));
+        assertEquals("true", ConfigCommand.yamlValue(false, "YES"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(true, "maybe"));
+        assertEquals("12", ConfigCommand.yamlValue(4, "12"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(4, "1.5"));
+        assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "coal, lava_bucket"));
+        assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "[coal lava_bucket]"));
+        assertEquals("[]", ConfigCommand.yamlValue(List.of("x"), "none"));
+        assertEquals("[My_World]", ConfigCommand.yamlValue(List.of(), "My_World"), "world names keep their case");
+        assertEquals("any", ConfigCommand.yamlValue("all", "any"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue("all", "a: b"), "nothing YAML reads as more");
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(List.of(), "a]#"));
+    }
+
+    // ---- the command
+
+    @Test
+    void settingAValueChangesOneLineAndAppliesIt() throws Exception {
+        assertTrue(plugin.tidyChests());
+        String before = text();
+        String out = run(console(), "cgc config tidy-chests false");
+        assertTrue(out.contains("Set tidy-chests to false"), out);
+        assertFalse(plugin.tidyChests(), "applied without /cgc reload");
+        assertEquals(List.of("tidy-chests: false"), changedLines(before, text()));
+        out = run(console(), "cgc config tidy-chests default");
+        assertTrue(out.contains("Set tidy-chests to true (was false)"), out);
+        assertTrue(plugin.tidyChests());
+        assertEquals(before, text());
+    }
+
+    @Test
+    void theSameValueAgainChangesNothing() throws Exception {
+        String before = text();
+        assertTrue(run(console(), "cgc config tidy-chests on").contains("already true"));
+        assertEquals(before, text());
+    }
+
+    @Test
+    void aValueTheReloadRefusesIsPutBack() throws Exception {
+        int carry = plugin.carryAmount();
+        String before = text();
+        String out = run(console(), "cgc config carry-amount 99");
+        assertTrue(out.contains("carry-amount wasn't changed"), out);
+        assertTrue(out.contains("carry-amount must be 1 to 64"), out);
+        assertEquals(before, text());
+        assertEquals(carry, plugin.carryAmount());
+        assertTrue(plugin.settingWarnings().isEmpty(), "the warning went with the value: " + plugin.settingWarnings());
+    }
+
+    @Test
+    void aWorldThatDoesNotExistYetIsKeptWithTheWarning() throws Exception {
+        String out = run(console(), "cgc config disabled-worlds future_world");
+        assertTrue(out.contains("Set disabled-worlds to [future_world]"), out);
+        assertTrue(out.contains("no world named 'future_world'"), out);
+        assertTrue(text().contains("disabled-worlds: [future_world]"));
+    }
+
+    @Test
+    void wrongNamesAndTypesAreRefusedWithoutTouchingTheFile() throws Exception {
+        String before = text();
+        assertTrue(run(console(), "cgc config tidy-chest false").contains("did you mean tidy-chests?"));
+        assertTrue(run(console(), "cgc config groups x").contains("groups.yml"));
+        assertTrue(run(console(), "cgc config tidy-chests maybe").contains("true or false"));
+        assertTrue(run(console(), "cgc config carry-amount lots").contains("whole number"));
+        assertEquals(before, text());
+    }
+
+    @Test
+    void aConfigWithAMistakeIsLeftAlone() throws Exception {
+        Files.writeString(config().toPath(), text() + "\nbroken: [unclosed\n", StandardCharsets.UTF_8);
+        String before = text();
+        assertTrue(run(console(), "cgc config tidy-chests false").contains("has a mistake"));
+        assertEquals(before, text());
+    }
+
+    @Test
+    void withoutAValueItShowsTheSetting() {
+        String out = run(console(), "cgc config carry-amount");
+        assertTrue(out.contains("carry-amount: "), out);
+        assertTrue(out.contains("/cgc config carry-amount <value>"), out);
+    }
+
+    @Test
+    void onlyAdminsMayUseIt() throws Exception {
+        PlayerMock player = server.addPlayer();
+        String before = text();
+        assertFalse(run(player, "cgc config tidy-chests false").contains("Set tidy-chests"));
+        assertEquals(before, text());
+        PlayerMock admin = server.addPlayer();
+        admin.addAttachment(plugin, "coppergolemclerk.admin", true);
+        assertTrue(run(admin, "cgc config tidy-chests false").contains("Set tidy-chests to false"));
+    }
+
+    @Test
+    void tabCompletionOffersSettingsThenValues() {
+        ConfigCommand c = new ConfigCommand(plugin);
+        assertTrue(c.suggest(new String[] {"config", "tidy-"}).contains("tidy-chests"));
+        assertFalse(c.suggest(new String[] {"config", ""}).contains("groups"));
+        assertEquals(List.of("true", "false", "default"), c.suggest(new String[] {"config", "tidy-chests", ""}));
+        List<String> carry = c.suggest(new String[] {"config", "carry-amount", ""});
+        assertEquals(List.of(Integer.toString(plugin.carryAmount()), "default"), carry);
+    }
+}

@@ -18,6 +18,7 @@
 # The old file is kept as config-before-<version>.yml.
 #
 # Run /cgc reload after editing this file. No restart is needed.
+# Admins can also change a setting in game with /cgc config <setting> <value>.
 
 # How a chest qualifies for a group match:
 #   all - every item in the chest must share a group with the carried item.

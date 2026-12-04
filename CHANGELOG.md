@@ -6,6 +6,15 @@ To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
+## 3.4.0 (in progress)
+
+### New
+- `/cgc config <setting> <value>` (admins and the console) changes one setting in `config.yml` and applies it at once, like `/cgc reload`. Only that setting's line changes: other lines and comments stay, a comment at the end of the line stays, and a setting missing from the file is added at the end with its explanation. The console logs each change with who made it, the new value and the old one. `/cgc config <setting>` with no value shows the setting like `/cgc settings <setting>`. Tab completion offers the setting names, then `true`/`false`, the current value and `default`.
+  - **Values:** `true` or `false` (`on`/`off` and `yes`/`no` work too) for on/off settings, whole numbers for numbers, and lists as `coal, charcoal` or `[coal, charcoal]` (`none` for an empty list). `default` puts the shipped default back. Only letters, digits and `_ : # * . - /` can be set this way; anything else needs editing `config.yml`.
+  - **Refused values:** if the reload warns about the setting (for example `carry-amount 99`, which must be 1 to 64), the change is put back and the warning shown, so `config.yml` never keeps a value the plugin isn't using. The exception is `disabled-worlds`, which keeps a world that doesn't exist yet and shows the warning.
+  - **Mistakes in the file:** a `config.yml` with a YAML mistake is left alone. Fix it, then run `/cgc reload`.
+  - **Groups:** item groups and `group-aliases` can't be changed this way. They're in `groups.yml`.
+
 ## 3.3.0 (2026-12-02)
 
 ### New
