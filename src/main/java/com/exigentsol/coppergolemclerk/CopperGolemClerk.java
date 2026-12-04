@@ -445,6 +445,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     @Override
     public void onDisable() {
+        PluginPaths.trace = null;
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
@@ -651,6 +652,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         allowEmptyChests = config.getBoolean("allow-empty-chests", true);
         debug = config.getBoolean("debug", false);
         traceGolems = config.getBoolean("trace-golems", false);
+        PluginPaths.trace = traceGolems ? getLogger()::info : null;
         itemFrameLabels = config.getBoolean("item-frame-labels", true);
         signLabels = config.getBoolean("sign-labels", true);
         overflowBeforeEmpty = config.getBoolean("overflow-before-empty", true);
