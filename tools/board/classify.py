@@ -97,3 +97,8 @@ for c in cats: print(f"{counts[c['id']]:>4}  {c['name']}", file=sys.stderr)
 print(f"{len(left):>4}  UNSORTED: {' '.join(left)}", file=sys.stderr)
 stack = {i: C[i].get('minecraft:max_stack_size', 64) for i in items}
 json.dump({'categories': cats, 'assign': assign, 'items': items, 'stack': stack}, open(os.path.join(S, 'board/grouping.json'), 'w'))
+# The board page with this item list filled in, ready to publish.
+here = os.path.dirname(os.path.abspath(__file__))
+page = open(os.path.join(here, 'board.template.html')).read()
+if '/*ITEMS*/[]' not in page: raise SystemExit('board.template.html has no /*ITEMS*/[] placeholder')
+open(os.path.join(S, 'board/board.html'), 'w').write(page.replace('/*ITEMS*/[]', json.dumps(items), 1))
