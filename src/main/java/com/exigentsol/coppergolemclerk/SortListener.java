@@ -384,6 +384,14 @@ public final class SortListener implements Listener {
         if (accepted) {
             homes.accepted(event.getEntity().getUniqueId());
             tidier.delivered(container);
+            if (plugin.farDeliveryAlerts() > 0 && ChestMatcher.hasRoom(held, container)) {
+                // Vanilla decides DEFAULT results: only report when the item fits.
+                org.bukkit.Location at = ChestLabels.locationOf.apply(container);
+                if (at != null) {
+                    Block destination = at.getBlock();
+                    homes.alertIfFar(event.getEntity(), held, destination, HomeFinder.halvesOf(container, destination), match.kind());
+                }
+            }
             if (plugin.stats() != null) {
                 plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(), held.getAmount(), true);
             }

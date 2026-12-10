@@ -1031,6 +1031,14 @@ Who hears it:
 Every alert is also logged. The same chest isn't mentioned again for `alert-cooldown-minutes`
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
+A golem that carries an item far, more than `far-delivery-alerts` blocks (default 24) from its
+copper chest (not a furnace, cauldron or [Overflow] chest), into a chest no label chose gets the same kind of alert, so a stray chest of
+sugar cane that quietly collects pumpkins is noticed:
+
+> [Golem Clerk] Golems took pumpkin 56 blocks from the copper chest at -760, 65, 107 to an unlabelled chest at -704, 63, 116. Label a chest nearer for it (or put [No Golems] on that one).
+
+Labelled chests are never reported, and `far-delivery-alerts: 0` turns these off.
+
 ### Golems tidy the chests they use
 
 With `tidy-chests` (on by default), a golem tidies a chest while it has the lid open to put
@@ -1470,6 +1478,7 @@ line number, and the old settings are kept.
 | `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when a labelled chest is full or an `[Overflow]` chest fills up. Offline owners are told when they join. |
 | `overflow-alert-percent` | `90` | Warn when an `[Overflow]` chest has this share of its slots in use. `0`: only when completely full. |
 | `alert-cooldown-minutes` | `30` | Don't repeat an alert about the same chest more often than this. |
+| `far-delivery-alerts` | `24` | Tell the owner when golems carry an item more than this many blocks from its copper chest into a chest no label chose (matched by contents, group or empty). `0` turns it off. |
 | `join-summary` | `true` | On join, tell players what golems sorted in their claims while they were away and how many of their chests filled up. |
 | `find-enabled` | `true` | `/cgc find`. `false` turns the command off for everyone. |
 | `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims or locked containers). |

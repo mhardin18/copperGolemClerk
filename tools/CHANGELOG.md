@@ -9,6 +9,7 @@ Versions are the plugin release each change came out with.
 ## 3.4.0 (in progress)
 
 ### New
+- `alert-far-delivery`: a new scenario in the `alerts` suite. Logs go from a copper chest to an unlabelled chest 12 blocks away with `far-delivery-alerts: 6`, and one alert names the item and the distance.
 - `route-explains-the-chest-choice`: a new scenario in the `commands` suite for `/cgc route`. `impact.py` maps `RouteReport` to the commands suite.
 - `config-command`: a new scenario in the `config` suite for `/cgc config`. `impact.py` maps `ConfigCommand` to the config suite.
 

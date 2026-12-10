@@ -17,6 +17,10 @@ cobblestone.
   item in that group. With `hopper-fed-chests: labels-only` (the default) golems use such a
   chest only if it has a label. A `[Bone*]` chest a composter fills still gets bones. Add a
   label to let golems fill one too, or set `any` for the old behaviour.
+- **Far delivery alerts.** If golems carry an item more than 24 blocks (`far-delivery-alerts`)
+  from its copper chest (not a furnace or [Overflow] chest) into a chest no sign chose, the claim owner is told, with both
+  places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests are never
+  reported; `0` turns it off.
 - **`/cgc route [item]` answers "why did golems carry this so far?"** Look at a chest and run
   it with an item in your hand, or name one (`/cgc route pumpkin`). It shows the chests golems
   standing there would take the item to, how far away each is and why, which matching chests
