@@ -28,7 +28,7 @@ python3 -I tools/perf/perf.py --estimate all   # what a run would do and how lon
 - `--distances` (32,64,96,128), `--cauldron-distances` (32,128) and `--search-golems` (20) set the search, idle, cauldron and labels points.
 - `--mobs` (300), `--soak-golems` (100) and `--soak-minutes` (60) size the `mobs` and `soak` points.
 - `--jfr SECONDS` is under "Profiles"; `--clear` is under "When it's interrupted"; `--estimate` is at the top.
-- `--force` runs even while an itest run is going or with players on pluginDev. `run-perf.sh` checks for an itest run itself and refuses before `perf.py` starts, so `--force` only helps when `perf.py` is run directly.
+- `--force` runs even while an itest run is going or with players on pluginDev. `run-perf.sh` checks for an itest run itself and refuses before `perf.py` starts unless `--force` is given, so `--force` also works through `run-perf.sh`.
 
 To keep a run going after you log out:
 

@@ -12,8 +12,8 @@ These are not committed. Regenerate them when Minecraft updates.
 
 ## Files
 
-- `classify.py <dir>`: the starting rules that sorted all survival items into themes.
-- `board.template.html`: the board page. `/*ITEMS*/[]` is replaced with the item list.
+- `classify.py <dir>`: the starting rules that sorted all survival items into themes. It also writes `<dir>/board/board.html`, the board page with the item list filled in.
+- `board.template.html`: the board page. `classify.py` replaces `/*ITEMS*/[]` with the item list.
 - `to_config.py <dir> <layout.json> <out.yml>`: turns the board's saved layout (the `board/layout` document in the
   board's database) into compact groups. It uses descriptive tags, name patterns and item
   names, and checks that every item lands in exactly one group.

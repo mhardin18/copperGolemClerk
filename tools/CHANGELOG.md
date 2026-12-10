@@ -12,6 +12,10 @@ Versions are the plugin release each change came out with.
 - `alert-far-delivery`: a new scenario in the `alerts` suite. Logs go from a copper chest to an unlabelled chest 12 blocks away with `far-delivery-alerts: 6`, and one alert names the item and the distance.
 - `config-command`: a new scenario in the `config` suite for `/cgc config`. `impact.py` maps `ConfigCommand` to the config suite.
 
+### Fixed
+- `run-perf.sh` now honours `--force`. Before, it refused while an itest run was going even with `--force`, which only `perf.py` read.
+- `classify.py` now writes the board page with the item list filled in. The README said it did, but nothing did.
+
 ## 3.3.0 (2026-12-02)
 
 ### New

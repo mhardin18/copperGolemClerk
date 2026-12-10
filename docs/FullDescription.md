@@ -12,6 +12,11 @@ cobblestone.
 
 ## New in 3.4.0
 
+- **Hopper-fed chests need a label.** A chest that a hopper fills, like a sugar cane farm's
+  collection chest, holds only what the farm makes, so it used to look like a home for every
+  item in that group. With `hopper-fed-chests: labels-only` (the default) golems use such a
+  chest only if it has a label. A `[Bone*]` chest a composter fills still gets bones. Add a
+  label to let golems fill one too, or set `any` for the old behaviour.
 - **Far delivery alerts.** If golems carry an item more than 24 blocks (`far-delivery-alerts`)
   from its copper chest (not a furnace or [Overflow] chest) into a chest no sign chose, the claim owner is told, with both
   places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests are never
