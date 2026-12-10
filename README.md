@@ -1463,7 +1463,7 @@ line number, and the old settings are kept.
 | `disabled-worlds` | `[]` | Worlds (by folder name) where the plugin does nothing and golems behave as in vanilla, e.g. `[world_nether, world_the_end]`. |
 | `update-check` | `true` | Check GitHub weekly for a newer release; log it and tell admins on join. Nothing is downloaded. |
 | `debug` | `false` | Write every decision the plugin makes to the console, with the reason: chest choices and accept/refuse, furnace jobs, `[Overflow]` fetches, returns, giving way, greetings, cushions, carry top-ups, reach, portals, mode toggles, tidying, update checks. Changes nothing golems do. Players never see it. It writes several lines per golem per delivery, so turn it off after setting up or investigating. |
-| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking, when any of those changed (up to a line a second per walking golem). Even chattier than `debug`. Use it to follow exactly what golems do. |
+| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking (with its exact height and where its path ends), when any of those changed (up to a line a second per walking golem). Also logs each walk and teleport the plugin sends a golem on, with the code that sent it. Even chattier than `debug`. Use it to follow exactly what golems do. |
 
 ## Permissions
 
