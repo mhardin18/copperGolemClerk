@@ -211,12 +211,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         registerCommand("coppergolemclerk", "Copper Golem Clerk: smart copper golem sorting", List.of("cgc"), new Command());
     }
 
-    /**
-     * After an upgrade: add the settings this version has that config.yml doesn't, each with
-     * the comment that explains it, and bring the explanation above the other settings up to
-     * date; values are never changed. The old file is kept as config-before-<version>.yml.
-     * A config.yml with a YAML error is left alone.
-     */
     /** This version's config.yml on GitHub, with every setting explained. */
     private String configUrl() {
         return Versions.configUrl(getPluginMeta().getVersion(), getPluginMeta().getAPIVersion());
@@ -372,6 +366,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
     }
 
+    /**
+     * After an upgrade: add the settings this version has that config.yml doesn't, each with
+     * the comment that explains it, and bring the explanation above the other settings up to
+     * date; values are never changed. The old file is kept as config-before-<version>.yml.
+     * A config.yml with a YAML error is left alone.
+     */
     private void addMissingSettings() {
         File config = new File(getDataFolder(), "config.yml");
         try (java.io.InputStream in = getResource("config.yml")) {
@@ -447,6 +447,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     @Override
     public void onDisable() {
+        PluginPaths.trace = null;
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
@@ -657,6 +658,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         allowEmptyChests = config.getBoolean("allow-empty-chests", true);
         debug = config.getBoolean("debug", false);
         traceGolems = config.getBoolean("trace-golems", false);
+        PluginPaths.trace = traceGolems ? getLogger()::info : null;
         itemFrameLabels = config.getBoolean("item-frame-labels", true);
         signLabels = config.getBoolean("sign-labels", true);
         overflowBeforeEmpty = config.getBoolean("overflow-before-empty", true);
@@ -919,7 +921,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return limits;
     }
 
-    /** find-enabled: /cgc find is available. */
     /** find-outside-own-claims: players' /cgc find also looks outside claims they own. */
     boolean findOutsideOwnClaims() {
         return findOutsideOwnClaims;

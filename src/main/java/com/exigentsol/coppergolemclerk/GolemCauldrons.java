@@ -248,7 +248,7 @@ final class GolemCauldrons implements Listener {
         if (beside != null) {
             held.remove(id);
             golem.setVelocity(new Vector());
-            golem.teleport(beside);
+            PluginPaths.teleport(golem, beside);
         } else if (!falling && goal != null) {
             Location from = event.getFrom();
             later(golem, () -> planDetour(golem, stepBack(golem, from), goal));
@@ -389,7 +389,7 @@ final class GolemCauldrons implements Listener {
         Location middle = new Location(from.getWorld(), feet.getX() + 0.5, from.getY(), feet.getZ() + 0.5, from.getYaw(), from.getPitch());
         if (middle.distanceSquared(from) > 0.0025) {
             golem.setVelocity(new Vector());
-            golem.teleport(middle);
+            PluginPaths.teleport(golem, middle);
         }
         return middle;
     }
@@ -581,7 +581,7 @@ final class GolemCauldrons implements Listener {
                         if (!GolemTraffic.canStandIn(feet)) {
                             continue;
                         }
-                        Location spot = feet.getLocation().add(0.5, 0, 0.5);
+                        Location spot = GolemTraffic.standingSpot(feet);
                         spot.setYaw(from.getYaw());
                         double d = spot.distanceSquared(from);
                         if (d < bestDistance) {

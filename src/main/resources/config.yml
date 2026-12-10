@@ -575,6 +575,8 @@ debug: false
 # item and whether it is walking somewhere, whenever any of those changed. That is up
 # to a line a second per walking golem, plus a reminder line every 5 seconds while it
 # carries something.
+# Each line also shows the golem's exact height and where its path ends. It also logs
+# every walk and teleport the plugin sends a golem on, with the code that sent it.
 # Even chattier than debug. Turn it on only to follow exactly what golems are doing
 # (for example during long pauses), and off again after. It doesn't change what golems do.
 trace-golems: false

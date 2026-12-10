@@ -15,6 +15,12 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - **Mistakes in the file:** a `config.yml` with a YAML mistake is left alone. Fix it, then run `/cgc reload`.
   - **Groups:** item groups and `group-aliases` can't be changed this way. They're in `groups.yml`.
 
+### Changed
+- `trace-golems` now also logs every walk and teleport the plugin itself sends a golem on, with the code that sent it (such as `Class.method:line`). The once-a-second line shows the golem's exact height (`y=64.06`) and where its path ends (`path=to x,y,z`, or `path=false` when it isn't walking).
+
+### Fixed
+- A golem could get stuck under a chest for good, trying the same path over and over. When the plugin teleported a golem (the set-down beside a cauldron after a fall into one, or `lost-golem-teleport-home`), it put the golem at the bottom of the block, inside a carpet or bottom slab, so it stood 1/16 of a block too low and could walk under a chest on the next carpet. Teleported golems are now set on top of carpets and slabs.
+
 ## 3.3.0 (2026-12-02)
 
 ### New
