@@ -161,7 +161,7 @@ final class ReachDelivery {
         ItemStack held = equipment.getItemInMainHand();
         ChestMatcher.Kind kind = matcher.classify(held, inventory).kind();
         if (kind == ChestMatcher.Kind.NO_GOLEMS || kind == ChestMatcher.Kind.LABEL_OTHER
-                || kind == ChestMatcher.Kind.NONE || !ChestMatcher.hasRoom(held, inventory)
+                || kind == ChestMatcher.Kind.NONE || kind == ChestMatcher.Kind.HOPPER_FED || !ChestMatcher.hasRoom(held, inventory)
                 || HomeFinder.refuses(block.getType(), held.getType())) {
             return; // changed while the golem walked over; its search goes on
         }

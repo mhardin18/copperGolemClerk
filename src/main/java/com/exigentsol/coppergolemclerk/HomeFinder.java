@@ -730,13 +730,6 @@ final class HomeFinder {
     }
 
     /**
-     * True if a chest that would take this item (matching, overflow, or an allowed
-     * empty chest) is within a few blocks of the golem. A golem standing there is
-     * waiting its turn (vanilla queues golems at a chest that's open, and can even
-     * queue behind its own unfinished interaction for up to a minute), not stuck,
-     * so its item shouldn't be returned yet.
-     */
-    /**
      * True if a chest in this golem's range would take the item: a matching one or an
      * [Overflow] chest with room, or an empty chest (with allow-empty-chests). Used before the
      * plugin hands a golem something it would otherwise have to hold forever.
@@ -747,6 +740,13 @@ final class HomeFinder {
                 || (plugin.allowEmptyChests() && !homes.empty().isEmpty());
     }
 
+    /**
+     * True if a chest that would take this item (matching, overflow, or an allowed
+     * empty chest) is within a few blocks of the golem. A golem standing there is
+     * waiting its turn (vanilla queues golems at a chest that's open, and can even
+     * queue behind its own unfinished interaction for up to a minute), not stuck,
+     * so its item shouldn't be returned yet.
+     */
     boolean waitingNearHome(Entity golem, ItemStack held) {
         Homes homes = scan(golem, held);
         Location at = golem.getLocation();
@@ -781,7 +781,6 @@ final class HomeFinder {
         return destinations.contains(type);
     }
 
-    /** Chests and trapped chests: the only containers vanilla golems put items into themselves. */
     /** A chest golems would pick over another for an item: where it is and why (for /cgc check and /cgc label). */
     record Rival(Block block, int specificity, String reason) {
     }
@@ -829,6 +828,7 @@ final class HomeFinder {
         return best;
     }
 
+    /** Chests and trapped chests: the only containers vanilla golems put items into themselves. */
     static boolean isVanillaTarget(Material type) {
         return type == Material.CHEST || type == Material.TRAPPED_CHEST;
     }

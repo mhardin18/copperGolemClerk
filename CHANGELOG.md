@@ -16,9 +16,14 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - **Groups:** item groups and `group-aliases` can't be changed this way. They're in `groups.yml`.
 
 ### Changed
+- New setting `hopper-fed-chests` (default `labels-only`). A chest that a hopper fills (a hopper above it facing down, or beside it facing in) is now a golem destination only through its labels. Before, a farm's collection chest looked like a home for every item in its group, and golems carried pumpkins 50+ blocks to a sugar cane farm's chest. What's in a hopper-fed chest came from the hopper, not from you, so it no longer counts as a same-item match, a group match or an empty-chest fallback. Labelled chests work as before: a `[Bone*]` chest a composter's hopper fills still gets bones, and `[Overflow]` chests still work. A hopper under the chest (emptying it) doesn't count. Add a label to let golems fill a hopper-fed chest too, or set `any` for the old behaviour. `/cgc check` says when a hopper-fed chest is skipped.
+- `trace-golems` now also logs every walk and teleport the plugin itself sends a golem on, with the code that sent it (such as `Class.method:line`). The once-a-second line shows the golem's exact height (`y=64.06`) and where its path ends (`path=to x,y,z`, or `path=false` when it isn't walking).
 - Golems cost the server less while they search. Each chunk's containers are listed once and shared by every golem for up to a second, instead of every golem listing every block entity (hoppers, campfires, signs) in range each time. Placing, breaking or blowing up a block updates it at once; a chest added with `/setblock` or a world editor is seen within a second.
 - Chest labels (signs and item frames) are read once and kept for up to a second per chest. Writing a sign, putting an item in a frame or taking it out, or placing or breaking a sign or frame updates them at once; changes made by commands are seen within a second.
 - `avoid-cauldrons` no longer makes the server build a move event for every mob, every tick. It listens for moves only while a golem is within a few blocks of a filled cauldron (lava, water or powder snow), checked twice a second.
+
+### Fixed
+- A golem could get stuck under a chest for good, trying the same path over and over. When the plugin teleported a golem (the set-down beside a cauldron after a fall into one, or `lost-golem-teleport-home`), it put the golem at the bottom of the block, inside a carpet or bottom slab, so it stood 1/16 of a block too low and could walk under a chest on the next carpet. Teleported golems are now set on top of carpets and slabs.
 
 ## 3.3.0 (2026-12-02)
 

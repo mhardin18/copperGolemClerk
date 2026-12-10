@@ -74,6 +74,15 @@ homeless-retry-minutes: 5
 # catch-all chest for items without a home, or golems will carry them around forever.
 allow-empty-chests: true
 
+# Chests that a hopper fills (a hopper above facing down, or beside facing in), such
+# as a farm's collection chest. What's inside came from the hopper, not from you, so
+# it says nothing about what belongs there.
+# labels-only: golems use such a chest only if it has a label, so a sugar cane farm's
+# chest isn't taken for a home for every item. A [Bone*] chest filled with bone meal
+# by a composter hopper still gets bones. Add a label to let golems fill one too.
+# any: treat it like any other chest.
+hopper-fed-chests: labels-only
+
 # Item frame labels: hang an item frame (or glow item frame) holding an item on any
 # side of a chest, and golems put ONLY that exact item in that chest.
 # This overrides groups and allow-empty-chests. Several frames on one chest allow
@@ -575,6 +584,8 @@ debug: false
 # item and whether it is walking somewhere, whenever any of those changed. That is up
 # to a line a second per walking golem, plus a reminder line every 5 seconds while it
 # carries something.
+# Each line also shows the golem's exact height and where its path ends. It also logs
+# every walk and teleport the plugin sends a golem on, with the code that sent it.
 # Even chattier than debug. Turn it on only to follow exactly what golems are doing
 # (for example during long pauses), and off again after. It doesn't change what golems do.
 trace-golems: false

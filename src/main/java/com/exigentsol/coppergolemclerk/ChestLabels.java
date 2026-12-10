@@ -406,18 +406,18 @@ final class ChestLabels {
         return signs;
     }
 
-    /**
-     * The chest block(s) behind an inventory: both halves of a double chest.
-     * Paper sometimes hands over a double chest's inventory without its
-     * DoubleChest holder (only a location in one half), so the other half is
-     * also found from the block's own chest data.
-     */
     /** Where an inventory's block is. Unit tests swap this out (the test server reports the wrong height). */
     static java.util.function.Function<Inventory, Location> locationOf = Inventory::getLocation;
 
     /** An inventory's holder, without a snapshot. Unit tests swap this out (the test server lacks getHolder(false)). */
     static java.util.function.Function<Inventory, InventoryHolder> holderOf = inv -> inv.getHolder(false);
 
+    /**
+     * The chest block(s) behind an inventory: both halves of a double chest.
+     * Paper sometimes hands over a double chest's inventory without its
+     * DoubleChest holder (only a location in one half), so the other half is
+     * also found from the block's own chest data.
+     */
     static List<Block> blocksOf(Inventory container) {
         List<Block> blocks = new ArrayList<>(2);
         InventoryHolder holder = holderOf.apply(container);
