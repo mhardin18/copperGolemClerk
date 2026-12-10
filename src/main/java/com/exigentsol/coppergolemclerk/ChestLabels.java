@@ -128,7 +128,95 @@ final class ChestLabels {
     private ChestLabels() {
     }
 
+    /** How long a chest's labels are kept. 0 turns the cache off (unit tests). */
+    static long keepMillis = 1_000;
+
+    private record CacheKey(java.util.UUID world, int x, int y, int z, boolean frames, boolean signs) {
+    }
+
+    private record Cached(long at, ItemGroups groups, Labels labels) {
+    }
+
+    /** Labels by chest (its lowest half), per chunk so a change forgets only the chunks around it. */
+    private static final java.util.Map<Long, java.util.Map<CacheKey, Cached>> cache = new java.util.HashMap<>();
+    private static long prunedAt;
+
+    /**
+     * A chest's labels (signs and item frames on either half). Reading them, frames above all
+     * (an entity search around each half), was much of what a golem's search cost, and golems
+     * ask about the same chests many times a second; so they are kept for keepMillis. A sign
+     * edited, a frame filled, emptied, placed or broken, or a block placed or broken forgets the
+     * chunks around it at once (ContainerIndex's listener); anything else is seen within keepMillis.
+     */
     static Labels of(Inventory container, ItemGroups groups, boolean frames, boolean signs) {
+        if (keepMillis <= 0) {
+            return read(container, groups, frames, signs);
+        }
+        List<Block> blocks = blocksOf(container);
+        if (blocks.isEmpty()) {
+            return read(container, groups, frames, signs);
+        }
+        Block first = blocks.get(0);
+        for (Block b : blocks) {
+            if (b.getX() < first.getX() || (b.getX() == first.getX() && b.getZ() < first.getZ())) {
+                first = b;
+            }
+        }
+        long now = System.currentTimeMillis();
+        pruneCache(now);
+        CacheKey key = new CacheKey(first.getWorld().getUID(), first.getX(), first.getY(), first.getZ(), frames, signs);
+        java.util.Map<CacheKey, Cached> inChunk = cache.computeIfAbsent(chunkKey(first.getX() >> 4, first.getZ() >> 4),
+                k -> new java.util.HashMap<>());
+        Cached hit = inChunk.get(key);
+        if (hit != null && hit.groups() == groups && now - hit.at() <= keepMillis) {
+            return hit.labels();
+        }
+        Labels labels = read(container, groups, frames, signs);
+        inChunk.put(key, new Cached(now, groups, labels));
+        return labels;
+    }
+
+    private static long chunkKey(int cx, int cz) {
+        return ((long) cx << 32) ^ (cz & 0xffffffffL);
+    }
+
+    /**
+     * Forget the labels of chests near a block that changed: the chunks of the blocks next to
+     * it, since a sign or frame on one chunk's edge can label a chest in the next. Worlds are
+     * ignored: at worst another world's chests in the same chunk are read again.
+     */
+    static void forgetAround(Block block) {
+        if (cache.isEmpty()) {
+            return;
+        }
+        for (int dx = -1; dx <= 1; dx += 2) {
+            for (int dz = -1; dz <= 1; dz += 2) {
+                cache.remove(chunkKey((block.getX() + dx) >> 4, (block.getZ() + dz) >> 4));
+            }
+        }
+    }
+
+    private static void pruneCache(long now) {
+        if (now - prunedAt < 30_000) {
+            return;
+        }
+        prunedAt = now;
+        for (java.util.Iterator<java.util.Map<CacheKey, Cached>> it = cache.values().iterator(); it.hasNext(); ) {
+            java.util.Map<CacheKey, Cached> inChunk = it.next();
+            inChunk.values().removeIf(c -> now - c.at() > keepMillis);
+            if (inChunk.isEmpty()) {
+                it.remove();
+            }
+        }
+    }
+
+    /** Forget every chest's labels (reload, plugin disable, unit tests). */
+    static void clearCache() {
+        cache.clear();
+        prunedAt = 0;
+    }
+
+    private static Labels read(Inventory container, ItemGroups groups, boolean frames, boolean signs) {
         List<ItemGroups.Rule> rules = new ArrayList<>();
         List<String> names = new ArrayList<>();
         List<String> unknown = new ArrayList<>();

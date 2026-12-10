@@ -459,9 +459,6 @@ final class HomeFinder {
         return containersInRange(golem.getLocation(), Seats.riding(golem), types);
     }
 
-    /** A chunk's block entities. Unit tests swap this out (the test server can't list them). */
-    static java.util.function.Function<org.bukkit.Chunk, BlockState[]> blockEntities = chunk -> chunk.getTileEntities(false);
-
     /** Same, around any spot (for /cgc overflow). */
     static List<BlockState> containersInRange(Location center, boolean riding, Predicate<Material> types) {
         return containersWithin(center, riding ? 1 : searchDistance, riding ? 1 : 8, types);
@@ -475,18 +472,18 @@ final class HomeFinder {
         int chunkX = at.getX() >> 4;
         int chunkZ = at.getZ() >> 4;
         int chunkRadius = Math.floorDiv(h, 16) + 1;
+        long now = System.currentTimeMillis();
         for (int cx = chunkX - chunkRadius; cx <= chunkX + chunkRadius; cx++) {
             for (int cz = chunkZ - chunkRadius; cz <= chunkZ + chunkRadius; cz++) {
                 if (!world.isChunkLoaded(cx, cz)) {
                     continue;
                 }
-                for (BlockState state : blockEntities.apply(world.getChunkAt(cx, cz))) {
-                    if (!(state instanceof Container) || !types.test(state.getType())) {
+                for (BlockState state : ContainerIndex.containers(world, cx, cz, now)) {
+                    if (!types.test(state.getType())) {
                         continue;
                     }
-                    Block block = state.getBlock();
-                    if (Math.abs(block.getX() - at.getX()) <= h && Math.abs(block.getZ() - at.getZ()) <= h
-                            && Math.abs(block.getY() - at.getY()) <= v) {
+                    if (Math.abs(state.getX() - at.getX()) <= h && Math.abs(state.getZ() - at.getZ()) <= h
+                            && Math.abs(state.getY() - at.getY()) <= v && ContainerIndex.stillThere(state)) {
                         found.add(state);
                     }
                 }

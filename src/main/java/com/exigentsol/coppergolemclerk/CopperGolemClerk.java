@@ -183,11 +183,13 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         paths.setSearchDistance(searchDistance);
         paths.setAvoidTrapdoors(avoidTrapdoors);
         getServer().getPluginManager().registerEvents(new GolemDeaths(this), this);
+        getServer().getPluginManager().registerEvents(new ContainerIndex(), this);
         getServer().getPluginManager().registerEvents(new GolemPortals(this), this);
         cauldrons = new GolemCauldrons(this);
         getServer().getPluginManager().registerEvents(cauldrons, this);
         cauldrons.setEnabled(avoidCauldrons);
         getServer().getScheduler().runTaskTimer(this, cauldrons::tick, 1, 1);
+        getServer().getScheduler().runTaskTimer(this, cauldrons::watch, GolemCauldrons.WATCH_TICKS, GolemCauldrons.WATCH_TICKS);
         modes = new GolemModes(this);
         getServer().getPluginManager().registerEvents(modes, this);
         getServer().getScheduler().runTaskTimer(this, modes::syncAll, 40, 40);
@@ -457,6 +459,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             usageStats = null;
         }
         CauldronIndex.clear();
+        ContainerIndex.clear();
+        ChestLabels.clearCache();
         if (cushions != null) {
             cushions.standUpAll(); // vanilla never gets a golem off a cushion
         }
@@ -813,6 +817,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     ItemGroups groups() {
         return groups;
+    }
+
+    GolemCauldrons cauldrons() {
+        return cauldrons;
     }
 
     boolean matchModeAll() {

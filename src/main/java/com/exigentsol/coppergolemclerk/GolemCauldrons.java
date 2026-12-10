@@ -157,8 +157,9 @@ final class GolemCauldrons implements Listener {
     private boolean planning;
 
     /**
-     * The move check, listened for only while avoid-cauldrons is on: once any plugin listens for
-     * EntityMoveEvent, Paper builds one for every mob that moves, every tick.
+     * The move check. Once any plugin listens for EntityMoveEvent, Paper builds one for every mob
+     * that moves, every tick, so it's listened for only while avoid-cauldrons is on AND some
+     * golem is near a filled cauldron (watch, every WATCH_TICKS).
      */
     private final Listener mover = new Listener() {
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -166,24 +167,87 @@ final class GolemCauldrons implements Listener {
             GolemCauldrons.this.onMove(event);
         }
     };
+    /** avoid-cauldrons is on. */
+    private boolean wanted;
+    /** The move listener is registered. */
     private boolean listening;
+    /** Watches in a row that found no golem near a filled cauldron. */
+    private int quietWatches;
+
+    /** How often golems are checked for a filled cauldron nearby. */
+    static final int WATCH_TICKS = 10;
+    /**
+     * How near (sideways) a filled cauldron must be for the move check to be on. A walking golem
+     * covers under 3 blocks in WATCH_TICKS; falling ones are covered by CauldronIndex.VERTICAL.
+     */
+    static final int WATCH_RADIUS = 5;
+    /** Quiet watches before the listener goes: a golem leaving and coming back doesn't churn it. */
+    static final int QUIET_WATCHES = 4;
 
     GolemCauldrons(CopperGolemClerk plugin) {
         this.plugin = plugin;
     }
 
-    /** avoid-cauldrons turned on or off (each reload). */
+    /** Unit tests: listen whenever avoid-cauldrons is on, as before watch() (they fire moves directly). */
+    static boolean listenAlways = false;
+
+    /** avoid-cauldrons turned on or off (each reload). The listener itself follows watch(). */
     void setEnabled(boolean on) {
-        if (on && !listening) {
-            plugin.getServer().getPluginManager().registerEvents(mover, plugin);
-        } else if (!on && listening) {
-            org.bukkit.event.HandlerList.unregisterAll(mover);
+        wanted = on;
+        if (on && listenAlways) {
+            listen(true);
+        }
+        if (!on) {
+            listen(false);
             detours.clear();
             held.clear();
             keepAway.clear();
             keepAwayLogged.clear();
         }
+    }
+
+    private void listen(boolean on) {
+        if (on && !listening) {
+            plugin.getServer().getPluginManager().registerEvents(mover, plugin);
+        } else if (!on && listening) {
+            org.bukkit.event.HandlerList.unregisterAll(mover);
+        }
         listening = on;
+    }
+
+    /** True while the move listener is registered (tests, /cgc debug). */
+    boolean listening() {
+        return listening;
+    }
+
+    /**
+     * Every WATCH_TICKS: turn the move check on when a golem is near a filled cauldron (or is
+     * still walking around one, or being held off one), and off again after QUIET_WATCHES without.
+     */
+    void watch() {
+        if (!wanted || listenAlways) {
+            return;
+        }
+        boolean near = !detours.isEmpty() || !held.isEmpty();
+        long now = System.currentTimeMillis();
+        for (org.bukkit.World world : plugin.getServer().getWorlds()) {
+            if (near) {
+                break;
+            }
+            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+                if (guarding(golem) && CauldronIndex.nearest(golem.getLocation().getBlock(), WATCH_RADIUS,
+                        CauldronIndex.VERTICAL, b -> isFilled(b.getType()), now) != null) {
+                    near = true;
+                    break;
+                }
+            }
+        }
+        if (near) {
+            quietWatches = 0;
+            listen(true);
+        } else if (listening && ++quietWatches >= QUIET_WATCHES) {
+            listen(false);
+        }
     }
 
     /** A cauldron with something in it: lava, water or powder snow. */
