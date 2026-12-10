@@ -418,7 +418,11 @@ final class HomeFinder {
      * plugin has to walk the golem there and move the items itself.
      */
     static boolean beyondVanilla(Entity golem, Set<Pos> halves) {
-        Block at = golem.getLocation().getBlock();
+        return beyondVanilla(golem.getLocation(), halves);
+    }
+
+    static boolean beyondVanilla(Location from, Set<Pos> halves) {
+        Block at = from.getBlock();
         for (Pos p : halves) {
             if (Math.abs(p.x() - at.getX()) <= VANILLA_DISTANCE && Math.abs(p.z() - at.getZ()) <= VANILLA_DISTANCE) {
                 return false;
@@ -541,6 +545,20 @@ final class HomeFinder {
     }
 
     private Homes scan(Entity golem, ItemStack held) {
+        return scan(golem.getLocation(), golem, held);
+    }
+
+    /**
+     * What a golem standing at a spot would choose from, for /cgc route: the same scan as a real
+     * golem's, with no golem (so no full-chest alerts, and rows counted from the block, not the mob).
+     */
+    Homes homesAt(Location at, ItemStack held) {
+        return scan(at, null, held);
+    }
+
+    /** golem: the golem searching, or null for a spot with no golem (/cgc route). */
+    private Homes scan(Location at, Entity golem, ItemStack held) {
+        World world = at.getWorld();
         Set<Pos> matching = new HashSet<>();
         Set<Pos> allMatching = new HashSet<>();
         Set<Pos> overflow = new HashSet<>();
@@ -550,7 +568,7 @@ final class HomeFinder {
         int reach = plugin.deliverReach();
         int bestSpecificity = Integer.MAX_VALUE;
 
-        for (BlockState state : containersInRange(golem, HomeFinder::isDestination)) {
+        for (BlockState state : containersInRange(at, golem != null && Seats.riding(golem), HomeFinder::isDestination)) {
             if (!(state instanceof Container container)) {
                 continue;
             }
@@ -565,10 +583,10 @@ final class HomeFinder {
                 continue; // it won't open; or a shulker box, which can't hold a shulker box
             }
             // The hopper checks only look at the block below, unless there's a hopper: cheaper than reading labels.
-            if (feedsCopperChest(world(golem), halves)) {
+            if (feedsCopperChest(world, halves)) {
                 continue; // an input chest for a copper chest: refilling it would loop items forever
             }
-            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world(golem), halves)) {
+            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world, halves)) {
                 continue; // feeds a smelter through hoppers: only furnace feeding puts things in it
             }
             // Most chests aren't for this item: find that out before the dearer checks below (cats,
@@ -578,30 +596,30 @@ final class HomeFinder {
             if (!kind.isHome() && kind != ChestMatcher.Kind.OVERFLOW && kind != ChestMatcher.Kind.EMPTY) {
                 continue;
             }
-            if (cannotOpen(world(golem), state, halves) || isWaterlogged(world(golem), halves)) {
+            if (cannotOpen(world, state, halves) || isWaterlogged(world, halves)) {
                 continue; // it won't open, so it can't be anyone's destination
             }
             if (!isVanillaTarget(state.getType())) {
                 // A barrel or shulker box: vanilla golems never use them, so the plugin delivers.
-                if (pluginRow(world(golem), halves) == Integer.MAX_VALUE) {
+                if (pluginRow(world, halves) == Integer.MAX_VALUE) {
                     continue; // nowhere to stand within reach of it
                 }
                 high.addAll(halves);
-            } else if (beyondVanilla(golem, halves)) {
+            } else if (beyondVanilla(at, halves)) {
                 // Past vanilla's 32 blocks (search-distance): vanilla never sees it, so the plugin delivers.
-                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world(golem), halves);
+                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world, halves);
                 if (row == Integer.MAX_VALUE || row > Math.max(Reach.VANILLA, reach)) {
                     continue; // nowhere to stand within reach of it
                 }
                 high.addAll(halves);
             } else if (reach > Reach.VANILLA) {
-                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world(golem), halves);
+                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world, halves);
                 if (row > Reach.VANILLA && row <= reach) {
                     high.addAll(halves); // out of vanilla's reach, within ours
                 }
             }
 
-            if (plugin.fullChestAlerts()) {
+            if (golem != null && plugin.fullChestAlerts()) {
                 alertIfFull(block, halves, inventory, kind, held);
             }
             if (kind.isHome() && ChestMatcher.hasRoom(held, inventory)) {

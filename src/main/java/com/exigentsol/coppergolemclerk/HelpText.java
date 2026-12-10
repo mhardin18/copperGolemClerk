@@ -30,6 +30,20 @@ final class HelpText {
                             "Not looking at a chest: the item groups the item in your hand belongs to.",
                             "Players can only check containers they could open (not locked; with GriefPrevention,"
                                     + " unclaimed or where they have container trust).")),
+            new Entry("route", "/cgc route [item]", "/cgc route <x> <y> <z> [world] <item>",
+                    "Say where golems at the chest you're looking at would take an item, and why.",
+                    List.of("Look at a chest (within 6 blocks) and run it with an item in your hand, or name one:"
+                                    + " /cgc route pumpkin.",
+                            "It runs the choice a golem standing there would make, so it answers \"why did golems"
+                                    + " carry this to a chest that far away?\":",
+                            "- the chest or chests they take it to, how far away each is, and why (a label, the same"
+                                    + " item, a group, an empty or an [Overflow] chest)",
+                            "- the order: a matching chest, else [Overflow] or empty chests (overflow-before-empty)",
+                            "- matching chests that lose to a more specific one, and chests skipped for having no room",
+                            "- with no chest at all: that the item has no home in range, and what to label",
+                            "A chest golems would use that has no label and is far away comes with a hint to label"
+                                    + " one nearer.",
+                            "Players can only route from containers they could open.")),
             new Entry("label", "/cgc label", "/cgc label <x> <y> <z> [world]",
                     "Suggest a sign label for the chest you're looking at.",
                     List.of("Looks at what's in the chest and suggests what to write on its sign: the item's own label for"
