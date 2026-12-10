@@ -179,6 +179,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         paths.setSearchDistance(searchDistance);
         paths.setAvoidTrapdoors(avoidTrapdoors);
         getServer().getPluginManager().registerEvents(new GolemDeaths(this), this);
+        getServer().getPluginManager().registerEvents(new ContainerIndex(), this);
         getServer().getPluginManager().registerEvents(new GolemPortals(this), this);
         cauldrons = new GolemCauldrons(this);
         getServer().getPluginManager().registerEvents(cauldrons, this);
@@ -452,6 +453,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             usageStats = null;
         }
         CauldronIndex.clear();
+        ContainerIndex.clear();
         if (cushions != null) {
             cushions.standUpAll(); // vanilla never gets a golem off a cushion
         }

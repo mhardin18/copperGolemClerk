@@ -30,7 +30,7 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
  * Base for unit tests of the code that calls the Paper API: a MockBukkit server with the
  * plugin loaded, a flat test world, and helpers to place chests, signs and golems.
  *
- * MockBukkit can't list a chunk's block entities, so HomeFinder.blockEntities is pointed at
+ * MockBukkit can't list a chunk's block entities, so ContainerIndex.blockEntities is pointed at
  * a scan of the blocks the tests use (y FLOOR..FLOOR+6).
  */
 abstract class PaperTest {
@@ -56,6 +56,8 @@ abstract class PaperTest {
         GolemCauldrons.boxOf = g -> BoundingBox.of(g.getLocation().clone().add(0, 0.5, 0), 0.25, 0.5, 0.25);
         FurnaceFeeder.dripsThrough = b -> !b.getType().isSolid();
         CauldronIndex.clear();
+        ContainerIndex.clear();
+        ContainerIndex.keepMillis = 0; // tests place chests and look for them in the same instant
         CauldronIndex.mayHaveCauldron = chunk -> true; // MockBukkit lacks Chunk.contains and snapshots
         CauldronIndex.scan = PaperTest::cauldronsIn;
         ItemFinder.hideFromOthers = d -> { };
@@ -64,7 +66,7 @@ abstract class PaperTest {
                 world.loadChunk(cx, cz); // golems only work in loaded chunks
             }
         }
-        HomeFinder.blockEntities = chunk -> {
+        ContainerIndex.blockEntities = chunk -> {
             List<BlockState> found = new ArrayList<>();
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -88,7 +90,7 @@ abstract class PaperTest {
 
     @AfterEach
     void stopServer() {
-        HomeFinder.blockEntities = chunk -> chunk.getTileEntities(false);
+        ContainerIndex.blockEntities = chunk -> chunk.getTileEntities(false);
         ChestLabels.holderOf = inv -> inv.getHolder(false);
         ChestLabels.locationOf = org.bukkit.inventory.Inventory::getLocation;
         GolemTraffic.passable = org.bukkit.block.Block::isPassable;
@@ -117,16 +119,16 @@ abstract class PaperTest {
 
     /** How many times chunks' block entities are read while this runs: the cost of looking for containers. */
     int chunkReads(Runnable work) {
-        var real = HomeFinder.blockEntities;
+        var real = ContainerIndex.blockEntities;
         int[] reads = {0};
-        HomeFinder.blockEntities = chunk -> {
+        ContainerIndex.blockEntities = chunk -> {
             reads[0]++;
             return real.apply(chunk);
         };
         try {
             work.run();
         } finally {
-            HomeFinder.blockEntities = real;
+            ContainerIndex.blockEntities = real;
         }
         return reads[0];
     }
