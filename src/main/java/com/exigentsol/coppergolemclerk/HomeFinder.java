@@ -68,7 +68,10 @@ final class HomeFinder {
      * A golem's search for a home for its current item: when it started, and the
      * copper chest it took the item from (null if none was found next to it).
      */
-    record Search(Material type, long startedMillis, UUID world, Pos source) {
+    record Search(Material type, long startedMillis, UUID world, Pos source, boolean fromCopperChest) {
+        Search(Material type, long startedMillis, UUID world, Pos source) {
+            this(type, startedMillis, world, source, false);
+        }
     }
 
     /**
@@ -150,7 +153,7 @@ final class HomeFinder {
     void startSearch(Entity golem, Material type, Block source) {
         plugin.rescue().noteHome(golem, source); // only if it's a copper chest
         searches.put(golem.getUniqueId(), new Search(type, System.currentTimeMillis(),
-                golem.getWorld().getUID(), Pos.of(source)));
+                golem.getWorld().getUID(), Pos.of(source), Returns.isCopperChest(source.getType())));
         activeMillis.put(golem.getUniqueId(), 0L);
         stepEnds.remove(golem.getUniqueId());
         cache.remove(golem.getUniqueId());
@@ -358,7 +361,7 @@ final class HomeFinder {
     void restart(UUID id) {
         Search search = searches.get(id);
         if (search != null) {
-            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source()));
+            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source(), search.fromCopperChest()));
             activeMillis.put(id, 0L);
             stepEnds.remove(id);
         }
@@ -666,7 +669,7 @@ final class HomeFinder {
     /**
      * far-delivery-alerts: a golem put an item in a chest no label chose (exact, group or empty)
      * more than that many blocks (search-distance's measure: the larger of the two horizontal
-     * distances) from the copper chest it took the item from. Skipped when the source isn't known.
+     * distances) from the copper chest it took the item from. Skipped unless a real search recorded a copper chest as the source (not a furnace, cauldron or [Overflow] chest, not a guess from where the golem stands).
      */
     void alertIfFar(Entity golem, ItemStack held, Block block, Set<Pos> halves, ChestMatcher.Kind kind) {
         int limit = plugin.farDeliveryAlerts();
@@ -675,7 +678,7 @@ final class HomeFinder {
             return;
         }
         Search search = searches.get(golem.getUniqueId());
-        if (search == null || search.source() == null || search.type() != held.getType()
+        if (search == null || search.source() == null || !search.fromCopperChest() || search.type() != held.getType()
                 || !block.getWorld().getUID().equals(search.world())) {
             return;
         }

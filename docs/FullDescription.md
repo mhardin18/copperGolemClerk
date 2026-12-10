@@ -13,7 +13,7 @@ cobblestone.
 ## New in 3.4.0
 
 - **Far delivery alerts.** If golems carry an item more than 24 blocks (`far-delivery-alerts`)
-  from its copper chest into a chest no sign chose, the claim owner is told, with both
+  from its copper chest (not a furnace or [Overflow] chest) into a chest no sign chose, the claim owner is told, with both
   places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests are never
   reported; `0` turns it off.
 

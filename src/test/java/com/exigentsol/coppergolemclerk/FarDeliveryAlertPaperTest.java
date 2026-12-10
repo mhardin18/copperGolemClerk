@@ -43,7 +43,7 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     @Test
     void alertsAboveTheDistance() {
         PlayerMock admin = admin();
-        Block source = chest(0, 0);
+        Block source = copperChest(0, 0);
         Block dest = chest(30, 0);
         deliver(golem(source), dest, ChestMatcher.Kind.EXACT);
         String text = heard(admin);
@@ -55,14 +55,14 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     @Test
     void measuresTheLargerOfTheTwoDistances() {
         PlayerMock admin = admin();
-        deliver(golem(chest(0, 0)), chest(10, 40), ChestMatcher.Kind.EMPTY);
+        deliver(golem(copperChest(0, 0)), chest(10, 40), ChestMatcher.Kind.EMPTY);
         assertTrue(heard(admin).contains(" 40 blocks "));
     }
 
     @Test
     void noAlertAtOrBelowTheDistance() {
         PlayerMock admin = admin();
-        Block source = chest(0, 0);
+        Block source = copperChest(0, 0);
         deliver(golem(source), chest(24, 0), ChestMatcher.Kind.GROUP);
         assertEquals("", heard(admin));
         setting("far-delivery-alerts", "10");
@@ -73,7 +73,7 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     @Test
     void noAlertForLabelledChests() {
         PlayerMock admin = admin();
-        Block source = chest(0, 0);
+        Block source = copperChest(0, 0);
         ScriptGolem g = golem(source);
         deliver(g, chest(30, 0), ChestMatcher.Kind.LABEL_MATCH);
         deliver(g, chest(30, 3), ChestMatcher.Kind.OVERFLOW);
@@ -84,7 +84,7 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     void zeroTurnsItOff() {
         PlayerMock admin = admin();
         setting("far-delivery-alerts", "0");
-        deliver(golem(chest(0, 0)), chest(30, 0), ChestMatcher.Kind.EXACT);
+        deliver(golem(copperChest(0, 0)), chest(30, 0), ChestMatcher.Kind.EXACT);
         assertEquals("", heard(admin));
     }
 
@@ -107,7 +107,7 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     @Test
     void cooldownSuppressesARepeatPerChestAndItem() {
         PlayerMock admin = admin();
-        Block source = chest(0, 0);
+        Block source = copperChest(0, 0);
         Block dest = chest(30, 0);
         ScriptGolem g = golem(source);
         deliver(g, dest, ChestMatcher.Kind.EXACT);
@@ -116,5 +116,47 @@ class FarDeliveryAlertPaperTest extends PaperTest {
         assertEquals("", heard(admin));
         deliver(g, chest(30, 5), ChestMatcher.Kind.EXACT); // another chest is its own alert
         assertTrue(heard(admin).contains("Golems took"));
+    }
+
+    @Test
+    void noAlertWhenTheSourceIsNotACopperChest() {
+        PlayerMock admin = admin();
+        Block furnace = container(0, FLOOR, 0, Material.FURNACE);
+        Block overflow = chest(0, 4); // a plain chest (say an [Overflow] one)
+        deliver(golem(furnace), chest(30, 0), ChestMatcher.Kind.EXACT);
+        deliver(golem(overflow), chest(30, 1), ChestMatcher.Kind.EXACT);
+        assertEquals("", heard(admin));
+    }
+
+    @Test
+    void noAlertWithoutARecordedSearchEvenNearACopperChest() {
+        PlayerMock admin = admin();
+        copperChest(0, 0);
+        ScriptGolem g = new ScriptGolem(server);
+        g.setLocation(new Location(world, 0.5, FLOOR, 1.5));
+        server.registerEntity(g);
+        g.getEquipment().setItemInMainHand(new ItemStack(LOG, 4));
+        plugin.sortListener().homes().track(g, LOG); // falls back to a guess, not a real search
+        deliver(g, chest(30, 0), ChestMatcher.Kind.EXACT);
+        assertEquals("", heard(admin));
+    }
+
+    @Test
+    void sortEventAlertsOnlyWhenTheItemFits() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golem(copperChest(0, 0));
+        ItemStack[] full = new ItemStack[27];
+        java.util.Arrays.fill(full, new ItemStack(Material.STONE, 64));
+        Block packed = chest(30, 0, full);
+        Block roomy = chest(30, 5);
+        sortEvent(g, packed);
+        assertEquals("", heard(admin));
+        sortEvent(g, roomy);
+        assertTrue(heard(admin).contains("Golems took"));
+    }
+
+    private void sortEvent(ScriptGolem g, Block dest) {
+        server.getPluginManager().callEvent(new io.papermc.paper.event.entity.ItemTransportingEntitySortEvent(
+                g, new ItemStack(LOG, 4), ((org.bukkit.block.Container) dest.getState()).getInventory()));
     }
 }

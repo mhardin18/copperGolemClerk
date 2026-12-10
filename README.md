@@ -1031,7 +1031,7 @@ Every alert is also logged. The same chest isn't mentioned again for `alert-cool
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
 A golem that carries an item far, more than `far-delivery-alerts` blocks (default 24) from its
-copper chest, into a chest no label chose gets the same kind of alert, so a stray chest of
+copper chest (not a furnace, cauldron or [Overflow] chest), into a chest no label chose gets the same kind of alert, so a stray chest of
 sugar cane that quietly collects pumpkins is noticed:
 
 > [Golem Clerk] Golems took pumpkin 56 blocks from the copper chest at -760, 65, 107 to an unlabelled chest at -704, 63, 116. Label a chest nearer for it (or put [No Golems] on that one).
