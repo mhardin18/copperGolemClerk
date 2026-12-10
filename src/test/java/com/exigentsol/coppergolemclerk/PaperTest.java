@@ -47,6 +47,7 @@ abstract class PaperTest {
     void startServer() {
         server = MockBukkit.mock();
         world = server.addSimpleWorld("world");
+        GolemCauldrons.listenAlways = true; // tests fire moves directly; CauldronWatchPaperTest turns it off
         plugin = MockBukkit.load(CopperGolemClerk.class);
         // MockBukkit gaps: stand-ins for calls it doesn't implement.
         ChestLabels.holderOf = inv -> inv.getHolder();
@@ -110,7 +111,7 @@ abstract class PaperTest {
             for (int z = 0; z < 16; z++) {
                 for (int y = FLOOR - 12; y <= FLOOR + 12; y++) {
                     Material type = chunk.getBlock(x, y, z).getType();
-                    if (type == Material.CAULDRON || type == Material.LAVA_CAULDRON) {
+                    if (CauldronIndex.isCauldron(type)) {
                         found.add(new HomeFinder.Pos((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
                     }
                 }
