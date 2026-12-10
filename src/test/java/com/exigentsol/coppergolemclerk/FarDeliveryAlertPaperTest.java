@@ -129,14 +129,28 @@ class FarDeliveryAlertPaperTest extends PaperTest {
     }
 
     @Test
-    void noAlertWithoutARecordedSearchEvenNearACopperChest() {
+    void alertsWhenTheGolemTookTheItemFromACopperChestItself() {
+        // Vanilla pickup: no startSearch, the search starts beside the copper chest.
         PlayerMock admin = admin();
         copperChest(0, 0);
         ScriptGolem g = new ScriptGolem(server);
         g.setLocation(new Location(world, 0.5, FLOOR, 1.5));
         server.registerEntity(g);
         g.getEquipment().setItemInMainHand(new ItemStack(LOG, 4));
-        plugin.sortListener().homes().track(g, LOG); // falls back to a guess, not a real search
+        plugin.sortListener().homes().track(g, LOG);
+        deliver(g, chest(30, 0), ChestMatcher.Kind.EXACT);
+        assertTrue(heard(admin).contains("Golems took birch log 30 blocks from the copper chest at"));
+    }
+
+    @Test
+    void noAlertWhenNoCopperChestWasBesideTheGolem() {
+        PlayerMock admin = admin();
+        copperChest(0, 0);
+        ScriptGolem g = new ScriptGolem(server);
+        g.setLocation(new Location(world, 0.5, FLOOR, 10.5)); // 10 blocks from it
+        server.registerEntity(g);
+        g.getEquipment().setItemInMainHand(new ItemStack(LOG, 4));
+        plugin.sortListener().homes().track(g, LOG);
         deliver(g, chest(30, 0), ChestMatcher.Kind.EXACT);
         assertEquals("", heard(admin));
     }

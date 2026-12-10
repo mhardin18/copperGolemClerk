@@ -231,8 +231,10 @@ final class HomeFinder {
         if (search == null || search.type() != type) {
             Block source = Returns.sourceChestNear(golem);
             plugin.rescue().noteHome(golem, source);
+            // No startSearch: the golem took the item from a copper chest itself (vanilla), and
+            // it's still beside it, since a new item is steered right where it was picked up.
             search = new Search(type, System.currentTimeMillis(), golem.getWorld().getUID(),
-                    source == null ? null : Pos.of(source));
+                    source == null ? null : Pos.of(source), source != null);
             searches.put(golem.getUniqueId(), search);
             activeMillis.put(golem.getUniqueId(), 0L);
             stepEnds.remove(golem.getUniqueId());
@@ -684,7 +686,9 @@ final class HomeFinder {
     /**
      * far-delivery-alerts: a golem put an item in a chest no label chose (exact, group or empty)
      * more than that many blocks (search-distance's measure: the larger of the two horizontal
-     * distances) from the copper chest it took the item from. Skipped unless a real search recorded a copper chest as the source (not a furnace, cauldron or [Overflow] chest, not a guess from where the golem stands).
+     * distances) from the copper chest it took the item from. Skipped unless the search's source is a copper chest: the one the
+     * plugin handed the item from, or the one beside the golem when it picked the item up
+     * itself (not a furnace, cauldron or [Overflow] chest).
      */
     void alertIfFar(Entity golem, ItemStack held, Block block, Set<Pos> halves, ChestMatcher.Kind kind) {
         int limit = plugin.farDeliveryAlerts();
