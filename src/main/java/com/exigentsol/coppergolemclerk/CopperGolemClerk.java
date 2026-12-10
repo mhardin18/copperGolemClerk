@@ -34,6 +34,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     private volatile ItemGroups groups;
     private volatile boolean matchModeAll;
+    private volatile boolean hopperFedLabelsOnly;
     private volatile boolean allowEmptyChests;
     private volatile boolean debug;
     private volatile boolean traceGolems;
@@ -654,6 +655,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             mode = "all";
         }
         matchModeAll = mode.equals("all");
+        String hopperFed = config.getString("hopper-fed-chests", "labels-only").toLowerCase(Locale.ROOT);
+        if (!hopperFed.equals("labels-only") && !hopperFed.equals("any")) {
+            getLogger().warning("hopper-fed-chests must be 'labels-only' or 'any'; using 'labels-only'.");
+            hopperFed = "labels-only";
+        }
+        hopperFedLabelsOnly = hopperFed.equals("labels-only");
         allowEmptyChests = config.getBoolean("allow-empty-chests", true);
         debug = config.getBoolean("debug", false);
         traceGolems = config.getBoolean("trace-golems", false);
@@ -800,6 +807,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     boolean matchModeAll() {
         return matchModeAll;
+    }
+
+    /** hopper-fed-chests: labels-only. A chest a hopper fills is a destination only through its labels. */
+    boolean hopperFedLabelsOnly() {
+        return hopperFedLabelsOnly;
     }
 
     /** False in worlds listed under disabled-worlds: golems there behave as in vanilla. */

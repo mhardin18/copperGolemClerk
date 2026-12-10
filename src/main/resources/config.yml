@@ -74,6 +74,15 @@ homeless-retry-minutes: 5
 # catch-all chest for items without a home, or golems will carry them around forever.
 allow-empty-chests: true
 
+# Chests that a hopper fills (a hopper above facing down, or beside facing in), such
+# as a farm's collection chest. What's inside came from the hopper, not from you, so
+# it says nothing about what belongs there.
+# labels-only: golems use such a chest only if it has a label, so a sugar cane farm's
+# chest isn't taken for a home for every item. A [Bone*] chest filled with bone meal
+# by a composter hopper still gets bones. Add a label to let golems fill one too.
+# any: treat it like any other chest.
+hopper-fed-chests: labels-only
+
 # Item frame labels: hang an item frame (or glow item frame) holding an item on any
 # side of a chest, and golems put ONLY that exact item in that chest.
 # This overrides groups and allow-empty-chests. Several frames on one chest allow
