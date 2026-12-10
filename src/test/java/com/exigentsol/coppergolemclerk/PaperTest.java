@@ -58,6 +58,8 @@ abstract class PaperTest {
         CauldronIndex.clear();
         ContainerIndex.clear();
         ContainerIndex.keepMillis = 0; // tests place chests and look for them in the same instant
+        ChestLabels.clearCache();
+        ChestLabels.keepMillis = 0; // and change labels without events
         CauldronIndex.mayHaveCauldron = chunk -> true; // MockBukkit lacks Chunk.contains and snapshots
         CauldronIndex.scan = PaperTest::cauldronsIn;
         ItemFinder.hideFromOthers = d -> { };

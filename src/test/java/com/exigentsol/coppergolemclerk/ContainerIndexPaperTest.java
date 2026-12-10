@@ -79,4 +79,38 @@ class ContainerIndexPaperTest extends PaperTest {
         HomeFinder.containersWithin(at, 8, 8, t -> true);
         assertEquals(afterTwo, listings.get(), "no chunk listed again");
     }
+
+    // ---- ChestLabels cache
+
+    @Test
+    void labelsAreKeptUntilASignChanges() {
+        ChestLabels.keepMillis = 60_000;
+        Block chest = chest(0, 0);
+        Block sign = sign(chest, "[logs]");
+        ChestLabels.Labels first = ChestLabels.of(inv(chest), plugin.groups(), true, true);
+        assertTrue(first.hasItemRules());
+        world.getBlockAt(sign.getX(), sign.getY(), sign.getZ()).setType(Material.AIR); // no event
+        assertSame(first, ChestLabels.of(inv(chest), plugin.groups(), true, true), "kept while fresh");
+        new ContainerIndex().onBreak(new org.bukkit.event.block.BlockBreakEvent(sign, null));
+        assertFalse(ChestLabels.of(inv(chest), plugin.groups(), true, true).hasItemRules(), "forgotten by the event");
+    }
+
+    @Test
+    void newGroupsMeanLabelsAreReadAgain() {
+        ChestLabels.keepMillis = 60_000;
+        Block chest = chest(0, 0);
+        sign(chest, "[logs]");
+        ChestLabels.Labels first = ChestLabels.of(inv(chest), plugin.groups(), true, true);
+        setting("match-mode", "any"); // a reload builds new groups
+        assertFalse(first == ChestLabels.of(inv(chest), plugin.groups(), true, true));
+    }
+
+    @Test
+    void framesAndSignsSettingsAreCachedApart() {
+        ChestLabels.keepMillis = 60_000;
+        Block chest = chest(0, 0);
+        sign(chest, "[logs]");
+        assertTrue(ChestLabels.of(inv(chest), plugin.groups(), true, true).hasItemRules());
+        assertFalse(ChestLabels.of(inv(chest), plugin.groups(), true, false).hasItemRules());
+    }
 }

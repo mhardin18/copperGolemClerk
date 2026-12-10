@@ -113,24 +113,61 @@ final class ContainerIndex implements Listener {
         prunedAt = 0;
     }
 
+    /** A block changed: forget its chunk's containers and the labels of chests around it. */
+    private static void changed(Block block) {
+        forget(block);
+        ChestLabels.forgetAround(block);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
-        forget(event.getBlockPlaced());
+        changed(event.getBlockPlaced());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        forget(event.getBlock());
+        changed(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) {
-        event.blockList().forEach(ContainerIndex::forget);
+        event.blockList().forEach(ContainerIndex::changed);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        event.blockList().forEach(ContainerIndex::forget);
+        event.blockList().forEach(ContainerIndex::changed);
+    }
+
+    // Labels: signs written, item frames filled, emptied, placed or broken.
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSignChange(org.bukkit.event.block.SignChangeEvent event) {
+        ChestLabels.forgetAround(event.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFrameUse(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (event.getRightClicked() instanceof org.bukkit.entity.ItemFrame frame) {
+            ChestLabels.forgetAround(frame.getLocation().getBlock());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFrameHit(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.ItemFrame frame) {
+            ChestLabels.forgetAround(frame.getLocation().getBlock()); // knocks the item out
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHangingPlace(org.bukkit.event.hanging.HangingPlaceEvent event) {
+        ChestLabels.forgetAround(event.getEntity().getLocation().getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHangingBreak(org.bukkit.event.hanging.HangingBreakEvent event) {
+        ChestLabels.forgetAround(event.getEntity().getLocation().getBlock());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

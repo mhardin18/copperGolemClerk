@@ -454,6 +454,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
         CauldronIndex.clear();
         ContainerIndex.clear();
+        ChestLabels.clearCache();
         if (cushions != null) {
             cushions.standUpAll(); // vanilla never gets a golem off a cushion
         }
