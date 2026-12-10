@@ -78,6 +78,7 @@ def _(c):
 
 @scenario("route-explains-the-chest-choice", "commands", 30, "/cgc route <x> <y> <z> <item> says a labelled [logs] chest 14 blocks away beats a nearer chest holding birch logs for oak logs, lists the nearer one as losing, and says an item nothing takes has no home in range.")
 def _(c):
+    c.chest("copper", 0, 10, block="waxed_copper_chest")  # /cgc route asks from a container
     c.chest("near", 6, 10, [("birch_log", 2)])
     c.chest("far", 14, 10)
     c.sign(14, 10, "[logs]")
