@@ -57,6 +57,7 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
   By default players only search their own GriefPrevention claims.
 - **`/cgc check`:** explains a chest you could open and suggests a sign label from what's in
   it. Without a chest, it says which groups the item in your hand is in.
+- **`/cgc route [item]`:** where golems at the chest you're looking at would take an item, and why.
 - **`/cgc overflow`:** what's piling up in the overflow chests near you, and what label would
   give each item a home.
 - **`/cgc label`:** what to write on a chest's sign, from what's in it.
@@ -1153,7 +1154,7 @@ covers every plugin on the server that uses bStats. There's no setting for it in
 
 `/cgc` is short for `/coppergolemclerk`.
 
-Players can use `help`, `find`, `check`, `label`, `overflow`, `storage` and `stats`. They can
+Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage` and `stats`. They can
 use `golems` too if `golems-command-for-players` is on. Players only ever see their own
 claims or containers they could open. See [Permissions](#permissions).
 
@@ -1194,6 +1195,27 @@ The label advice depends on the chest:
 Players can only check containers they could open.
 
 Not looking at a chest, it shows which groups the item in your hand belongs to.
+
+### `/cgc route`
+
+Look at a chest and run `/cgc route` with an item in your hand, or name one:
+`/cgc route pumpkin` (tab completion lists items). It shows where golems standing at that
+container would take the item, and why. It runs the choice a golem makes, so it answers "why did
+golems carry this to a chest so far away?". It shows:
+
+- The chest or chests they take it to, how far away each is (sideways) and why: a label, the
+  same item, a group, an empty chest or an `[Overflow]` chest. A matching chest comes first,
+  then `[Overflow]` or empty chests in the order `overflow-before-empty` sets
+  (`allow-empty-chests` and `prefer-matching-chests` apply).
+- With several chests tied, the nearest 5, nearest first. Vanilla picks the nearest one it
+  hasn't tried.
+- Up to 3 matching chests that lose to a more specific one, and chests in range skipped for
+  having no room.
+- With no chest at all: that the item has no home within `search-distance`, and to label a
+  chest for it (`return-unsortable-items` says what golems do meanwhile).
+- A hint to label a chest nearer when the chosen chest has no label and is over 16 blocks away.
+
+Players can only route from containers they could open.
 
 ### `/cgc label`
 
@@ -1365,6 +1387,7 @@ log" far from any player isn't certain.
 Give a position:
 
 - `/cgc check <x> <y> <z> [world]`
+- `/cgc route <x> <y> <z> [world] <item>`
 - `/cgc overflow <x> <y> <z> [world]`
 - `/cgc golems <x> <y> <z> [world] [radius]` lists the 10 golems nearest that spot, within
   the radius if one is given. Without a position, the console lists the golems in every world
@@ -1470,6 +1493,7 @@ line number, and the old settings are kept.
 |---|---|---|
 | `coppergolemclerk.find` | everyone | `/cgc find`: containers in your own claims (wider with `find-outside-own-claims`). |
 | `coppergolemclerk.check` | everyone | `/cgc check` on containers you could open, or the item in your hand. |
+| `coppergolemclerk.route` | everyone | `/cgc route`: where golems at a container you could open would take an item. |
 | `coppergolemclerk.label` | everyone | `/cgc label`: a sign label suggestion for a container you could open. |
 | `coppergolemclerk.overflow` | everyone | `/cgc overflow`: the `[Overflow]` chests near you that you could open. |
 | `coppergolemclerk.storage` | everyone | `/cgc storage`: how full the containers near you that you could open are. |

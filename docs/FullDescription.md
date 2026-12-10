@@ -10,6 +10,13 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
+## New in 3.4.0
+
+- **`/cgc route [item]` answers "why did golems carry this so far?"** Look at a chest and run
+  it with an item in your hand, or name one (`/cgc route pumpkin`). It shows the chests golems
+  standing there would take the item to, how far away each is and why, which matching chests
+  lost to a more specific one, and which were skipped for having no room.
+
 ## New in 3.3.0
 
 - **Golems keep out of cauldrons.** With `avoid-cauldrons` (on by default), a golem never
@@ -245,6 +252,8 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - **`/cgc check`** explains a chest you can open: what its labels mean and what it takes.
   Looking at nothing, it says which groups the item in your hand belongs to. It also tells you
   when golems would take an item to a more specific chest nearby.
+- **`/cgc route [item]`** says where golems at the chest you're looking at would take an item,
+  and why: which chests, how far, and which label or group chose them.
 - **`/cgc overflow`** shows what's piling up in the overflow chests near you, and what label
   would give each item a home.
 - **`/cgc label`** suggests what to write on a chest's sign, from what's in it.
@@ -265,6 +274,7 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 
 - `/cgc check` explains any chest: what its labels mean, what it takes, and anything
   stopping golems from using it.
+- `/cgc route <x> <y> <z> [world] <item>` is the console form of `/cgc route`.
 - `/cgc overflow` lists what's in overflow chests and what label would give each item a home.
 - `/cgc golems` shows where the golems are, what they're carrying and whether any are lost.
   Add a radius to list only those nearby.
@@ -319,7 +329,7 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 
 | Permission | Default | Allows |
 |---|---|---|
-| `coppergolemclerk.find`, `.check`, `.label`, `.overflow`, `.storage`, `.stats` | everyone | the player commands, limited to their own claims or what they could open |
+| `coppergolemclerk.find`, `.check`, `.route`, `.label`, `.overflow`, `.storage`, `.stats` | everyone | the player commands, limited to their own claims or what they could open |
 | `coppergolemclerk.golems` | everyone | `/cgc golems` for their own golems, if the server turns it on |
 | `coppergolemclerk.toggle` | everyone | switching a golem to vanilla and back |
 | `coppergolemclerk.allclaims` | op | the commands above see into every claim |

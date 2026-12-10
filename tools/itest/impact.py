@@ -46,6 +46,7 @@ SOURCE_SUITES = {
     "ChestMatcher": ["books", "core", "edge", "filters", "destinations"],
     "ChestReports": ["commands", "filters", "reach", "lava"],
     "ChestTidier": ["tidy", "books"],
+    "RouteReport": ["commands"],
     "Claims": ["claims", "find", "limits"],
     "ConfigUpgrade": ["config"],
     # Settings live here too: options and config are added when the diff reads settings (see suites_for).

@@ -76,6 +76,25 @@ def _(c):
     return check
 
 
+@scenario("route-explains-the-chest-choice", "commands", 30, "/cgc route <x> <y> <z> <item> says a labelled [logs] chest 14 blocks away beats a nearer chest holding birch logs for oak logs, lists the nearer one as losing, and says an item nothing takes has no home in range.")
+def _(c):
+    c.chest("near", 6, 10, [("birch_log", 2)])
+    c.chest("far", 14, 10)
+    c.sign(14, 10, "[logs]")
+    x, y, z = c.abs(0, 10)
+    nx, ny, nz = c.abs(6, 10)
+    fx, fy, fz = c.abs(14, 10)
+
+    def check():
+        reply = say(c, f"cgc route {x} {y} {z} oak_log")
+        none = say(c, f"cgc route {x} {y} {z} netherite_ingot")
+        return [has(reply, f"{fx} {fy} {fz}, 14 blocks: "),
+                has(reply, "Also match, but a more specific chest wins:"),
+                has(reply, f"{nx} {ny} {nz}, 6 blocks: "),
+                has(none, "No chest in range takes netherite ingot")]
+    return check
+
+
 @scenario("check-label-over-two-lines", "commands", 30, "/cgc check reads a label carried on to the next sign line, and points out one that is never closed.")
 def _(c):
     c.chest("carried", 6, 10)

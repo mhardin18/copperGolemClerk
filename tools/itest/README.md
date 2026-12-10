@@ -185,7 +185,7 @@ error or exception in the server log during a scenario fails it.
 | edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |
 | scenes | whole sorting rooms end to end; a manual 10-minute soak |
 | conflicts | other plugins deciding where golems may put things (needs GolemTestHooks) |
-| commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc overflow`, `disabled-worlds` |
+| commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc route`, `/cgc overflow`, `disabled-worlds` |
 | config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports, `/cgc config` (`config-command`) |
 | books | sign labels naming an enchantment (`[Mending]`, `[Efficiency bks]`, `[Books: Silk, Aqua]` over two lines, ranges like `[Bk: A-E]`) send enchanted books to their own chests; a homeless book doesn't block the others |
 | tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off |

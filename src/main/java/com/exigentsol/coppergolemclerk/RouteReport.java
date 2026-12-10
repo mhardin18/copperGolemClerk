@@ -1,0 +1,193 @@
+package com.exigentsol.coppergolemclerk;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
+import org.bukkit.command.CommandSender;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * /cgc route: where golems standing at a container would take an item, and why. It runs the
+ * same chest scan a golem does (HomeFinder.homesAt) and picks in the same order SortListener
+ * does; the reasons come from ChestMatcher.
+ */
+final class RouteReport {
+
+    private static final int MAX_TIED = 5;
+    private static final int MAX_LOST = 3;
+    private static final int MAX_FULL = 3;
+    /** A chest this far away that has no label of its own gets a hint to label a nearer one. */
+    private static final int FAR = 16;
+
+    private final CopperGolemClerk plugin;
+    private final ChestMatcher matcher;
+
+    RouteReport(CopperGolemClerk plugin, ChestMatcher matcher) {
+        this.plugin = plugin;
+        this.matcher = matcher;
+    }
+
+    /** A chest in the report: where, how far (sideways), and the matcher's reason. */
+    private record Entry(Block block, double distance, ChestMatcher.Match match) {
+        String where() {
+            return block.getX() + " " + block.getY() + " " + block.getZ();
+        }
+    }
+
+    void report(CommandSender to, Block at, ItemStack item) {
+        String name = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        Location from = at.getLocation().add(0.5, 0, 0.5);
+        say(to, NamedTextColor.GOLD, "Golems at " + at.getX() + " " + at.getY() + " " + at.getZ() + " with " + name + ":");
+        if (!plugin.enabledIn(at.getWorld())) {
+            say(to, NamedTextColor.YELLOW, "Copper Golem Clerk is off in this world (disabled-worlds): golems act as in vanilla here.");
+            return;
+        }
+        ItemStack one = item.asOne();
+        HomeFinder.Homes homes = plugin.sortListener().homes().homesAt(from, one);
+
+        List<Entry> pick;
+        String kind;
+        if (!plugin.preferMatchingChests()) {
+            Set<HomeFinder.Pos> all = new HashSet<>(homes.allMatching());
+            all.addAll(homes.overflow());
+            if (plugin.allowEmptyChests()) {
+                all.addAll(homes.empty());
+            }
+            pick = entries(from, all, one);
+            kind = "a chest that takes it";
+            say(to, NamedTextColor.YELLOW, "prefer-matching-chests is off: vanilla picks, so any of these can win.");
+        } else if (!homes.matching().isEmpty()) {
+            pick = entries(from, homes.matching(), one);
+            kind = "a matching chest";
+        } else {
+            Set<HomeFinder.Pos> empty = plugin.allowEmptyChests() ? homes.empty() : Set.of();
+            boolean overflowFirst = plugin.overflowBeforeEmpty();
+            Set<HomeFinder.Pos> first = overflowFirst ? homes.overflow() : empty;
+            Set<HomeFinder.Pos> second = overflowFirst ? empty : homes.overflow();
+            Set<HomeFinder.Pos> chosen = !first.isEmpty() ? first : second;
+            pick = entries(from, chosen, one);
+            kind = chosen == homes.overflow() ? "an overflow chest (no chest matches)" : "an empty chest (no chest matches)";
+        }
+
+        if (pick.isEmpty()) {
+            say(to, NamedTextColor.RED, "No chest in range takes " + name + " (search-distance " + HomeFinder.searchDistance() + ").");
+            say(to, NamedTextColor.YELLOW, "Label a chest for it, for example with a sign saying [" + name + "], or add an [Overflow] chest."
+                    + (plugin.returnUnsortableItems()
+                    ? " Until then return-unsortable-items has golems take it back to where they found it."
+                    : " Until then golems keep holding it (return-unsortable-items is off)."));
+        } else {
+            if (pick.size() == 1) {
+                say(to, NamedTextColor.GREEN, "They take it to " + kind + ":");
+            } else {
+                say(to, NamedTextColor.GREEN, "They take it to " + kind + ". " + pick.size() + " tie, and vanilla picks the nearest"
+                        + " one it hasn't tried" + (pick.size() > MAX_TIED ? " (nearest " + MAX_TIED + " shown)" : "") + ":");
+            }
+            for (Entry e : pick.subList(0, Math.min(MAX_TIED, pick.size()))) {
+                say(to, NamedTextColor.AQUA, "  " + line(e));
+            }
+            Entry nearest = pick.getFirst();
+            ChestMatcher.Kind k = nearest.match().kind();
+            boolean unlabelled = k == ChestMatcher.Kind.EXACT || k == ChestMatcher.Kind.GROUP || k == ChestMatcher.Kind.EMPTY;
+            if (unlabelled && nearest.distance() > FAR) {
+                say(to, NamedTextColor.YELLOW, "That chest has no label. Label a chest nearer for " + name + " to keep it closer.");
+            }
+        }
+
+        // Chests that match but lose to a more specific one.
+        Set<HomeFinder.Pos> lost = new HashSet<>(homes.allMatching());
+        lost.removeAll(homes.matching());
+        if (plugin.preferMatchingChests() && !lost.isEmpty()) {
+            List<Entry> list = entries(from, lost, one);
+            say(to, NamedTextColor.WHITE, "Also match, but a more specific chest wins:");
+            for (Entry e : list.subList(0, Math.min(MAX_LOST, list.size()))) {
+                say(to, NamedTextColor.GRAY, "  " + line(e));
+            }
+            if (list.size() > MAX_LOST) {
+                say(to, NamedTextColor.GRAY, "  ... and " + (list.size() - MAX_LOST) + " more");
+            }
+        }
+
+        List<Entry> full = fullChests(from, one);
+        if (!full.isEmpty()) {
+            say(to, NamedTextColor.WHITE, "Skipped, no room:");
+            for (Entry e : full.subList(0, Math.min(MAX_FULL, full.size()))) {
+                say(to, NamedTextColor.GRAY, "  " + e.where() + ", " + Math.round(e.distance()) + " blocks: " + e.match().reason());
+            }
+            if (full.size() > MAX_FULL) {
+                say(to, NamedTextColor.GRAY, "  ... and " + (full.size() - MAX_FULL) + " more");
+            }
+        }
+    }
+
+    private static String line(Entry e) {
+        return e.where() + ", " + Math.round(e.distance()) + " blocks: " + e.match().reason();
+    }
+
+    /** One entry per chest (a double chest once, by its nearer half), nearest first. */
+    private List<Entry> entries(Location from, Set<HomeFinder.Pos> positions, ItemStack item) {
+        List<Entry> out = new ArrayList<>();
+        Set<HomeFinder.Pos> seen = new HashSet<>();
+        for (HomeFinder.Pos p : positions) {
+            if (seen.contains(p)) {
+                continue;
+            }
+            Block block = from.getWorld().getBlockAt(p.x(), p.y(), p.z());
+            if (!(block.getState(false) instanceof Container container)) {
+                continue;
+            }
+            Inventory inv = container.getInventory();
+            Set<HomeFinder.Pos> halves = HomeFinder.halvesOf(inv, block);
+            seen.addAll(halves);
+            Block nearest = block;
+            for (HomeFinder.Pos h : halves) {
+                if (positions.contains(h) && flat(from, h) < flat(from, HomeFinder.Pos.of(nearest))) {
+                    nearest = from.getWorld().getBlockAt(h.x(), h.y(), h.z());
+                }
+            }
+            out.add(new Entry(nearest, flat(from, HomeFinder.Pos.of(nearest)), matcher.classify(item, inv)));
+        }
+        out.sort(Comparator.comparingDouble(Entry::distance).thenComparingInt(e -> e.block().getX())
+                .thenComparingInt(e -> e.block().getZ()));
+        return out;
+    }
+
+    /** Chests in range that take the item by label, contents or [Overflow], but have no room for it. */
+    private List<Entry> fullChests(Location from, ItemStack item) {
+        List<Entry> out = new ArrayList<>();
+        Set<HomeFinder.Pos> seen = new HashSet<>();
+        for (BlockState state : HomeFinder.containersInRange(from, false, HomeFinder::isDestination)) {
+            if (!(state instanceof Container container) || !seen.add(HomeFinder.Pos.of(state.getBlock()))) {
+                continue;
+            }
+            Inventory inv = container.getInventory();
+            seen.addAll(HomeFinder.halvesOf(inv, state.getBlock()));
+            if (HomeFinder.isLocked(state) || HomeFinder.refuses(state.getType(), item.getType())) {
+                continue;
+            }
+            ChestMatcher.Match match = matcher.classify(item, inv);
+            if ((match.kind().isHome() || match.kind() == ChestMatcher.Kind.OVERFLOW) && !ChestMatcher.hasRoom(item, inv)) {
+                out.add(new Entry(state.getBlock(), flat(from, HomeFinder.Pos.of(state.getBlock())), match));
+            }
+        }
+        out.sort(Comparator.comparingDouble(Entry::distance));
+        return out;
+    }
+
+    private static double flat(Location from, HomeFinder.Pos p) {
+        return Math.hypot(p.x() + 0.5 - from.getX(), p.z() + 0.5 - from.getZ());
+    }
+
+    private static void say(CommandSender to, NamedTextColor color, String text) {
+        to.sendMessage(Component.text(text, color));
+    }
+}

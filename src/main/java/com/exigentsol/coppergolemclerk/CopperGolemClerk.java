@@ -128,6 +128,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private volatile String updateCheckUrl;
     private volatile boolean tidyChests;
     private ChestReports reports;
+    private RouteReport routeReport;
     private volatile Set<String> disabledWorlds = Set.of();
     private volatile boolean preferMatchingChests;
     private volatile long fixedStepMillis;
@@ -160,6 +161,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getScheduler().runTaskTimer(this, rescue::tick, 20, 20);
         listener = new SortListener(this);
         reports = new ChestReports(this);
+        routeReport = new RouteReport(this, new ChestMatcher(this));
         getServer().getPluginManager().registerEvents(listener, this);
         carry = new GolemCarry(this, listener.returns());
         getServer().getPluginManager().registerEvents(carry, this);
@@ -1212,6 +1214,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return switch (sub) {
             case "find" -> "coppergolemclerk.find";
             case "check" -> "coppergolemclerk.check";
+            case "route" -> "coppergolemclerk.route";
             case "label" -> "coppergolemclerk.label";
             case "overflow" -> "coppergolemclerk.overflow";
             case "storage" -> "coppergolemclerk.storage";
@@ -1317,6 +1320,37 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     sender.sendMessage(Component.text(hand.getType().name() + ": "
                             + (names.isEmpty() ? "no groups (exact-match sorting only)" : String.join(", ", names)),
                             NamedTextColor.AQUA));
+                }
+                case "route" -> {
+                    if (args.length >= 4) { // /cgc route <x> <y> <z> [world] <item>
+                        if (args.length < 5) {
+                            throw new IllegalArgumentException("From the console: /cgc route <x> <y> <z> [world] <item>");
+                        }
+                        Block at = blockArg(sender, java.util.Arrays.copyOf(args, args.length - 1));
+                        routeReport.report(sender, at, new ItemStack(routeItem(args[args.length - 1])));
+                        return;
+                    }
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage(Component.text("From the console: /cgc route <x> <y> <z> [world] <item>", NamedTextColor.RED));
+                        return;
+                    }
+                    Block target = player.getTargetBlockExact(6);
+                    if (target == null || !(target.getState(false) instanceof Container)) {
+                        sender.sendMessage(Component.text("Look at a chest to see where golems at it would take an item.",
+                                NamedTextColor.YELLOW));
+                        return;
+                    }
+                    if (!player.hasPermission(Claims.ALL_CLAIMS) && !claims.mayOpen(player, target)) {
+                        sender.sendMessage(Component.text("You can't open that container (locked, or in someone else's"
+                                + " claim), so you can't route from it either.", NamedTextColor.RED));
+                        return;
+                    }
+                    ItemStack item = args.length > 1 ? new ItemStack(routeItem(args[1])) : player.getInventory().getItemInMainHand();
+                    if (item.isEmpty()) {
+                        sender.sendMessage(Component.text("Hold an item, or name one: /cgc route <item>.", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    routeReport.report(player, target, item);
                 }
                 case "label" -> {
                     Block at = blockArg(sender, args);
@@ -1435,6 +1469,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
 
         /** The block at "<x> <y> <z> [world]" after the subcommand, or null if not given. */
+        /** An item named on the command line (case doesn't matter), or an error saying so. */
+        private Material routeItem(String name) {
+            Material m = Material.matchMaterial(name);
+            if (m == null || m.isLegacy() || !m.isItem()) {
+                throw new IllegalArgumentException("No item named '" + name + "'.");
+            }
+            return m;
+        }
+
         private Block blockArg(CommandSender sender, String[] args) {
             if (args.length < 4) {
                 return null;
@@ -1490,6 +1533,16 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     String key = m.getKey().getKey();
                     if (key.startsWith(prefix) && out.size() < 100) {
                         out.add(key);
+                    }
+                }
+                return out;
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("route")) {
+                String prefix = args[1].toLowerCase(Locale.ROOT);
+                List<String> out = new ArrayList<>();
+                for (Material m : Material.values()) {
+                    if (!m.isLegacy() && m.isItem() && out.size() < 100 && m.getKey().getKey().startsWith(prefix)) {
+                        out.add(m.getKey().getKey());
                     }
                 }
                 return out;
@@ -1556,7 +1609,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
         @Override
         public boolean canUse(CommandSender sender) {
-            for (String sub : List.of("find", "check", "label", "overflow", "storage", "stats", "golems")) {
+            for (String sub : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems")) {
                 if (mayUse(sender, sub)) {
                     return true;
                 }
