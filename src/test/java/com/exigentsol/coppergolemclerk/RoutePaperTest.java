@@ -2,6 +2,7 @@ package com.exigentsol.coppergolemclerk;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -174,5 +175,40 @@ class RoutePaperTest extends PaperTest {
         String told = all(run(console, "cgc route 0 64 3 diamond"));
         assertTrue(told.contains("Golems at 0 64 3 with diamond:") && told.contains("5 64 3, 5 blocks: "), told);
         assertTrue(all(run(console, "cgc route 0 64 3 world emerald")).contains("with emerald:"));
+    }
+
+    @Test
+    void aMatchingChestBeyondVanillaReachIsNotTheChoiceWhileANearOneExists() {
+        assertNull(setting("deliver-reach", "4"));
+        Block source = copperChest(0, 3);
+        sign(chest(6, 3), "[diamond]");
+        Block high = container(12, 64 + 3, 3, Material.CHEST);
+        sign(high, "[diamond]");
+        String told = all(run(looker(source, Material.DIAMOND), "cgc route"));
+        assertTrue(told.contains("They take it to a matching chest:\n  6 64 3, 6 blocks: "), told);
+        assertFalse(told.contains("12 67 3") && told.indexOf("12 67 3") < told.indexOf("Also qualify"), told);
+        assertTrue(told.contains("Also qualify, but out of vanilla's reach"), told);
+        assertTrue(told.contains("12 67 3"), told);
+        assertTrue(told.contains("may skip it for a while"), told);
+    }
+
+    @Test
+    void aChestBeyondVanillaReachIsTheChoiceWhenNothingNearerQualifies() {
+        assertNull(setting("deliver-reach", "4"));
+        Block source = copperChest(0, 3);
+        Block high = container(12, 64 + 3, 3, Material.CHEST);
+        sign(high, "[diamond]");
+        String told = all(run(looker(source, Material.DIAMOND), "cgc route"));
+        assertTrue(told.contains("out of vanilla's reach (nothing nearer qualifies") && told.contains("12 67 3"), told);
+    }
+
+    @Test
+    void routeRefusesANonContainerBothWays() {
+        Block stone = world.getBlockAt(2, 64, 2);
+        stone.setType(Material.STONE);
+        var p = looker(stone, Material.DIAMOND);
+        assertEquals(List.of("Look at a chest to see where golems at it would take an item."), run(p, "cgc route"));
+        assertEquals(List.of("Look at a chest to see where golems at it would take an item."),
+                run(server.getConsoleSender(), "cgc route 2 64 2 diamond"));
     }
 }

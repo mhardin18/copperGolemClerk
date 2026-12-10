@@ -56,6 +56,7 @@ final class RouteReport {
         HomeFinder.Homes homes = plugin.sortListener().homes().homesAt(from, one);
 
         List<Entry> pick;
+        List<Entry> highOnly = List.of();
         String kind;
         if (!plugin.preferMatchingChests()) {
             Set<HomeFinder.Pos> all = new HashSet<>(homes.allMatching());
@@ -66,17 +67,23 @@ final class RouteReport {
             pick = entries(from, all, one);
             kind = "a chest that takes it";
             say(to, NamedTextColor.YELLOW, "prefer-matching-chests is off: vanilla picks, so any of these can win.");
-        } else if (!homes.matching().isEmpty()) {
-            pick = entries(from, homes.matching(), one);
-            kind = "a matching chest";
         } else {
-            Set<HomeFinder.Pos> empty = plugin.allowEmptyChests() ? homes.empty() : Set.of();
-            boolean overflowFirst = plugin.overflowBeforeEmpty();
-            Set<HomeFinder.Pos> first = overflowFirst ? homes.overflow() : empty;
-            Set<HomeFinder.Pos> second = overflowFirst ? empty : homes.overflow();
-            Set<HomeFinder.Pos> chosen = !first.isEmpty() ? first : second;
-            pick = entries(from, chosen, one);
-            kind = chosen == homes.overflow() ? "an overflow chest (no chest matches)" : "an empty chest (no chest matches)";
+            SortListener.Pick chosen = SortListener.choose(homes, plugin.allowEmptyChests(), plugin.overflowBeforeEmpty());
+            Set<HomeFinder.Pos> low = homes.high().isEmpty() ? chosen.set() : SortListener.lowOf(chosen.set(), homes.high());
+            if (!homes.high().isEmpty() && low.isEmpty() && !chosen.set().isEmpty()) {
+                highOnly = entries(from, chosen.set(), one); // the plugin walks the golem there itself
+                low = Set.of();
+            } else {
+                highOnly = entries(from, homes.high().isEmpty() ? Set.of() : intersect(chosen.set(), homes.high()), one);
+            }
+            pick = entries(from, low, one);
+            kind = chosen.kind().equals("matching chest") ? "a matching chest"
+                    : chosen.kind().equals("overflow chest") ? "an overflow chest (no chest matches)" : "an empty chest (no chest matches)";
+        }
+        if (!highOnly.isEmpty() && pick.isEmpty()) {
+            pick = highOnly;
+            highOnly = List.of();
+            kind += " out of vanilla's reach (nothing nearer qualifies, so the plugin walks the golem there)";
         }
 
         if (pick.isEmpty()) {
@@ -100,6 +107,16 @@ final class RouteReport {
             boolean unlabelled = k == ChestMatcher.Kind.EXACT || k == ChestMatcher.Kind.GROUP || k == ChestMatcher.Kind.EMPTY;
             if (unlabelled && nearest.distance() > FAR) {
                 say(to, NamedTextColor.YELLOW, "That chest has no label. Label a chest nearer for " + name + " to keep it closer.");
+            }
+        }
+
+        if (!highOnly.isEmpty()) {
+            say(to, NamedTextColor.WHITE, "Also qualify, but out of vanilla's reach (used only if nothing nearer qualifies; the plugin walks the golem there):");
+            for (Entry e : highOnly.subList(0, Math.min(MAX_LOST, highOnly.size()))) {
+                say(to, NamedTextColor.GRAY, "  " + line(e));
+            }
+            if (highOnly.size() > MAX_LOST) {
+                say(to, NamedTextColor.GRAY, "  ... and " + (highOnly.size() - MAX_LOST) + " more");
             }
         }
 
@@ -127,6 +144,13 @@ final class RouteReport {
                 say(to, NamedTextColor.GRAY, "  ... and " + (full.size() - MAX_FULL) + " more");
             }
         }
+        say(to, NamedTextColor.DARK_GRAY, "A golem that recently failed to reach a chest may skip it for a while.");
+    }
+
+    private static Set<HomeFinder.Pos> intersect(Set<HomeFinder.Pos> a, Set<HomeFinder.Pos> b) {
+        Set<HomeFinder.Pos> out = new HashSet<>(a);
+        out.retainAll(b);
+        return out;
     }
 
     private static String line(Entry e) {

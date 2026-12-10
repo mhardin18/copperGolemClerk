@@ -1327,6 +1327,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                             throw new IllegalArgumentException("From the console: /cgc route <x> <y> <z> [world] <item>");
                         }
                         Block at = blockArg(sender, java.util.Arrays.copyOf(args, args.length - 1));
+                        if (at == null || !(at.getState(false) instanceof Container)) {
+                            sender.sendMessage(Component.text("Look at a chest to see where golems at it would take an item.",
+                                    NamedTextColor.YELLOW));
+                            return;
+                        }
                         routeReport.report(sender, at, new ItemStack(routeItem(args[args.length - 1])));
                         return;
                     }
