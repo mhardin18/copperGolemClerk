@@ -173,6 +173,9 @@ final class ReachDelivery {
         equipment.setItemInMainHand(rest);
         world.playSound(block.getLocation().clone().add(0.5, 0.5, 0.5), Sound.ENTITY_ITEM_PICKUP, 0.6f, 0.8f);
         homes.accepted(golem.getUniqueId());
+        if (rest.getAmount() < before) {
+            homes.alertIfFar(golem, held, block, job.halves(), kind);
+        }
         if (rest.isEmpty()) {
             homes.forget(golem);
         }

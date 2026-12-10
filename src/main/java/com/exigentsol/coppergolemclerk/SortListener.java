@@ -373,6 +373,10 @@ public final class SortListener implements Listener {
         if (accepted) {
             homes.accepted(event.getEntity().getUniqueId());
             tidier.delivered(container);
+            if (ChestLabels.locationOf.apply(container) != null) {
+                Block destination = ChestLabels.locationOf.apply(container).getBlock();
+                homes.alertIfFar(event.getEntity(), held, destination, HomeFinder.halvesOf(container, destination), match.kind());
+            }
             if (plugin.stats() != null) {
                 plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(), held.getAmount(), true);
             }

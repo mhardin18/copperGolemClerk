@@ -10,6 +10,13 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
+## New in 3.4.0
+
+- **Far delivery alerts.** If golems carry an item more than 24 blocks (`far-delivery-alerts`)
+  from its copper chest into a chest no sign chose, the claim owner is told, with both
+  places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests are never
+  reported; `0` turns it off.
+
 ## New in 3.3.0
 
 - **Golems keep out of cauldrons.** With `avoid-cauldrons` (on by default), a golem never

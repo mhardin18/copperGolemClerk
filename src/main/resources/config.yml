@@ -508,6 +508,14 @@ overflow-alert-percent: 90
 # Don't repeat an alert about the same chest more often than this.
 alert-cooldown-minutes: 30
 
+# Far deliveries: tell the owner when golems carry an item from a copper chest to a chest
+# that no sign or frame chose (it only matched by its contents, by group, or was empty) and
+# that chest is more than this many blocks from the copper chest (the larger of the two
+# horizontal distances, as search-distance counts). A chest with a label on it, or
+# [No Golems], is never reported. 0 turns it off.
+# The same chest and item aren't reported again within alert-cooldown-minutes.
+far-delivery-alerts: 24
+
 # When a player joins, tell them how many items golems sorted in their claims while they
 # were away, and how many of their chests filled up. Without GriefPrevention, these are
 # server-wide numbers, shown to players with coppergolemclerk.alerts.
