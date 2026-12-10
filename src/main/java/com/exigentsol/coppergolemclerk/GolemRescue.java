@@ -378,7 +378,7 @@ final class GolemRescue {
             plugin.claims().hasPermission(owner, TELEPORT_PERMISSION, allowed -> {
                 if (allowed && golem.isValid() && plugin.manages(golem)) {
                     Location from = golem.getLocation();
-                    golem.teleport(target(world, home));
+                    PluginPaths.teleport(golem, target(world, home));
                     trouble.remove(id);
                     plugin.alerts().send("lost:" + id, homeAt, name + " " + what + "; teleported it back (from "
                             + Alerts.at(from) + ").");

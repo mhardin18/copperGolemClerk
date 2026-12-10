@@ -12,6 +12,11 @@ cobblestone.
 
 ## New in 3.4.0
 
+- **Hopper-fed chests need a label.** A chest that a hopper fills, like a sugar cane farm's
+  collection chest, holds only what the farm makes, so it used to look like a home for every
+  item in that group. With `hopper-fed-chests: labels-only` (the default) golems use such a
+  chest only if it has a label. A `[Bone*]` chest a composter fills still gets bones. Add a
+  label to let golems fill one too, or set `any` for the old behaviour.
 - **`/cgc route [item]` answers "why did golems carry this so far?"** Look at a chest and run
   it with an item in your hand, or name one (`/cgc route pumpkin`). It shows the chests golems
   standing there would take the item to, how far away each is and why, which matching chests

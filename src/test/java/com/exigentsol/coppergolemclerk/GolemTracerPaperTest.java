@@ -86,7 +86,7 @@ class GolemTracerPaperTest extends PaperTest {
         tracer.tick();
         String id = golem.getUniqueId().toString().substring(0, 8);
         assertEquals(1, log.size(), log.toString());
-        assertTrue(log.getFirst().startsWith("trace golem " + id + " state=IDLE held=- pos=3,64,-2 path=false ticksLived="),
+        assertTrue(log.getFirst().startsWith("trace golem " + id + " state=IDLE held=- pos=3,64,-2 y=64.00 path=false ticksLived="),
                 log.getFirst());
         tracer.tick();
         assertEquals(1, log.size(), "nothing changed, nothing logged: " + log);
@@ -102,8 +102,39 @@ class GolemTracerPaperTest extends PaperTest {
 
         golem.setLocation(new Location(world, 7.5, FLOOR + 1, 8.5));
         tracer.tick();
-        assertTrue(log.get(3).contains("pos=7,65,8"), log.get(3));
-        assertEquals(4, log.size());
+        assertTrue(log.get(3).contains("pos=7,65,8 y=65.00"), log.get(3));
+
+        golem.nextPoint = new Location(world, 8, FLOOR + 1, 8);
+        golem.finalPoint = new Location(world, 11, FLOOR, 2);
+        tracer.tick();
+        assertTrue(log.get(4).contains("path=to 11,64,2"), log.get(4));
+
+        golem.setLocation(new Location(world, 7.5, FLOOR + 1.0625, 8.5)); // onto a carpet: same block, new height
+        tracer.tick();
+        assertTrue(log.get(5).contains("pos=7,65,8 y=65.06"), log.get(5));
+        assertEquals(6, log.size());
+    }
+
+    @Test
+    void pluginWalksAndTeleportsAreLoggedWithTheCodeThatSentThem() {
+        PathGolem golem = pathGolem(3, -2);
+        PluginPaths.moveTo(golem, new Location(world, 9.5, FLOOR, 4.5));
+        assertTrue(log.isEmpty(), "trace-golems is off: " + log);
+
+        assertNull(setting("trace-golems", "true"));
+        String id = golem.getUniqueId().toString().substring(0, 8);
+        PluginPaths.moveTo(golem, new Location(world, 9.5, FLOOR, 4.5));
+        assertEquals(1, log.size(), log.toString());
+        assertTrue(log.getFirst().startsWith("trace golem " + id + " at 3.5,64.00,-1.5: plugin walk to 9.5,64.00,4.5 (GolemTracerPaperTest.pluginWalks"),
+                log.getFirst());
+
+        PluginPaths.teleport(golem, new Location(world, 5.5, FLOOR + 0.0625, 5.5));
+        assertTrue(log.get(1).startsWith("trace golem " + id + " at 3.5,64.00,-1.5: plugin teleport to 5.5,64.06,5.5 (GolemTracerPaperTest."),
+                log.get(1));
+
+        assertNull(setting("trace-golems", "false"));
+        PluginPaths.moveTo(golem, new Location(world, 1.5, FLOOR, 1.5));
+        assertEquals(2, log.size(), "off again: " + log);
     }
 
     @Test

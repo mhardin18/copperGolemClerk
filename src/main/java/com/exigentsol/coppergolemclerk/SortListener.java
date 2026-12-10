@@ -338,7 +338,7 @@ public final class SortListener implements Listener {
         String reason = match.reason();
         switch (match.kind()) {
             case LABEL_MATCH, GROUP -> result = Event.Result.ALLOW;
-            case LABEL_OTHER, NO_GOLEMS -> result = Event.Result.DENY;
+            case LABEL_OTHER, NO_GOLEMS, HOPPER_FED -> result = Event.Result.DENY;
             case EXACT, NONE -> result = Event.Result.DEFAULT; // vanilla: yes for exact, no otherwise
             case OVERFLOW -> {
                 // Only for items with no other home. After the timeout, take anything.
