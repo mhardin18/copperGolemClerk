@@ -15,6 +15,11 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - **Mistakes in the file:** a `config.yml` with a YAML mistake is left alone. Fix it, then run `/cgc reload`.
   - **Groups:** item groups and `group-aliases` can't be changed this way. They're in `groups.yml`.
 
+### Changed
+- Golems cost the server less while they search. Each chunk's containers are listed once and shared by every golem for up to a second, instead of every golem listing every block entity (hoppers, campfires, signs) in range each time. Placing, breaking or blowing up a block updates it at once; a chest added with `/setblock` or a world editor is seen within a second.
+- Chest labels (signs and item frames) are read once and kept for up to a second per chest. Writing a sign, putting an item in a frame or taking it out, or placing or breaking a sign or frame updates them at once; changes made by commands are seen within a second.
+- `avoid-cauldrons` no longer makes the server build a move event for every mob, every tick. It listens for moves only while a golem is within a few blocks of a filled cauldron (lava, water or powder snow), checked twice a second.
+
 ## 3.3.0 (2026-12-02)
 
 ### New
