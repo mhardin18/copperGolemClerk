@@ -25,7 +25,12 @@ final class ChestMatcher {
         /** Holds unrelated items. */
         NONE,
         /** A [No Golems] sign: golems never use it. */
-        NO_GOLEMS;
+        NO_GOLEMS,
+        /**
+         * hopper-fed-chests: labels-only. No label, and a hopper fills it (a farm's collection
+         * chest): what's inside came from the hopper, not from sorting, so it's not a home.
+         */
+        HOPPER_FED;
 
         /** A chest where this item belongs, as opposed to an empty fallback. */
         boolean isHome() {
@@ -71,8 +76,6 @@ final class ChestMatcher {
 
     /** Classify with labels already read, when checking many items against one chest. */
     Match classify(ItemStack held, Inventory container, ChestLabels.Labels labels) {
-        Material heldType = held.getType();
-
         if (labels.noGolems()) {
             return new Match(Kind.NO_GOLEMS, "[No Golems] sign");
         }
@@ -94,6 +97,31 @@ final class ChestMatcher {
         if (labels.hasItemRules()) {
             return new Match(Kind.LABEL_OTHER, "labelled for " + String.join(", ", labels.names()));
         }
+        Match byContents = byContents(held, container);
+        Kind kind = byContents.kind();
+        if ((kind == Kind.EMPTY || kind == Kind.EXACT || kind == Kind.GROUP) && plugin.hopperFedLabelsOnly()
+                && fedByHopper(container)) {
+            return new Match(Kind.HOPPER_FED, "a hopper fills it; add a label to have golems fill it too");
+        }
+        return byContents;
+    }
+
+    /** True if a hopper pushes into the chest (either half). Checked only for chests that would otherwise take the item. */
+    private static boolean fedByHopper(Inventory container) {
+        List<org.bukkit.block.Block> blocks = ChestLabels.blocksOf(container);
+        if (blocks.isEmpty()) {
+            return false;
+        }
+        java.util.Set<HomeFinder.Pos> halves = new java.util.HashSet<>(2);
+        for (org.bukkit.block.Block b : blocks) {
+            halves.add(HomeFinder.Pos.of(b));
+        }
+        return HopperLines.fedByHopper(blocks.get(0).getWorld(), halves);
+    }
+
+    /** Unlabelled chests: empty, the same item, the same group (per match-mode), or none. */
+    private Match byContents(ItemStack held, Inventory container) {
+        Material heldType = held.getType();
         if (container.isEmpty()) {
             return new Match(Kind.EMPTY, "empty chest");
         }

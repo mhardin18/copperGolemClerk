@@ -403,6 +403,7 @@ final class ChestReports {
             case GROUP -> "yes, same group as what's inside" + full;
             case NONE -> "no (" + match.reason().toLowerCase(Locale.ROOT) + ")";
             case NO_GOLEMS -> "no, it has a [No Golems] sign";
+            case HOPPER_FED -> "no, a hopper fills it (hopper-fed-chests: labels-only); add a label to have golems fill it too";
         };
     }
 
