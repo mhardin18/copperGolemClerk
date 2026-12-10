@@ -68,7 +68,10 @@ final class HomeFinder {
      * A golem's search for a home for its current item: when it started, and the
      * copper chest it took the item from (null if none was found next to it).
      */
-    record Search(Material type, long startedMillis, UUID world, Pos source) {
+    record Search(Material type, long startedMillis, UUID world, Pos source, boolean fromCopperChest) {
+        Search(Material type, long startedMillis, UUID world, Pos source) {
+            this(type, startedMillis, world, source, false);
+        }
     }
 
     /**
@@ -150,7 +153,7 @@ final class HomeFinder {
     void startSearch(Entity golem, Material type, Block source) {
         plugin.rescue().noteHome(golem, source); // only if it's a copper chest
         searches.put(golem.getUniqueId(), new Search(type, System.currentTimeMillis(),
-                golem.getWorld().getUID(), Pos.of(source)));
+                golem.getWorld().getUID(), Pos.of(source), Returns.isCopperChest(source.getType())));
         activeMillis.put(golem.getUniqueId(), 0L);
         stepEnds.remove(golem.getUniqueId());
         cache.remove(golem.getUniqueId());
@@ -358,7 +361,7 @@ final class HomeFinder {
     void restart(UUID id) {
         Search search = searches.get(id);
         if (search != null) {
-            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source()));
+            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source(), search.fromCopperChest()));
             activeMillis.put(id, 0L);
             stepEnds.remove(id);
         }
@@ -657,6 +660,48 @@ final class HomeFinder {
         if (filled >= percent) {
             plugin.alerts().send("overflow-filling:" + id, place, "The [Overflow] chest at " + where + " is "
                     + filled + "% full (" + used + " of " + slots.length + " slots).");
+        }
+    }
+
+    /**
+     * far-delivery-alerts: a golem put an item in a chest no label chose (exact, group or empty)
+     * more than that many blocks (search-distance's measure: the larger of the two horizontal
+     * distances) from the copper chest it took the item from. Skipped unless a real search recorded a copper chest as the source (not a furnace, cauldron or [Overflow] chest, not a guess from where the golem stands).
+     */
+    void alertIfFar(Entity golem, ItemStack held, Block block, Set<Pos> halves, ChestMatcher.Kind kind) {
+        int limit = plugin.farDeliveryAlerts();
+        if (limit <= 0 || held == null || halves.isEmpty()
+                || (kind != ChestMatcher.Kind.EXACT && kind != ChestMatcher.Kind.GROUP && kind != ChestMatcher.Kind.EMPTY)) {
+            return;
+        }
+        Search search = searches.get(golem.getUniqueId());
+        if (search == null || search.source() == null || !search.fromCopperChest() || search.type() != held.getType()
+                || !block.getWorld().getUID().equals(search.world())) {
+            return;
+        }
+        Pos src = search.source();
+        Pos nearest = null;
+        int distance = Integer.MAX_VALUE;
+        for (Pos p : halves) {
+            int d = Math.max(Math.abs(p.x() - src.x()), Math.abs(p.z() - src.z()));
+            if (d < distance) {
+                distance = d;
+                nearest = p;
+            }
+        }
+        if (distance <= limit) {
+            return;
+        }
+        Pos first = halves.stream().min(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z)).orElse(nearest);
+        Location place = new Location(block.getWorld(), first.x(), first.y(), first.z());
+        Location from = new Location(block.getWorld(), src.x(), src.y(), src.z());
+        String item = held.getType().getKey().getKey().replace('_', ' ');
+        boolean sent = plugin.alerts().send("far:" + block.getWorld().getName() + ":" + first + ":" + held.getType(), place,
+                "Golems took " + item + " " + distance + " blocks from the copper chest at " + Alerts.at(from)
+                + " to an unlabelled chest at " + Alerts.at(place)
+                + ". Label a chest nearer for it (or put [No Golems] on that one).");
+        if (sent && plugin.debug()) {
+            plugin.getLogger().info("Far delivery: " + item + ", " + distance + " blocks (far-delivery-alerts " + limit + ").");
         }
     }
 
