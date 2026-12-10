@@ -118,6 +118,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private Alerts alerts;
     private volatile boolean fullChestAlerts = true;
     private volatile int overflowAlertPercent = 90;
+    private volatile int farDeliveryAlerts = 24;
     private volatile long alertCooldownMillis = 30 * 60_000L;
     private volatile boolean greetOtherGolems = true;
     private volatile long greetCooldownMillis = 5 * 60_000L;
@@ -747,6 +748,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         fullChestAlerts = config.getBoolean("full-chest-alerts", true);
         joinSummary = config.getBoolean("join-summary", true);
         overflowAlertPercent = Math.clamp(config.getInt("overflow-alert-percent", 90), 0, 100);
+        farDeliveryAlerts = config.getInt("far-delivery-alerts", 24);
+        if (farDeliveryAlerts < 0) {
+            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farDeliveryAlerts + "); using 24.");
+            farDeliveryAlerts = 24;
+        }
         alertCooldownMillis = (long) (Math.max(0.1, config.getDouble("alert-cooldown-minutes", 30)) * 60_000L);
         if (alerts != null) {
             alerts.clearCooldowns();
@@ -1194,6 +1200,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     boolean fullChestAlerts() {
         return fullChestAlerts;
+    }
+
+    int farDeliveryAlerts() {
+        return farDeliveryAlerts;
     }
 
     int overflowAlertPercent() {
