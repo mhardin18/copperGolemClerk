@@ -24,7 +24,8 @@ cobblestone.
 - **`/cgc route [item]` answers "why did golems carry this so far?"** Look at a chest and run
   it with an item in your hand, or name one (`/cgc route pumpkin`). It shows the chests golems
   standing there would take the item to, how far away each is and why, which matching chests
-  lost to a more specific one, and which were skipped for having no room.
+  lost to a more specific one, and which were skipped for having no room or being filled by a
+  hopper.
 - **`/cgc config <setting> <value>`** changes one setting in `config.yml` from in game and
   applies it at once, without touching the rest of the file.
 

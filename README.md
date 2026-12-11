@@ -1230,7 +1230,8 @@ golems carry this to a chest so far away?". It shows:
   hasn't tried.
 - Up to 3 matching chests that lose to a more specific one, up to 3 chests above vanilla's
   reach that are used only when nothing nearer qualifies, and up to 3 chests in range skipped
-  for having no room.
+  for having no room. Up to 3 unlabelled hopper-fed chests that would otherwise take the item
+  are listed as skipped too (`hopper-fed-chests`).
 - With no chest at all: that the item has no home within `search-distance`, and to label a
   chest for it (`return-unsortable-items` says what golems do meanwhile).
 - A hint to label a chest nearer when the chosen chest has no label and is over 16 blocks away.
