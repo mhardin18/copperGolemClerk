@@ -202,6 +202,43 @@ class RoutePaperTest extends PaperTest {
         assertTrue(told.contains("out of vanilla's reach (nothing nearer qualifies") && told.contains("12 67 3"), told);
     }
 
+    private void hopperInto(Block chest, org.bukkit.block.BlockFace from) {
+        Block b = chest.getRelative(from);
+        b.setType(Material.HOPPER);
+        org.bukkit.block.data.type.Hopper data = (org.bukkit.block.data.type.Hopper) b.getBlockData();
+        data.setFacing(from.getOppositeFace());
+        b.setBlockData(data);
+    }
+
+    @Test
+    void aHopperFedChestIsListedAsSkipped() {
+        // The sugar cane farm's chest: same group as pumpkins, but a hopper fills it.
+        Block source = copperChest(0, 3);
+        Block farm = chest(8, 3, item(Material.SUGAR_CANE, 10));
+        hopperInto(farm, org.bukkit.block.BlockFace.UP);
+        String told = all(run(looker(source, Material.PUMPKIN), "cgc route"));
+        assertTrue(told.contains("No chest in range takes pumpkin"), told);
+        assertTrue(told.contains("Skipped, a hopper fills it (hopper-fed-chests: labels-only; add a label to have golems fill it too):\n"
+                + "  8 64 3, 8 blocks"), told);
+
+        // A label makes it a destination again, and it's no longer listed as skipped.
+        sign(farm, "[farming]");
+        told = all(run(looker(source, Material.PUMPKIN), "cgc route"));
+        assertTrue(told.contains("They take it to a matching chest:\n  8 64 3, 8 blocks: "), told);
+        assertFalse(told.contains("a hopper fills it"), told);
+    }
+
+    @Test
+    void hopperFedChestsAreNotSkippedWithAny() {
+        assertNull(setting("hopper-fed-chests", "any"));
+        Block source = copperChest(0, 3);
+        Block farm = chest(8, 3, item(Material.SUGAR_CANE, 10));
+        hopperInto(farm, org.bukkit.block.BlockFace.UP);
+        String told = all(run(looker(source, Material.PUMPKIN), "cgc route"));
+        assertTrue(told.contains("They take it to a matching chest:\n  8 64 3, 8 blocks: "), told);
+        assertFalse(told.contains("a hopper fills it"), told);
+    }
+
     @Test
     void routeRefusesANonContainerBothWays() {
         Block stone = world.getBlockAt(2, 64, 2);

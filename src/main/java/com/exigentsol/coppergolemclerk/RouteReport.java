@@ -134,7 +134,8 @@ final class RouteReport {
             }
         }
 
-        List<Entry> full = fullChests(from, one);
+        Skipped skipped = skipped(from, one);
+        List<Entry> full = skipped.full();
         if (!full.isEmpty()) {
             say(to, NamedTextColor.WHITE, "Skipped, no room:");
             for (Entry e : full.subList(0, Math.min(MAX_FULL, full.size()))) {
@@ -142,6 +143,17 @@ final class RouteReport {
             }
             if (full.size() > MAX_FULL) {
                 say(to, NamedTextColor.GRAY, "  ... and " + (full.size() - MAX_FULL) + " more");
+            }
+        }
+
+        List<Entry> fed = skipped.hopperFed();
+        if (!fed.isEmpty()) {
+            say(to, NamedTextColor.WHITE, "Skipped, a hopper fills it (hopper-fed-chests: labels-only; add a label to have golems fill it too):");
+            for (Entry e : fed.subList(0, Math.min(MAX_FULL, fed.size()))) {
+                say(to, NamedTextColor.GRAY, "  " + e.where() + ", " + Math.round(e.distance()) + " blocks");
+            }
+            if (fed.size() > MAX_FULL) {
+                say(to, NamedTextColor.GRAY, "  ... and " + (fed.size() - MAX_FULL) + " more");
             }
         }
         say(to, NamedTextColor.DARK_GRAY, "A golem that recently failed to reach a chest may skip it for a while.");
@@ -185,9 +197,17 @@ final class RouteReport {
         return out;
     }
 
-    /** Chests in range that take the item by label, contents or [Overflow], but have no room for it. */
-    private List<Entry> fullChests(Location from, ItemStack item) {
+    /**
+     * Chests in range that golems skip for this item: full ones that take it by label, contents
+     * or [Overflow]; and unlabelled ones a hopper fills that would otherwise take it by contents
+     * (or, with allow-empty-chests, by being empty).
+     */
+    private record Skipped(List<Entry> full, List<Entry> hopperFed) {
+    }
+
+    private Skipped skipped(Location from, ItemStack item) {
         List<Entry> out = new ArrayList<>();
+        List<Entry> fed = new ArrayList<>();
         Set<HomeFinder.Pos> seen = new HashSet<>();
         for (BlockState state : HomeFinder.containersInRange(from, false, HomeFinder::isDestination)) {
             if (!(state instanceof Container container) || !seen.add(HomeFinder.Pos.of(state.getBlock()))) {
@@ -201,10 +221,13 @@ final class RouteReport {
             ChestMatcher.Match match = matcher.classify(item, inv);
             if ((match.kind().isHome() || match.kind() == ChestMatcher.Kind.OVERFLOW) && !ChestMatcher.hasRoom(item, inv)) {
                 out.add(new Entry(state.getBlock(), flat(from, HomeFinder.Pos.of(state.getBlock())), match));
+            } else if (match.kind() == ChestMatcher.Kind.HOPPER_FED && (plugin.allowEmptyChests() || !inv.isEmpty())) {
+                fed.add(new Entry(state.getBlock(), flat(from, HomeFinder.Pos.of(state.getBlock())), match));
             }
         }
         out.sort(Comparator.comparingDouble(Entry::distance));
-        return out;
+        fed.sort(Comparator.comparingDouble(Entry::distance));
+        return new Skipped(out, fed);
     }
 
     private static double flat(Location from, HomeFinder.Pos p) {
