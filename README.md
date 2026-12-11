@@ -497,7 +497,7 @@ names that chest, says where it is and gives the label to add.
 For example, `[*copper*]` covers 100 or more items and `[ingots and gems]` 19. Copper
 ingots go to the `[ingots and gems]` chest. To keep them in the `[*copper*]` chest, add
 `[copper ingot]` to its sign. "Nearby" means within `search-distance` sideways and 8 blocks
-up or down. Locked, blocked, full and hopper-fed chests don't count.
+up or down. Locked, blocked, full and unlabelled hopper-fed chests don't count.
 
 Where a golem puts an item, in order:
 
@@ -520,6 +520,13 @@ They also skip chests that drain through hoppers into a copper chest, so items d
 round in circles, and chests that feed a furnace through hoppers (see "Hand-built smelters"
 in [Golems run your furnaces](#golems-run-your-furnaces)). `/cgc check` on a chest tells you
 if any of these applies.
+
+**Chests a hopper fills** (a hopper above facing down, or beside facing in), such as a farm's
+collection chest, are used only through a label (`hopper-fed-chests: labels-only`, the default).
+What's in such a chest came from the hopper, not from you, so it doesn't make the chest a home for
+that item or its group, and it isn't an empty-chest fallback. A `[Bone*]` chest a composter's
+hopper fills still gets bones, and `[Overflow]` chests work as before. A hopper under the chest
+doesn't count. Set `hopper-fed-chests: any` to treat these chests like any other.
 
 ### Items with no home
 
@@ -1031,13 +1038,17 @@ Who hears it:
 Every alert is also logged. The same chest isn't mentioned again for `alert-cooldown-minutes`
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
-A golem that carries an item far, more than `far-delivery-alerts` blocks (default 24) from its
-copper chest (not a furnace, cauldron or [Overflow] chest), into a chest no label chose gets the same kind of alert, so a stray chest of
-sugar cane that quietly collects pumpkins is noticed:
+A golem that takes an item out of a copper chest and puts it in a chest no label chose (one
+that matched by contents or group, or an empty one) more than `far-delivery-alerts` blocks away
+(default 24) gets the same kind of alert, so a stray chest of sugar cane that quietly collects
+pumpkins is noticed. Distance is measured as `search-distance` is: the larger of the two
+horizontal distances. It covers items golems pick up from the copper chest themselves and items
+the plugin hands out from it, never items from a furnace or an `[Overflow]` chest.
 
 > [Golem Clerk] Golems took pumpkin 56 blocks from the copper chest at -760, 65, 107 to an unlabelled chest at -704, 63, 116. Label a chest nearer for it (or put [No Golems] on that one).
 
-Labelled chests are never reported, and `far-delivery-alerts: 0` turns these off.
+The same people are told, and the same chest and item aren't reported again within
+`alert-cooldown-minutes`. Labelled chests and `[No Golems]` chests are never reported. `far-delivery-alerts: 0` turns these off.
 
 ### Golems tidy the chests they use
 
@@ -1206,7 +1217,7 @@ Not looking at a chest, it shows which groups the item in your hand belongs to.
 
 ### `/cgc route`
 
-Look at a chest and run `/cgc route` with an item in your hand, or name one:
+Look at a chest (within 6 blocks) and run `/cgc route` with an item in your hand, or name one:
 `/cgc route pumpkin` (tab completion lists items). It shows where golems standing at that
 container would take the item, and why. It runs the choice a golem makes, so it answers "why did
 golems carry this to a chest so far away?". It shows:
@@ -1217,13 +1228,15 @@ golems carry this to a chest so far away?". It shows:
   (`allow-empty-chests` and `prefer-matching-chests` apply).
 - With several chests tied, the nearest 5, nearest first. Vanilla picks the nearest one it
   hasn't tried.
-- Up to 3 matching chests that lose to a more specific one, and chests in range skipped for
-  having no room.
+- Up to 3 matching chests that lose to a more specific one, up to 3 chests above vanilla's
+  reach that are used only when nothing nearer qualifies, and up to 3 chests in range skipped
+  for having no room.
 - With no chest at all: that the item has no home within `search-distance`, and to label a
   chest for it (`return-unsortable-items` says what golems do meanwhile).
 - A hint to label a chest nearer when the chosen chest has no label and is over 16 blocks away.
 
-Players can only route from containers they could open.
+Players can only route from containers they could open. From the console, give a position and
+an item: `/cgc route <x> <y> <z> [world] <item>`.
 
 ### `/cgc label`
 
@@ -1478,7 +1491,7 @@ line number, and the old settings are kept.
 | `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when a labelled chest is full or an `[Overflow]` chest fills up. Offline owners are told when they join. |
 | `overflow-alert-percent` | `90` | Warn when an `[Overflow]` chest has this share of its slots in use. `0`: only when completely full. |
 | `alert-cooldown-minutes` | `30` | Don't repeat an alert about the same chest more often than this. |
-| `far-delivery-alerts` | `24` | Tell the owner when golems carry an item more than this many blocks from its copper chest into a chest no label chose (matched by contents, group or empty). `0` turns it off. |
+| `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |
 | `join-summary` | `true` | On join, tell players what golems sorted in their claims while they were away and how many of their chests filled up. |
 | `find-enabled` | `true` | `/cgc find`. `false` turns the command off for everyone. |
 | `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims or locked containers). |
@@ -1503,15 +1516,15 @@ line number, and the old settings are kept.
 |---|---|---|
 | `coppergolemclerk.find` | everyone | `/cgc find`: containers in your own claims (wider with `find-outside-own-claims`). |
 | `coppergolemclerk.check` | everyone | `/cgc check` on containers you could open, or the item in your hand. |
-| `coppergolemclerk.route` | everyone | `/cgc route`: where golems at a container you could open would take an item. |
+| `coppergolemclerk.route` | everyone | `/cgc route`: where golems at a container you could open would take an item, and why. |
 | `coppergolemclerk.label` | everyone | `/cgc label`: a sign label suggestion for a container you could open. |
 | `coppergolemclerk.overflow` | everyone | `/cgc overflow`: the `[Overflow]` chests near you that you could open. |
 | `coppergolemclerk.storage` | everyone | `/cgc storage`: how full the containers near you that you could open are. |
 | `coppergolemclerk.stats` | everyone | `/cgc stats`: what golems sorted in your claims. |
 | `coppergolemclerk.golems` | everyone | `/cgc golems`: your own golems. Only works if `golems-command-for-players` is `true` (it's `false` by default). |
 | `coppergolemclerk.toggle` | everyone | Switching golems between the plugin and vanilla with the toggle item (with GriefPrevention, only where you may build). |
-| `coppergolemclerk.allclaims` | op | `find`, `check`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
-| `coppergolemclerk.alerts` | op | Alerts (full chests, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
+| `coppergolemclerk.allclaims` | op | `find`, `check`, `route`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
+| `coppergolemclerk.alerts` | op | Alerts (full chests, far deliveries, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
 | `coppergolemclerk.teleport` | nobody | Stuck golems whose copper chest is in this player's claim may be teleported home, if `lost-golem-teleport-home` is `true`. |
 | `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `config`, `version`, positions and `golems all`), and being told about new releases. |
 

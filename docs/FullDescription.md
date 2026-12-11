@@ -17,14 +17,16 @@ cobblestone.
   item in that group. With `hopper-fed-chests: labels-only` (the default) golems use such a
   chest only if it has a label. A `[Bone*]` chest a composter fills still gets bones. Add a
   label to let golems fill one too, or set `any` for the old behaviour.
-- **Far delivery alerts.** If golems carry an item more than 24 blocks (`far-delivery-alerts`)
-  from its copper chest (not a furnace or [Overflow] chest) into a chest no sign chose, the claim owner is told, with both
-  places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests are never
-  reported; `0` turns it off.
+- **Far delivery alerts.** If golems take an item out of a copper chest and put it in a chest
+  no sign chose more than 24 blocks away (`far-delivery-alerts`), the claim owner is told, with
+  both places. No more sugar-cane chests quietly collecting pumpkins. Labelled chests and items
+  from furnaces or `[Overflow]` chests are never reported; `0` turns it off.
 - **`/cgc route [item]` answers "why did golems carry this so far?"** Look at a chest and run
   it with an item in your hand, or name one (`/cgc route pumpkin`). It shows the chests golems
   standing there would take the item to, how far away each is and why, which matching chests
   lost to a more specific one, and which were skipped for having no room.
+- **`/cgc config <setting> <value>`** changes one setting in `config.yml` from in game and
+  applies it at once, without touching the rest of the file.
 
 ## New in 3.3.0
 
@@ -54,8 +56,6 @@ cobblestone.
   Unbreaking.
 - **More fetchers.** `fetchers-per-overflow-chest` now defaults to 4 (was 2), and 0 means no
   limit. Upgrading keeps your value.
-- **`/cgc config <setting> <value>`** changes one setting in `config.yml` from in game and
-  applies it at once.
 - **`/cgc settings`** lists the settings that differ from this version's defaults, and
   **`/cgc groups`** compares your item groups with the built-in ones (admins and the console).
 - **New and moved groups.** A new `resin` group holds all the resin items, a new `fish` group
