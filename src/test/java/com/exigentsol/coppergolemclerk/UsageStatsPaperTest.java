@@ -90,7 +90,7 @@ class UsageStatsPaperTest extends PaperTest {
         GolemSightings seen = new GolemSightings(plugin);
         long now = System.currentTimeMillis();
         seen.sample(now);
-        seen.save();
+        seen.save(now);
         for (CopperGolem g : world.getEntitiesByClass(CopperGolem.class)) {
             g.remove();
         }

@@ -70,12 +70,12 @@ final class GolemSightings {
         }
     }
 
-    /** Write golem-sightings.yml if anything changed. */
-    void save() {
+    /** Write golem-sightings.yml if anything changed, without the sightings older than a day at `now`. */
+    void save(long now) {
         if (!dirty) {
             return;
         }
-        count(System.currentTimeMillis()); // drop the old ones first
+        count(now); // drop the old ones first
         YamlConfiguration yaml = new YamlConfiguration();
         lastSeen.forEach((id, t) -> yaml.set(id.toString(), t));
         try {

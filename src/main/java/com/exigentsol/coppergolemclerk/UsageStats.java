@@ -50,7 +50,7 @@ final class UsageStats {
     static String golems(GolemSightings sightings, long now) {
         sightings.sample(now);
         String range = golemRange(sightings.count(now));
-        sightings.save();
+        sightings.save(now);
         return range;
     }
 

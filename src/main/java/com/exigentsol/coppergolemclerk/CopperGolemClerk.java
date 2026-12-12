@@ -466,7 +466,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             usageStats = null;
         }
         if (sightings != null) {
-            sightings.save();
+            sightings.save(System.currentTimeMillis());
             sightings = null;
         }
         CauldronIndex.clear();
