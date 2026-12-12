@@ -6,7 +6,7 @@ To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
-## 3.4.0 (in progress)
+## 3.4.0 (2026-12-12)
 
 ### New
 - `hopper-fed-chests` (default `labels-only`, or `any`). A chest that a hopper fills (a hopper above it facing down, or beside it facing in) is now a golem destination only through its labels. Before, a farm's collection chest looked like a home for every item in its group, and golems carried pumpkins 50+ blocks to a sugar cane farm's chest. What's in a hopper-fed chest came from the hopper, not from you, so it no longer counts as a same-item match, a group match or an empty-chest fallback. Labelled chests work as before: a `[Bone*]` chest a composter's hopper fills still gets bones, and `[Overflow]` chests still work. A hopper under the chest (emptying it) doesn't count. Add a label to let golems fill a hopper-fed chest too, or set `any` for the old behaviour. `/cgc check` says when a hopper-fed chest is skipped. Upgrading adds the setting.
