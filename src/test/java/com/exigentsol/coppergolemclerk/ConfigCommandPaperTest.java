@@ -134,6 +134,38 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void aRefusedChoiceDoesNotSayWhatWouldBeUsedInstead() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config match-mode some");
+        assertTrue(out.contains("match-mode wasn't changed (it's still all)"), out);
+        assertTrue(out.contains("match-mode must be 'all' or 'any'."), out);
+        assertFalse(out.contains("using"), out);
+        assertEquals(before, text());
+    }
+
+    @Test
+    void aListWithABadEntryIsRefusedWholeNotPartlyIgnored() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config furnace-fuel coal, dirt");
+        assertTrue(out.contains("furnace-fuel wasn't changed (it's still "), out);
+        assertTrue(out.contains("furnace-fuel: dirt doesn't burn in a furnace."), out);
+        assertFalse(out.contains("ignored"), "the whole list was put back, not just dirt: " + out);
+        assertEquals(before, text());
+    }
+
+    @Test
+    void refusedDropsOnlyTheFallbackEnding() {
+        assertEquals("carry-amount must be 1 to 64 (it's 99).",
+                ConfigCommand.refused("carry-amount must be 1 to 64 (it's 99); using 64."));
+        assertEquals("deliver-reach must be 2 to 5 (chest rows).",
+                ConfigCommand.refused("deliver-reach must be 2 to 5 (chest rows); using 5."));
+        assertEquals("destination-containers: 'box' isn't one of chest, trapped_chest, barrel, shulker_box.",
+                ConfigCommand.refused("destination-containers: 'box' isn't one of chest, trapped_chest, barrel, shulker_box; ignored."));
+        assertEquals("destination-containers is empty: golems won't put items anywhere.",
+                ConfigCommand.refused("destination-containers is empty: golems won't put items anywhere."));
+    }
+
+    @Test
     void aWorldThatDoesNotExistYetIsKeptWithTheWarning() throws Exception {
         String out = run(console(), "cgc config disabled-worlds future_world");
         assertTrue(out.contains("Set disabled-worlds to [future_world]"), out);

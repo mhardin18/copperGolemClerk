@@ -110,11 +110,11 @@ final class ConfigCommand {
     }
 
     /**
-     * A reload warning as the reason a value was refused: without its "; using N." ending,
-     * since the value was put back and N isn't used.
+     * A reload warning as the reason a value was refused: without its "; using N." or "; ignored."
+     * ending, since the whole value was put back: N isn't used, and the rest of a list isn't kept.
      */
     static String refused(String warning) {
-        return warning.replaceFirst("; using [^;]*\\.$", ".");
+        return warning.replaceFirst("; (using [^;]*|ignored)\\.$", ".");
     }
 
     private List<String> warningsFor(String key) {
