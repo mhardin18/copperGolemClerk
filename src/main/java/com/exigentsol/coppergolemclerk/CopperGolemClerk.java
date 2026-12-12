@@ -214,7 +214,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         updates = new UpdateChecker(this);
         getServer().getPluginManager().registerEvents(updates, this);
         updates.configure(updateCheck, updateCheckUrl);
-        if (UsageStats.allowed()) {
+        if (UsageStats.allowed() && UsageStats.enabledInBStatsConfig(getDataFolder().getParentFile())) {
             sightings = new GolemSightings(this);
             // Every 5 minutes, so golems are counted whenever someone is near them, not only
             // if they happen to be when bStats asks.

@@ -20,6 +20,17 @@ class UsageStatsPaperTest extends PaperTest {
     }
 
     @Test
+    void anOwnerWhoTurnedBStatsOffGetsNoSightings(@org.junit.jupiter.api.io.TempDir java.io.File plugins) throws Exception {
+        assertEquals(true, UsageStats.enabledInBStatsConfig(plugins), "no bStats config yet: on");
+        java.io.File config = new java.io.File(plugins, "bStats/config.yml");
+        config.getParentFile().mkdirs();
+        java.nio.file.Files.writeString(config.toPath(), "enabled: true\n");
+        assertEquals(true, UsageStats.enabledInBStatsConfig(plugins));
+        java.nio.file.Files.writeString(config.toPath(), "enabled: false\n");
+        assertEquals(false, UsageStats.enabledInBStatsConfig(plugins));
+    }
+
+    @Test
     void golemCountsAreSentAsRanges() {
         assertEquals("0", UsageStats.golemRange(0));
         assertEquals("1-5", UsageStats.golemRange(1));

@@ -24,6 +24,17 @@ final class UsageStats {
         return !Boolean.getBoolean(OFF_PROPERTY);
     }
 
+    /**
+     * False if the server owner turned bStats off (enabled: false in plugins/bStats/config.yml):
+     * then nothing is collected, and no golem-sightings.yml is written. A missing file means on,
+     * as bStats writes it with enabled: true on first start.
+     */
+    static boolean enabledInBStatsConfig(java.io.File pluginsFolder) {
+        java.io.File file = new java.io.File(pluginsFolder, "bStats/config.yml");
+        return !file.isFile()
+                || org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file).getBoolean("enabled", true);
+    }
+
     /** Starts bStats, or returns null when it is turned off for this JVM. */
     static Metrics start(CopperGolemClerk plugin, GolemSightings sightings) {
         if (!allowed()) {
