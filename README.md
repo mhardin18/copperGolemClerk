@@ -57,6 +57,7 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
   By default players only search their own GriefPrevention claims.
 - **`/cgc check`:** explains a chest you could open and suggests a sign label from what's in
   it. Without a chest, it says which groups the item in your hand is in.
+- **`/cgc route [item]`:** where golems at the chest you're looking at would take an item, and why.
 - **`/cgc overflow`:** what's piling up in the overflow chests near you, and what label would
   give each item a home.
 - **`/cgc label`:** what to write on a chest's sign, from what's in it.
@@ -77,6 +78,7 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
 - **`/cgc golems`** finds every golem: where it is, what it's carrying and whether it's lost.
 - **`/cgc settings`** lists the settings that differ from the defaults, including old
   defaults an upgrade kept and misspelt settings.
+- **`/cgc config`** changes one setting from in game and applies it at once.
 - **`/cgc groups`** compares your item groups with the built-in ones and lists their
   problems, such as entries that match no item.
 - **Golem limits** (optional, off by default) cap how many golems in one claim use the
@@ -495,7 +497,7 @@ names that chest, says where it is and gives the label to add.
 For example, `[*copper*]` covers 100 or more items and `[ingots and gems]` 19. Copper
 ingots go to the `[ingots and gems]` chest. To keep them in the `[*copper*]` chest, add
 `[copper ingot]` to its sign. "Nearby" means within `search-distance` sideways and 8 blocks
-up or down. Locked, blocked, full and hopper-fed chests don't count.
+up or down. Locked, blocked, full and unlabelled hopper-fed chests don't count.
 
 Where a golem puts an item, in order:
 
@@ -518,6 +520,13 @@ They also skip chests that drain through hoppers into a copper chest, so items d
 round in circles, and chests that feed a furnace through hoppers (see "Hand-built smelters"
 in [Golems run your furnaces](#golems-run-your-furnaces)). `/cgc check` on a chest tells you
 if any of these applies.
+
+**Chests a hopper fills** (a hopper above facing down, or beside facing in), such as a farm's
+collection chest, are used only through a label (`hopper-fed-chests: labels-only`, the default).
+What's in such a chest came from the hopper, not from you, so it doesn't make the chest a home for
+that item or its group, and it isn't an empty-chest fallback. A `[Bone*]` chest a composter's
+hopper fills still gets bones, and `[Overflow]` chests work as before. A hopper under the chest
+doesn't count. Set `hopper-fed-chests: any` to treat these chests like any other.
 
 ### Items with no home
 
@@ -1029,6 +1038,18 @@ Who hears it:
 Every alert is also logged. The same chest isn't mentioned again for `alert-cooldown-minutes`
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
+A golem that takes an item out of a copper chest and puts it in a chest no label chose (one
+that matched by contents or group, or an empty one) more than `far-delivery-alerts` blocks away
+(default 24) gets the same kind of alert, so a stray chest of sugar cane that quietly collects
+pumpkins is noticed. Distance is measured as `search-distance` is: the larger of the two
+horizontal distances. It covers items golems pick up from the copper chest themselves and items
+the plugin hands out from it, never items from a furnace or an `[Overflow]` chest.
+
+> [Golem Clerk] Golems took pumpkin 56 blocks from the copper chest at -760, 65, 107 to an unlabelled chest at -704, 63, 116. Label a chest nearer for it (or put [No Golems] on that one).
+
+The same people are told, and the same chest and item aren't reported again within
+`alert-cooldown-minutes`. Labelled chests and `[No Golems]` chests are never reported. `far-delivery-alerts: 0` turns these off.
+
 ### Golems tidy the chests they use
 
 With `tidy-chests` (on by default), a golem tidies a chest while it has the lid open to put
@@ -1132,17 +1153,23 @@ that page.
 - bStats' standard data: server software and Minecraft version, Java version, the plugin
   version, the number of players online, the core count and OS, and a rough location (the
   country, which bStats works out from the IP address; it doesn't store IPs).
-- A `golems` chart: how many copper golems the plugin looks after in loaded chunks, only as a
-  range (0, 1-5, 6-10, 11-25, 26-50, 51-100, 101-200 or over 200). Golems switched to vanilla
-  and golems in `disabled-worlds` aren't counted.
+- A `golems` chart: how many different copper golems the plugin saw in the last 24 hours, only
+  as a range (0, 1-5, 6-10, 11-25, 26-50, 51-100, 101-200 or over 200). Golems switched to
+  vanilla and golems in `disabled-worlds` aren't counted.
 - A `features` chart: which of these are on: `furnace-feeding`, reach above vanilla
   (`deliver-reach` or `take-reach` above 2), `greet-other-golems`, `sit-on-cushions` and
   `avoid-cauldrons`.
 
 **What is not sent:** player names, UUIDs, coordinates, chest contents or any config text.
 
-The data is collected every 30 minutes. Counting golems takes a moment on the main thread,
-and bStats sends the data from its own background thread, so there's no measurable tick cost.
+The data is collected every 30 minutes. Every 5 minutes the plugin looks at the loaded golems
+it looks after, which takes a moment on the main thread. bStats sends the data from its own
+background thread, so there's no measurable tick cost.
+
+The sightings are kept in `plugins/CopperGolemClerk/golem-sightings.yml`: each golem's ID and
+when it was last seen, for 24 hours. A restart doesn't reset the count. The file never leaves the
+server. With bStats turned off (`enabled: false` in `plugins/bStats/config.yml`), no sightings are
+kept and the file isn't written.
 
 **To opt out,** set `enabled: false` in `plugins/bStats/config.yml` and restart. That one file
 covers every plugin on the server that uses bStats. There's no setting for it in this plugin's
@@ -1152,7 +1179,7 @@ covers every plugin on the server that uses bStats. There's no setting for it in
 
 `/cgc` is short for `/coppergolemclerk`.
 
-Players can use `help`, `find`, `check`, `label`, `overflow`, `storage` and `stats`. They can
+Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage` and `stats`. They can
 use `golems` too if `golems-command-for-players` is on. Players only ever see their own
 claims or containers they could open. See [Permissions](#permissions).
 
@@ -1163,6 +1190,7 @@ Everything else, and the forms with a position or `all`, is for admins
 - `/cgc reload`: reload `config.yml` and `groups.yml`. A mistake in either file changes nothing.
 - `/cgc version`: the installed version, and whether a newer release is out (checks now).
 - `/cgc settings`: the settings that differ from this version's defaults. See [`/cgc settings`](#cgc-settings).
+- `/cgc config <setting> <value>`: change one setting in `config.yml` and apply it. See [`/cgc config`](#cgc-config).
 - `/cgc groups`: your item groups compared with the built-in ones. See [`/cgc groups`](#cgc-groups).
 
 ### `/cgc check`
@@ -1192,6 +1220,30 @@ The label advice depends on the chest:
 Players can only check containers they could open.
 
 Not looking at a chest, it shows which groups the item in your hand belongs to.
+
+### `/cgc route`
+
+Look at a chest (within 6 blocks) and run `/cgc route` with an item in your hand, or name one:
+`/cgc route pumpkin` (tab completion lists items). It shows where golems standing at that
+container would take the item, and why. It runs the choice a golem makes, so it answers "why did
+golems carry this to a chest so far away?". It shows:
+
+- The chest or chests they take it to, how far away each is (sideways) and why: a label, the
+  same item, a group, an empty chest or an `[Overflow]` chest. A matching chest comes first,
+  then `[Overflow]` or empty chests in the order `overflow-before-empty` sets
+  (`allow-empty-chests` and `prefer-matching-chests` apply).
+- With several chests tied, the nearest 5, nearest first. Vanilla picks the nearest one it
+  hasn't tried.
+- Up to 3 matching chests that lose to a more specific one, up to 3 chests above vanilla's
+  reach that are used only when nothing nearer qualifies, and up to 3 chests in range skipped
+  for having no room. Up to 3 unlabelled hopper-fed chests that would otherwise take the item
+  are listed as skipped too (`hopper-fed-chests`).
+- With no chest at all: that the item has no home within `search-distance`, and to label a
+  chest for it (`return-unsortable-items` says what golems do meanwhile).
+- A hint to label a chest nearer when the chosen chest has no label and is over 16 blocks away.
+
+Players can only route from containers they could open. From the console, give a position and
+an item: `/cgc route <x> <y> <z> [world] <item>`.
 
 ### `/cgc label`
 
@@ -1275,6 +1327,30 @@ what differs, so you can spot settings worth a second look:
 explanation from `config.yml`. Item groups and `group-aliases` aren't included: see
 [`/cgc groups`](#cgc-groups).
 
+### `/cgc config`
+
+For admins and the console. `/cgc config <setting> <value>` changes one setting in `config.yml`
+and applies it at once, like `/cgc reload`. Only that setting's line changes: other lines and
+comments stay, a comment at the end of the line stays, and a setting missing from the file is
+added at the end with its explanation. Each change is logged in the console with who made it,
+the new value and the old one.
+
+- **Values.** `true` or `false` (`on`/`off` and `yes`/`no` work too) for on/off settings, whole
+  numbers for numbers, and lists as `coal, charcoal` or `[coal, charcoal]` (`none` for an empty
+  list). `default` puts the shipped default back. Only letters, digits and `_ : # * . - /` can
+  be set this way; anything else needs editing `config.yml`.
+- **Refused values.** If the reload warns about the setting (for example `carry-amount 99`,
+  which must be 1 to 64), the change is put back and you're told why and what the setting still
+  is, so `config.yml` never keeps a value the plugin isn't using. The exception is
+  `disabled-worlds`, which keeps a world that doesn't exist yet and shows the warning.
+- **A mistake in the file.** A `config.yml` with a YAML mistake is left alone. Fix it, then run
+  `/cgc reload`.
+- **Groups.** Item groups and `group-aliases` can't be changed this way. They're in
+  `groups.yml`: see [`/cgc groups`](#cgc-groups).
+
+`/cgc config <setting>` with no value shows the setting like `/cgc settings <setting>`. Tab
+completion offers the setting names, then `true`/`false`, the current value and `default`.
+
 ### `/cgc groups`
 
 For admins and the console. Upgrading never changes the `groups:` in `groups.yml`, so a server
@@ -1339,6 +1415,7 @@ log" far from any player isn't certain.
 Give a position:
 
 - `/cgc check <x> <y> <z> [world]`
+- `/cgc route <x> <y> <z> [world] <item>`
 - `/cgc overflow <x> <y> <z> [world]`
 - `/cgc golems <x> <y> <z> [world] [radius]` lists the 10 golems nearest that spot, within
   the radius if one is given. Without a position, the console lists the golems in every world
@@ -1362,6 +1439,7 @@ line number, and the old settings are kept.
 | `return-unsortable-items` | `true` | After the last step, put the item back into the copper chest it came from (or the nearest one with room), instead of carrying it around for ever. |
 | `homeless-retry-minutes` | `5` | Items put back are marked "no home" in that copper chest for this long. Golems take other items first and skip a chest with only those left (a book is marked by its first enchantment). A new or changed sign or item frame label nearby clears the marks within `search-distance`. `/cgc reload` clears them all. |
 | `allow-empty-chests` | `true` | Golems may use an empty chest as a last resort. `false`: only labelled chests, chests already holding the item or its group, and `[Overflow]` chests. |
+| `hopper-fed-chests` | `labels-only` | A chest a hopper fills (a hopper above it facing down, or beside it facing in), such as a farm's collection chest. `labels-only`: golems use it only through its labels, because what's inside came from the hopper, not from you. A `[Bone*]` chest a composter fills with bone meal still gets bones. Add a label to let golems fill it too. `any`: treated like any other chest. |
 | `overflow-before-empty` | `true` | When no matching chest has room, try `[Overflow]` chests before empty ones. `false` fills empty chests first. |
 | `item-frame-labels` | `true` | An item in a frame on a chest means "only this item goes here". |
 | `sign-labels` | `true` | Sign labels (`[logs]`, `[Overflow]`, `[No Golems]`, `[Only ...]`, and enchantment labels such as `[Mending]` and `[Books: Silk, Aqua]`). |
@@ -1420,6 +1498,7 @@ line number, and the old settings are kept.
 | `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when a labelled chest is full or an `[Overflow]` chest fills up. Offline owners are told when they join. |
 | `overflow-alert-percent` | `90` | Warn when an `[Overflow]` chest has this share of its slots in use. `0`: only when completely full. |
 | `alert-cooldown-minutes` | `30` | Don't repeat an alert about the same chest more often than this. |
+| `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |
 | `join-summary` | `true` | On join, tell players what golems sorted in their claims while they were away and how many of their chests filled up. |
 | `find-enabled` | `true` | `/cgc find`. `false` turns the command off for everyone. |
 | `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims or locked containers). |
@@ -1436,7 +1515,7 @@ line number, and the old settings are kept.
 | `disabled-worlds` | `[]` | Worlds (by folder name) where the plugin does nothing and golems behave as in vanilla, e.g. `[world_nether, world_the_end]`. |
 | `update-check` | `true` | Check GitHub weekly for a newer release; log it and tell admins on join. Nothing is downloaded. |
 | `debug` | `false` | Write every decision the plugin makes to the console, with the reason: chest choices and accept/refuse, furnace jobs, `[Overflow]` fetches, returns, giving way, greetings, cushions, carry top-ups, reach, portals, mode toggles, tidying, update checks. Changes nothing golems do. Players never see it. It writes several lines per golem per delivery, so turn it off after setting up or investigating. |
-| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking, when any of those changed (up to a line a second per walking golem). Even chattier than `debug`. Use it to follow exactly what golems do. |
+| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking (with its exact height and where its path ends), when any of those changed (up to a line a second per walking golem). Also logs each walk and teleport the plugin sends a golem on, with the code that sent it. Even chattier than `debug`. Use it to follow exactly what golems do. |
 
 ## Permissions
 
@@ -1444,16 +1523,17 @@ line number, and the old settings are kept.
 |---|---|---|
 | `coppergolemclerk.find` | everyone | `/cgc find`: containers in your own claims (wider with `find-outside-own-claims`). |
 | `coppergolemclerk.check` | everyone | `/cgc check` on containers you could open, or the item in your hand. |
+| `coppergolemclerk.route` | everyone | `/cgc route`: where golems at a container you could open would take an item, and why. |
 | `coppergolemclerk.label` | everyone | `/cgc label`: a sign label suggestion for a container you could open. |
 | `coppergolemclerk.overflow` | everyone | `/cgc overflow`: the `[Overflow]` chests near you that you could open. |
 | `coppergolemclerk.storage` | everyone | `/cgc storage`: how full the containers near you that you could open are. |
 | `coppergolemclerk.stats` | everyone | `/cgc stats`: what golems sorted in your claims. |
 | `coppergolemclerk.golems` | everyone | `/cgc golems`: your own golems. Only works if `golems-command-for-players` is `true` (it's `false` by default). |
 | `coppergolemclerk.toggle` | everyone | Switching golems between the plugin and vanilla with the toggle item (with GriefPrevention, only where you may build). |
-| `coppergolemclerk.allclaims` | op | `find`, `check`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
-| `coppergolemclerk.alerts` | op | Alerts (full chests, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
+| `coppergolemclerk.allclaims` | op | `find`, `check`, `route`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
+| `coppergolemclerk.alerts` | op | Alerts (full chests, far deliveries, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
 | `coppergolemclerk.teleport` | nobody | Stuck golems whose copper chest is in this player's claim may be teleported home, if `lost-golem-teleport-home` is `true`. |
-| `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `version`, positions and `golems all`), and being told about new releases. |
+| `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `config`, `version`, positions and `golems all`), and being told about new releases. |
 
 ## Building from source
 

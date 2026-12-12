@@ -519,6 +519,25 @@ class GolemTrafficMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGolemIsSetOnTopOfACarpetNotInsideIt() {
+        GolemTraffic.collisionTop = b -> b.getType() == Material.WHITE_CARPET ? 0.0625
+                : b.getType() == Material.OAK_SLAB ? 0.5 : b.getType().isSolid() ? 1.0 : -1;
+        GolemTraffic.passable = b -> !b.getType().isSolid() && b.getType() != Material.WHITE_CARPET
+                && b.getType() != Material.OAK_SLAB;
+        world.getBlockAt(3, FLOOR, 3).setType(Material.WHITE_CARPET);
+        world.getBlockAt(5, FLOOR, 3).setType(Material.OAK_SLAB);
+        assertEquals(FLOOR + 0.0625, GolemTraffic.standingSpot(world.getBlockAt(3, FLOOR, 3)).getY(), 1e-9,
+                "at the block's floor it is inside the carpet, low enough to walk under a chest on the next carpet");
+        assertEquals(FLOOR + 0.5, GolemTraffic.standingSpot(world.getBlockAt(5, FLOOR, 3)).getY(), 1e-9);
+        assertEquals(FLOOR + 0.0625, new Reach.Spot(world.getBlockAt(3, FLOOR, 3), 0).target().getY(), 1e-9,
+                "chest spots, used for the lost-golem teleport home, too");
+        Location open = GolemTraffic.standingSpot(world.getBlockAt(7, FLOOR, 3));
+        assertEquals(FLOOR, open.getY(), 1e-9);
+        assertEquals(7.5, open.getX(), 1e-9);
+        assertEquals(3.5, open.getZ(), 1e-9);
+    }
+
+    @Test
     void noHeadroomNoFloorOrHazardUnderfoot() {
         world.getBlockAt(3, FLOOR + 1, 3).setType(Material.STONE);
         assertFalse(GolemTraffic.canStandIn(world.getBlockAt(3, FLOOR, 3)), "no headroom");

@@ -32,7 +32,7 @@ case "$what" in
 esac
 args+=("$@")
 
-log() { echo "[$(date +%T)] $*"; }
+log() { echo "[$(date "+%F %T")] $*"; }
 
 if [ $deploy = 1 ]; then
     log "building $(git -C "$ROOT" rev-parse --abbrev-ref HEAD) @ $(git -C "$ROOT" rev-parse --short HEAD)"

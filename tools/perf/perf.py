@@ -37,6 +37,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, ITEST)
 import perflib as L  # noqa: E402
 from rcon import from_properties  # noqa: E402
+import results  # noqa: E402
 
 SERVER = "/opt/minecraft/pluginDev"
 SURVIVAL = "/opt/minecraft/survival"
@@ -52,7 +53,7 @@ BIRCH = ",".join(f'{{Slot:{s}b,id:"minecraft:birch_log",count:64}}' for s in ran
 
 
 def log(text):
-    print(f"[{time.strftime('%H:%M:%S')}] {text}", flush=True)
+    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {text}", flush=True)
 
 
 class Server:
@@ -516,7 +517,8 @@ def finish(point):
 def run_chests(point):
     out = subprocess.run([sys.executable, "-I", os.path.join(ITEST, "run.py"), "many-chests-tick-time", "many-idle-golems-scan"],
                          capture_output=True, text=True).stdout
-    point["itest"] = [l for l in out.splitlines() if l.startswith(("PASS", "FAIL", "SKIP"))]
+    lines = [results.unstamp(l) for l in out.splitlines()]  # without run.py's time stamps
+    point["itest"] = [l for l in lines if l.startswith(("PASS", "FAIL", "SKIP"))]
     point["summary"] = {"median": None, "passed": sum(1 for l in point["itest"] if l.startswith("PASS")),
                         "of": len(point["itest"]), "noise": []}
 

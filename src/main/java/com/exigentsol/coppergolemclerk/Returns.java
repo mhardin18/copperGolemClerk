@@ -37,7 +37,6 @@ final class Returns {
     }
 
     private final CopperGolemClerk plugin;
-    /** Homeless item types per copper chest block, with expiry time (millis). */
     /**
      * What a homeless mark is for: an item type, and for an enchanted book its first
      * enchantment (A to Z), since [Mending] chests take some books and not others. One
@@ -53,6 +52,7 @@ final class Returns {
         }
     }
 
+    /** Homeless item types per copper chest block, with expiry time (millis). */
     private final Map<ChestKey, Map<Kind, Long>> homeless = new HashMap<>();
 
     Returns(CopperGolemClerk plugin) {

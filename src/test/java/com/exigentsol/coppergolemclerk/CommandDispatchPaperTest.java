@@ -119,7 +119,7 @@ class CommandDispatchPaperTest extends PaperTest {
     @Test
     void helpForUnknownTopic() {
         String out = run(console(), "cgc help bogus");
-        assertTrue(out.startsWith("No command named 'bogus'. Commands: check, label,"), out);
+        assertTrue(out.startsWith("No command named 'bogus'. Commands: check, route, label,"), out);
     }
 
     @Test

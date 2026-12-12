@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import arena  # noqa: E402
 from rcon import from_properties  # noqa: E402
+import results  # noqa: E402
 
 CONFIG = arena.CONFIG
 
@@ -70,7 +71,7 @@ def main(batches_path, results_path):
             reply = re.sub(r"§.", "", r.cmd("coppergolemclerk reload"))
             if "reloaded" not in reply:
                 raise RuntimeError(f"reload failed: {reply}")
-            print(f"[{time.strftime('%H:%M:%S')}] batch {i + 1}/{len(batches)} {batch['label']}: {', '.join(batch['scenarios'])}", flush=True)
+            print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] batch {i + 1}/{len(batches)} {batch['label']}: {', '.join(batch['scenarios'])}", flush=True)
             stop, samples = threading.Event(), []
             t = threading.Thread(target=watch, args=(stop, samples), daemon=True)
             t.start()
@@ -80,7 +81,7 @@ def main(batches_path, results_path):
             stop.set()
             t.join(5)
             lines = [json.loads(l[l.index("TUNE ") + 5:]) for l in out.splitlines() if "TUNE {" in l]
-            fails = [l for l in out.splitlines() if l.startswith("FAIL")]
+            fails = [l for l in map(results.unstamp, out.splitlines()) if l.startswith("FAIL")]
             with open(results_path, "a") as f:
                 for res in lines:
                     res.update({"batch": batch["label"], "settings": batch.get("settings", {}), "server": samples})

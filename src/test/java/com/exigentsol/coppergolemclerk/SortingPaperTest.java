@@ -91,6 +91,78 @@ class SortingPaperTest extends PaperTest {
         assertEquals(ChestMatcher.Kind.NO_GOLEMS, m.classify(birch, inv(noGolems)).kind());
     }
 
+    // ---- hopper-fed-chests
+
+    private void hopperInto(Block chest, org.bukkit.block.BlockFace from) {
+        Block b = chest.getRelative(from);
+        b.setType(Material.HOPPER);
+        org.bukkit.block.data.type.Hopper data = (org.bukkit.block.data.type.Hopper) b.getBlockData();
+        data.setFacing(from.getOppositeFace());
+        b.setBlockData(data);
+    }
+
+    @Test
+    void anUnlabelledChestAHopperFillsIsNotAHome() {
+        ChestMatcher m = new ChestMatcher(plugin);
+        ItemStack pumpkin = item(Material.PUMPKIN, 16);
+        Block farm = chest(0, 0, item(Material.SUGAR_CANE, 64));
+        Block exact = chest(4, 0, item(Material.PUMPKIN, 1));
+        Block empty = chest(8, 0);
+        Block other = chest(12, 0, item(Material.DIRT, 1));
+        hopperInto(farm, org.bukkit.block.BlockFace.EAST);
+        hopperInto(exact, org.bukkit.block.BlockFace.UP);
+        hopperInto(empty, org.bukkit.block.BlockFace.NORTH);
+        hopperInto(other, org.bukkit.block.BlockFace.UP);
+
+        assertEquals(ChestMatcher.Kind.HOPPER_FED, m.classify(pumpkin, inv(farm)).kind(), "same group");
+        assertEquals(ChestMatcher.Kind.HOPPER_FED, m.classify(pumpkin, inv(exact)).kind(), "same item");
+        assertEquals(ChestMatcher.Kind.HOPPER_FED, m.classify(pumpkin, inv(empty)).kind(), "empty");
+        assertEquals(ChestMatcher.Kind.NONE, m.classify(pumpkin, inv(other)).kind(), "unrelated stays unrelated");
+        assertFalse(ChestMatcher.Kind.HOPPER_FED.isHome());
+    }
+
+    @Test
+    void aLabelledChestAHopperFillsStillTakesItsItems() {
+        // Like a [Bone*] chest that a composter's hopper fills with bone meal.
+        Block bones = chest(0, 0, item(Material.BONE_MEAL, 10));
+        sign(bones, "[Bone*]");
+        hopperInto(bones, org.bukkit.block.BlockFace.UP);
+        Block overflow = chest(4, 0);
+        sign(overflow, "[Overflow]");
+        hopperInto(overflow, org.bukkit.block.BlockFace.UP);
+        ChestMatcher m = new ChestMatcher(plugin);
+        assertEquals(ChestMatcher.Kind.LABEL_MATCH, m.classify(item(Material.BONE, 4), inv(bones)).kind());
+        assertEquals(ChestMatcher.Kind.LABEL_OTHER, m.classify(item(Material.DIRT, 4), inv(bones)).kind());
+        assertEquals(ChestMatcher.Kind.OVERFLOW, m.classify(item(Material.DIRT, 4), inv(overflow)).kind());
+    }
+
+    @Test
+    void aHopperUnderAChestOrFacingAwayDoesNotFillIt() {
+        Block drained = chest(0, 0, item(Material.PUMPKIN, 1));
+        Block under = drained.getRelative(org.bukkit.block.BlockFace.DOWN);
+        under.setType(Material.HOPPER);
+        Block beside = chest(4, 0, item(Material.PUMPKIN, 1));
+        hopperInto(beside, org.bukkit.block.BlockFace.EAST);
+        Block side = beside.getRelative(org.bukkit.block.BlockFace.EAST);
+        org.bukkit.block.data.type.Hopper data = (org.bukkit.block.data.type.Hopper) side.getBlockData();
+        data.setFacing(org.bukkit.block.BlockFace.EAST);
+        side.setBlockData(data);
+        ChestMatcher m = new ChestMatcher(plugin);
+        assertEquals(ChestMatcher.Kind.EXACT, m.classify(item(Material.PUMPKIN, 1), inv(drained)).kind());
+        assertEquals(ChestMatcher.Kind.EXACT, m.classify(item(Material.PUMPKIN, 1), inv(beside)).kind());
+    }
+
+    @Test
+    void hopperFedChestsAnyKeepsTheOldBehaviour() {
+        Block farm = chest(0, 0, item(Material.SUGAR_CANE, 64));
+        hopperInto(farm, org.bukkit.block.BlockFace.UP);
+        setting("hopper-fed-chests", "any");
+        assertEquals(ChestMatcher.Kind.GROUP, new ChestMatcher(plugin).classify(item(Material.PUMPKIN, 1), inv(farm)).kind());
+        setting("hopper-fed-chests", "nonsense");
+        assertEquals(ChestMatcher.Kind.HOPPER_FED, new ChestMatcher(plugin).classify(item(Material.PUMPKIN, 1), inv(farm)).kind(),
+                "an unknown value falls back to labels-only");
+    }
+
     @Test
     void matchModeAllVersusAny() {
         Block mixed = chest(0, 0, item(Material.OAK_LOG, 1), item(Material.DIRT, 1));

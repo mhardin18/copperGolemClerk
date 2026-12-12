@@ -18,6 +18,7 @@
 # The old file is kept as config-before-<version>.yml.
 #
 # Run /cgc reload after editing this file. No restart is needed.
+# Admins can also change a setting in game with /cgc config <setting> <value>.
 
 # How a chest qualifies for a group match:
 #   all - every item in the chest must share a group with the carried item.
@@ -72,6 +73,15 @@ homeless-retry-minutes: 5
 # chest (or use item frame labels) to say what goes there. Also keep a labeled
 # catch-all chest for items without a home, or golems will carry them around forever.
 allow-empty-chests: true
+
+# Chests that a hopper fills (a hopper above facing down, or beside facing in), such
+# as a farm's collection chest. What's inside came from the hopper, not from you, so
+# it says nothing about what belongs there.
+# labels-only: golems use such a chest only if it has a label, so a sugar cane farm's
+# chest isn't taken for a home for every item. A [Bone*] chest filled with bone meal
+# by a composter hopper still gets bones. Add a label to let golems fill one too.
+# any: treat it like any other chest.
+hopper-fed-chests: labels-only
 
 # Item frame labels: hang an item frame (or glow item frame) holding an item on any
 # side of a chest, and golems put ONLY that exact item in that chest.
@@ -507,6 +517,15 @@ overflow-alert-percent: 90
 # Don't repeat an alert about the same chest more often than this.
 alert-cooldown-minutes: 30
 
+# Far deliveries: tell the owner when golems take an item out of a copper chest and put it
+# in a chest that no sign or frame chose (it only matched by its contents, by group, or was
+# empty) and that chest is more than this many blocks from the copper chest (the larger of
+# the two horizontal distances, as search-distance counts). A chest with a label on it, or
+# [No Golems], is never reported, nor is an item that came from a furnace or an [Overflow]
+# chest. 0 turns it off.
+# The same chest and item aren't reported again within alert-cooldown-minutes.
+far-delivery-alerts: 24
+
 # When a player joins, tell them how many items golems sorted in their claims while they
 # were away, and how many of their chests filled up. Without GriefPrevention, these are
 # server-wide numbers, shown to players with coppergolemclerk.alerts.
@@ -574,6 +593,8 @@ debug: false
 # item and whether it is walking somewhere, whenever any of those changed. That is up
 # to a line a second per walking golem, plus a reminder line every 5 seconds while it
 # carries something.
+# Each line also shows the golem's exact height and where its path ends. It also logs
+# every walk and teleport the plugin sends a golem on, with the code that sent it.
 # Even chattier than debug. Turn it on only to follow exactly what golems are doing
 # (for example during long pauses), and off again after. It doesn't change what golems do.
 trace-golems: false

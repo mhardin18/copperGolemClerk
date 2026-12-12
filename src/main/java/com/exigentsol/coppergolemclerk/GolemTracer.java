@@ -1,6 +1,7 @@
 package com.exigentsol.coppergolemclerk;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -10,8 +11,8 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * Diagnostics only (config: trace-golems: true). Once a second, logs each copper
- * golem's animation state, block position, held item and whether it is pathfinding,
- * when any of those change, plus a heartbeat every 5 seconds while it carries
+ * golem's animation state, block position (and exact height), held item and where it is
+ * walking to, when any of those change, plus a heartbeat every 5 seconds while it carries
  * something. Used to see what golems do during long pauses.
  */
 final class GolemTracer {
@@ -36,9 +37,13 @@ final class GolemTracer {
             for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
                 ItemStack held = golem.getEquipment().getItemInMainHand();
                 Location at = golem.getLocation();
-                String line = String.format("state=%s held=%s pos=%d,%d,%d path=%s",
+                var path = golem.getPathfinder().getCurrentPath();
+                Location end = path == null ? null : path.getFinalPoint();
+                String line = String.format(Locale.ROOT, "state=%s held=%s pos=%d,%d,%d y=%.2f path=%s",
                         golem.getGolemState(), held.isEmpty() ? "-" : held.getType() + "x" + held.getAmount(),
-                        at.getBlockX(), at.getBlockY(), at.getBlockZ(), golem.getPathfinder().hasPath());
+                        at.getBlockX(), at.getBlockY(), at.getBlockZ(), at.getY(),
+                        golem.getPathfinder().hasPath() ? (end == null ? "true" : "to " + end.getBlockX() + ","
+                                + end.getBlockY() + "," + end.getBlockZ()) : "false");
                 String ticks = " ticksLived=" + golem.getTicksLived();
                 Snapshot prev = last.get(golem.getUniqueId());
                 boolean changed = prev == null || !prev.line().equals(line);

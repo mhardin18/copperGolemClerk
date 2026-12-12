@@ -34,6 +34,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     private volatile ItemGroups groups;
     private volatile boolean matchModeAll;
+    private volatile boolean hopperFedLabelsOnly;
     private volatile boolean allowEmptyChests;
     private volatile boolean debug;
     private volatile boolean traceGolems;
@@ -68,6 +69,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private GolemCauldrons cauldrons;
     private UpdateChecker updates;
     private org.bstats.bukkit.Metrics usageStats;
+    private GolemSightings sightings;
     private volatile boolean logGolemDeaths;
     private volatile int deliverReach = Reach.VANILLA;
     private volatile int takeReach = Reach.VANILLA;
@@ -87,6 +89,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private LabelAdvisor labelAdvisor;
     private StorageReport storageReport;
     private SettingsReport settingsReport;
+    private ConfigCommand configCommand;
     private GroupsReport groupsReport;
     /** config.yml as last loaded (null if it couldn't be read at startup), and the warnings that load logged about settings. */
     private volatile YamlConfiguration loadedConfig;
@@ -116,6 +119,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private Alerts alerts;
     private volatile boolean fullChestAlerts = true;
     private volatile int overflowAlertPercent = 90;
+    private volatile int farDeliveryAlerts = 24;
     private volatile long alertCooldownMillis = 30 * 60_000L;
     private volatile boolean greetOtherGolems = true;
     private volatile long greetCooldownMillis = 5 * 60_000L;
@@ -127,6 +131,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private volatile String updateCheckUrl;
     private volatile boolean tidyChests;
     private ChestReports reports;
+    private RouteReport routeReport;
     private volatile Set<String> disabledWorlds = Set.of();
     private volatile boolean preferMatchingChests;
     private volatile long fixedStepMillis;
@@ -159,6 +164,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getScheduler().runTaskTimer(this, rescue::tick, 20, 20);
         listener = new SortListener(this);
         reports = new ChestReports(this);
+        routeReport = new RouteReport(this, new ChestMatcher(this));
         getServer().getPluginManager().registerEvents(listener, this);
         carry = new GolemCarry(this, listener.returns());
         getServer().getPluginManager().registerEvents(carry, this);
@@ -178,11 +184,13 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         paths.setSearchDistance(searchDistance);
         paths.setAvoidTrapdoors(avoidTrapdoors);
         getServer().getPluginManager().registerEvents(new GolemDeaths(this), this);
+        getServer().getPluginManager().registerEvents(new ContainerIndex(), this);
         getServer().getPluginManager().registerEvents(new GolemPortals(this), this);
         cauldrons = new GolemCauldrons(this);
         getServer().getPluginManager().registerEvents(cauldrons, this);
         cauldrons.setEnabled(avoidCauldrons);
         getServer().getScheduler().runTaskTimer(this, cauldrons::tick, 1, 1);
+        getServer().getScheduler().runTaskTimer(this, cauldrons::watch, GolemCauldrons.WATCH_TICKS, GolemCauldrons.WATCH_TICKS);
         modes = new GolemModes(this);
         getServer().getPluginManager().registerEvents(modes, this);
         getServer().getScheduler().runTaskTimer(this, modes::syncAll, 40, 40);
@@ -198,6 +206,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         labelAdvisor = new LabelAdvisor(this);
         storageReport = new StorageReport(this);
         settingsReport = new SettingsReport(this);
+        configCommand = new ConfigCommand(this);
         groupsReport = new GroupsReport(this);
         limits = new GolemLimits(this);
         getServer().getScheduler().runTaskTimer(this, limits::tick, 100, 100);
@@ -205,16 +214,16 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         updates = new UpdateChecker(this);
         getServer().getPluginManager().registerEvents(updates, this);
         updates.configure(updateCheck, updateCheckUrl);
-        usageStats = UsageStats.start(this);
+        if (UsageStats.allowed() && UsageStats.enabledInBStatsConfig(getDataFolder().getParentFile())) {
+            sightings = new GolemSightings(this);
+            // Every 5 minutes, so golems are counted whenever someone is near them, not only
+            // if they happen to be when bStats asks.
+            getServer().getScheduler().runTaskTimer(this, () -> sightings.sample(System.currentTimeMillis()), 20 * 60, 20 * 300);
+            usageStats = UsageStats.start(this, sightings);
+        }
         registerCommand("coppergolemclerk", "Copper Golem Clerk: smart copper golem sorting", List.of("cgc"), new Command());
     }
 
-    /**
-     * After an upgrade: add the settings this version has that config.yml doesn't, each with
-     * the comment that explains it, and bring the explanation above the other settings up to
-     * date; values are never changed. The old file is kept as config-before-<version>.yml.
-     * A config.yml with a YAML error is left alone.
-     */
     /** This version's config.yml on GitHub, with every setting explained. */
     private String configUrl() {
         return Versions.configUrl(getPluginMeta().getVersion(), getPluginMeta().getAPIVersion());
@@ -370,6 +379,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
     }
 
+    /**
+     * After an upgrade: add the settings this version has that config.yml doesn't, each with
+     * the comment that explains it, and bring the explanation above the other settings up to
+     * date; values are never changed. The old file is kept as config-before-<version>.yml.
+     * A config.yml with a YAML error is left alone.
+     */
     private void addMissingSettings() {
         File config = new File(getDataFolder(), "config.yml");
         try (java.io.InputStream in = getResource("config.yml")) {
@@ -445,11 +460,18 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     @Override
     public void onDisable() {
+        PluginPaths.trace = null;
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
         }
+        if (sightings != null) {
+            sightings.save(System.currentTimeMillis());
+            sightings = null;
+        }
         CauldronIndex.clear();
+        ContainerIndex.clear();
+        ChestLabels.clearCache();
         if (cushions != null) {
             cushions.standUpAll(); // vanilla never gets a golem off a cushion
         }
@@ -559,6 +581,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
     }
 
+    SettingsReport settingsReport() {
+        return settingsReport;
+    }
+
     YamlConfiguration shippedConfig() {
         return defaultConfig();
     }
@@ -648,9 +674,16 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             mode = "all";
         }
         matchModeAll = mode.equals("all");
+        String hopperFed = config.getString("hopper-fed-chests", "labels-only").toLowerCase(Locale.ROOT);
+        if (!hopperFed.equals("labels-only") && !hopperFed.equals("any")) {
+            getLogger().warning("hopper-fed-chests must be 'labels-only' or 'any'; using 'labels-only'.");
+            hopperFed = "labels-only";
+        }
+        hopperFedLabelsOnly = hopperFed.equals("labels-only");
         allowEmptyChests = config.getBoolean("allow-empty-chests", true);
         debug = config.getBoolean("debug", false);
         traceGolems = config.getBoolean("trace-golems", false);
+        PluginPaths.trace = traceGolems ? getLogger()::info : null;
         itemFrameLabels = config.getBoolean("item-frame-labels", true);
         signLabels = config.getBoolean("sign-labels", true);
         overflowBeforeEmpty = config.getBoolean("overflow-before-empty", true);
@@ -732,6 +765,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         fullChestAlerts = config.getBoolean("full-chest-alerts", true);
         joinSummary = config.getBoolean("join-summary", true);
         overflowAlertPercent = Math.clamp(config.getInt("overflow-alert-percent", 90), 0, 100);
+        farDeliveryAlerts = config.getInt("far-delivery-alerts", 24);
+        if (farDeliveryAlerts < 0) {
+            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farDeliveryAlerts + "); using 24.");
+            farDeliveryAlerts = 24;
+        }
         alertCooldownMillis = (long) (Math.max(0.1, config.getDouble("alert-cooldown-minutes", 30)) * 60_000L);
         if (alerts != null) {
             alerts.clearCooldowns();
@@ -792,8 +830,17 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return groups;
     }
 
+    GolemCauldrons cauldrons() {
+        return cauldrons;
+    }
+
     boolean matchModeAll() {
         return matchModeAll;
+    }
+
+    /** hopper-fed-chests: labels-only. A chest a hopper fills is a destination only through its labels. */
+    boolean hopperFedLabelsOnly() {
+        return hopperFedLabelsOnly;
     }
 
     /** False in worlds listed under disabled-worlds: golems there behave as in vanilla. */
@@ -913,7 +960,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return limits;
     }
 
-    /** find-enabled: /cgc find is available. */
     /** find-outside-own-claims: players' /cgc find also looks outside claims they own. */
     boolean findOutsideOwnClaims() {
         return findOutsideOwnClaims;
@@ -1177,6 +1223,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return fullChestAlerts;
     }
 
+    int farDeliveryAlerts() {
+        return farDeliveryAlerts;
+    }
+
     int overflowAlertPercent() {
         return overflowAlertPercent;
     }
@@ -1206,6 +1256,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return switch (sub) {
             case "find" -> "coppergolemclerk.find";
             case "check" -> "coppergolemclerk.check";
+            case "route" -> "coppergolemclerk.route";
             case "label" -> "coppergolemclerk.label";
             case "overflow" -> "coppergolemclerk.overflow";
             case "storage" -> "coppergolemclerk.storage";
@@ -1312,6 +1363,42 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                             + (names.isEmpty() ? "no groups (exact-match sorting only)" : String.join(", ", names)),
                             NamedTextColor.AQUA));
                 }
+                case "route" -> {
+                    if (args.length >= 4) { // /cgc route <x> <y> <z> [world] <item>
+                        if (args.length < 5) {
+                            throw new IllegalArgumentException("From the console: /cgc route <x> <y> <z> [world] <item>");
+                        }
+                        Block at = blockArg(sender, java.util.Arrays.copyOf(args, args.length - 1));
+                        if (at == null || !(at.getState(false) instanceof Container)) {
+                            sender.sendMessage(Component.text("Look at a chest to see where golems at it would take an item.",
+                                    NamedTextColor.YELLOW));
+                            return;
+                        }
+                        routeReport.report(sender, at, new ItemStack(routeItem(args[args.length - 1])));
+                        return;
+                    }
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage(Component.text("From the console: /cgc route <x> <y> <z> [world] <item>", NamedTextColor.RED));
+                        return;
+                    }
+                    Block target = player.getTargetBlockExact(6);
+                    if (target == null || !(target.getState(false) instanceof Container)) {
+                        sender.sendMessage(Component.text("Look at a chest to see where golems at it would take an item.",
+                                NamedTextColor.YELLOW));
+                        return;
+                    }
+                    if (!player.hasPermission(Claims.ALL_CLAIMS) && !claims.mayOpen(player, target)) {
+                        sender.sendMessage(Component.text("You can't open that container (locked, or in someone else's"
+                                + " claim), so you can't route from it either.", NamedTextColor.RED));
+                        return;
+                    }
+                    ItemStack item = args.length > 1 ? new ItemStack(routeItem(args[1])) : player.getInventory().getItemInMainHand();
+                    if (item.isEmpty()) {
+                        sender.sendMessage(Component.text("Hold an item, or name one: /cgc route <item>.", NamedTextColor.YELLOW));
+                        return;
+                    }
+                    routeReport.report(player, target, item);
+                }
                 case "label" -> {
                     Block at = blockArg(sender, args);
                     if (at != null) {
@@ -1358,6 +1445,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 }
                 case "version" -> updates.report(sender);
                 case "settings" -> settingsReport.report(sender, args.length > 1 ? args[1] : null);
+                case "config" -> configCommand.run(sender, args);
                 case "groups" -> groupsReport.report(sender, args);
                 case "stats" -> stats.report(sender);
                 case "golems" -> {
@@ -1428,6 +1516,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         }
 
         /** The block at "<x> <y> <z> [world]" after the subcommand, or null if not given. */
+        /** An item named on the command line (case doesn't matter), or an error saying so. */
+        private Material routeItem(String name) {
+            Material m = Material.matchMaterial(name);
+            if (m == null || m.isLegacy() || !m.isItem()) {
+                throw new IllegalArgumentException("No item named '" + name + "'.");
+            }
+            return m;
+        }
+
         private Block blockArg(CommandSender sender, String[] args) {
             if (args.length < 4) {
                 return null;
@@ -1487,6 +1584,16 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 }
                 return out;
             }
+            if (args.length == 2 && args[0].equalsIgnoreCase("route")) {
+                String prefix = args[1].toLowerCase(Locale.ROOT);
+                List<String> out = new ArrayList<>();
+                for (Material m : Material.values()) {
+                    if (!m.isLegacy() && m.isItem() && out.size() < 100 && m.getKey().getKey().startsWith(prefix)) {
+                        out.add(m.getKey().getKey());
+                    }
+                }
+                return out;
+            }
             if (args.length >= 3 && args[0].equalsIgnoreCase("find")) {
                 return radiusSuggestions(args[args.length - 1]);
             }
@@ -1496,6 +1603,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     out.add("all");
                 }
                 return out;
+            }
+            if (args.length >= 2 && args[0].equalsIgnoreCase("config") && admin) {
+                return configCommand.suggest(args);
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("settings") && admin) {
                 String prefix = args[1].toLowerCase(Locale.ROOT);
@@ -1546,7 +1656,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
         @Override
         public boolean canUse(CommandSender sender) {
-            for (String sub : List.of("find", "check", "label", "overflow", "storage", "stats", "golems")) {
+            for (String sub : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems")) {
                 if (mayUse(sender, sub)) {
                     return true;
                 }

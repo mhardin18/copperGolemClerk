@@ -141,7 +141,7 @@ class CommandTargetPaperTest extends PaperTest {
     @Test
     void theCommandIsHiddenFromThoseWhoMayUseNoneOfItsParts() throws Exception {
         PlayerMock nobody = server.addPlayer();
-        for (String perm : List.of("find", "check", "label", "overflow", "storage", "stats", "golems")) {
+        for (String perm : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems")) {
             nobody.addAttachment(plugin, "coppergolemclerk." + perm, false);
         }
         assertFalse(canUse(nobody));
@@ -149,7 +149,7 @@ class CommandTargetPaperTest extends PaperTest {
         assertTrue(canUse(server.getConsoleSender()));
         PlayerMock admin = server.addPlayer();
         admin.addAttachment(plugin, "coppergolemclerk.admin", true);
-        for (String perm : List.of("find", "check", "label", "overflow", "storage", "stats", "golems")) {
+        for (String perm : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems")) {
             admin.addAttachment(plugin, "coppergolemclerk." + perm, false);
         }
         assertTrue(canUse(admin), "an admin always sees it");

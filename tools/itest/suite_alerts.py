@@ -104,3 +104,20 @@ def _(c):
         return [(done.at is not None, "shrieker delivered"), (done.since() > 5, "waited 5s more"),
                 (not alerts(c), f"no alerts (got {len(alerts(c))})")]
     return check
+
+
+@scenario("alert-far-delivery", "alerts", 120, "far-delivery-alerts: 6: logs go from the copper chest to an unlabelled chest of oak logs 12 blocks away: one alert names the distance and the item.", alone=True)
+def _(c):
+    set_options(c, far_delivery_alerts="6")
+    c.chest("copper", 2, 10, [("birch_log", 16)], block="waxed_copper_chest")
+    c.chest("far", 14, 10, [("oak_log", 1)])
+    c.golem(4, 10)
+    done = Trigger()
+
+    def check():
+        got = alerts(c, "unlabelled chest")
+        done.fire_when(lambda: c.count("far", "birch_log") == 16, lambda: None)
+        return [(done.at is not None, "logs delivered"), (done.since() > 5, "waited 5s more"),
+                (any("birch log 12 blocks from the copper chest" in l for l in got), "an alert names the item and 12 blocks"),
+                (len(got) == 1, f"one alert (got {len(got)})")]
+    return check

@@ -182,8 +182,10 @@ def _(c):
 @scenario("furnace-collected-by-hopper", "furnace", 60, "A labelled furnace with a (locked by redstone) hopper under it: golems leave its ingots to the hopper.")
 def _(c):
     furnace(c, "furnace", 8, 10, result=("iron_ingot", 10), label="[raw iron]")
+    # A powered hopper doesn't pull, so the ingots stay in the furnace. The redstone goes first: a
+    # hopper placed before it can pull an ingot in the moment between the two commands.
+    c.block(9, 10, "redstone_block", dy=-1)
     hopper(c, "under", 8, 10, "down", dy=-1)
-    c.block(9, 10, "redstone_block", dy=-1)  # a powered hopper doesn't pull, so the ingots stay in the furnace
     c.cleanup.append("setblock {} {} {} minecraft:air".format(*c.abs(9, 10, -1)))
     c.chest("ingots", 14, 10, [("iron_ingot", 1)])
     c.golem(4, 10)

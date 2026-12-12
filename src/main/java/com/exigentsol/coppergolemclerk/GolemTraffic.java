@@ -101,12 +101,12 @@ final class GolemTraffic implements Listener {
         }
     }
 
-    /** Wake every golem that is currently giving way (also used on shutdown). */
     /** True while this golem is stepping aside for another. */
     boolean isYielding(UUID golem) {
         return yielding.containsKey(golem);
     }
 
+    /** Wake every golem that is currently giving way (also used on shutdown). */
     void releaseAll() {
         for (UUID id : List.copyOf(yielding.keySet())) {
             if (Bukkit.getEntity(id) instanceof CopperGolem golem) {
@@ -404,10 +404,6 @@ final class GolemTraffic implements Listener {
         return feet.getLocation().clone().add(0.5, 0, 0.5);
     }
 
-    /**
-     * True if a golem can stand in this block: open with a solid floor, or a low
-     * floor covering (carpet, a bottom slab) to stand on, and headroom above.
-     */
     /** Whether a block can be walked through. Unit tests swap this out (the test server lacks Block.isPassable). */
     static java.util.function.Predicate<Block> passable = Block::isPassable;
     /** The top of a block's collision boxes (0 with none). A seam: MockBukkit lacks Block.getCollisionShape. */
@@ -420,6 +416,10 @@ final class GolemTraffic implements Listener {
         return top;
     };
 
+    /**
+     * True if a golem can stand in this block: open with a solid floor, or a low
+     * floor covering (carpet, a bottom slab) to stand on, and headroom above.
+     */
     static boolean canStandIn(Block feet) {
         Block head = feet.getRelative(0, 1, 0);
         if (!passable.test(head) || isHazard(feet.getType()) || isHazard(head.getType())) {
@@ -431,6 +431,16 @@ final class GolemTraffic implements Listener {
         }
         double top = collisionTop.applyAsDouble(feet);
         return top >= 0 && top <= 0.5 + 1e-6;
+    }
+
+    /**
+     * Where a golem stands in this block: on top of a carpet or bottom slab, else on the
+     * block's floor. Putting it at the block's floor inside a carpet leaves it 1/16 low, low
+     * enough to walk under a chest that sits on the next carpet and stay wedged there.
+     */
+    static Location standingSpot(Block feet) {
+        double top = passable.test(feet) ? 0 : Math.max(0, collisionTop.applyAsDouble(feet));
+        return feet.getLocation().clone().add(0.5, top, 0.5);
     }
 
     /**

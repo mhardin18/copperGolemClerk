@@ -224,6 +224,29 @@ public final class SortListener implements Listener {
                 && ChestLabels.noGolems(container.getInventory(), plugin);
     }
 
+    /** The chests golems may be steered to: the kind of chest, and which. */
+    record Pick(Set<HomeFinder.Pos> set, String kind) {
+    }
+
+    /** Matching chests, else overflow and empty ones in the configured order. Shared with /cgc route. */
+    static Pick choose(HomeFinder.Homes found, boolean allowEmpty, boolean overflowFirst) {
+        if (!found.matching().isEmpty()) {
+            return new Pick(found.matching(), "matching chest");
+        }
+        Set<HomeFinder.Pos> empty = allowEmpty ? found.empty() : Set.of();
+        Set<HomeFinder.Pos> first = overflowFirst ? found.overflow() : empty;
+        Set<HomeFinder.Pos> second = overflowFirst ? empty : found.overflow();
+        Set<HomeFinder.Pos> set = !first.isEmpty() ? first : second;
+        return new Pick(set, set == found.overflow() ? "overflow chest" : "empty chest");
+    }
+
+    /** The picked chests within vanilla's reach: the ones used while any exists. Shared with /cgc route. */
+    static Set<HomeFinder.Pos> lowOf(Set<HomeFinder.Pos> pick, Set<HomeFinder.Pos> high) {
+        Set<HomeFinder.Pos> low = new java.util.HashSet<>(pick);
+        low.removeAll(high);
+        return low;
+    }
+
     /** Whether a golem carrying this may go to this chest, apart from [No Golems] (checked last: it reads signs). */
     private void steer(ItemTransportingEntityValidateTargetEvent event, Entity golem, ItemStack held, Block block) {
         if (golem instanceof org.bukkit.entity.CopperGolem copper && furnaces.offer(copper, held)) {
@@ -252,20 +275,9 @@ public final class SortListener implements Listener {
         HomeFinder.Pos pos = HomeFinder.Pos.of(block);
         boolean allowed;
         String why;
-        Set<HomeFinder.Pos> pick;
-        String kind;
-        if (!found.matching().isEmpty()) {
-            pick = found.matching();
-            kind = "matching chest";
-        } else {
-            // No matching chest has room: overflow and empty chests, in the configured order.
-            Set<HomeFinder.Pos> empty = plugin.allowEmptyChests() ? found.empty() : Set.of();
-            boolean overflowFirst = plugin.overflowBeforeEmpty();
-            Set<HomeFinder.Pos> first = overflowFirst ? found.overflow() : empty;
-            Set<HomeFinder.Pos> second = overflowFirst ? empty : found.overflow();
-            pick = !first.isEmpty() ? first : second;
-            kind = pick == found.overflow() ? "overflow chest" : "empty chest";
-        }
+        Pick chosen = choose(found, plugin.allowEmptyChests(), plugin.overflowBeforeEmpty());
+        Set<HomeFinder.Pos> pick = chosen.set();
+        String kind = chosen.kind();
         // Chests above vanilla's reach (deliver-reach): vanilla can't open them, so the plugin
         // delivers there itself, but only when no chest of the same kind is within vanilla's reach.
         Set<HomeFinder.Pos> high = found.high();
@@ -276,8 +288,7 @@ public final class SortListener implements Listener {
                     usable.add(p);
                 }
             }
-            Set<HomeFinder.Pos> low = new java.util.HashSet<>(usable);
-            low.removeAll(high);
+            Set<HomeFinder.Pos> low = lowOf(usable, high);
             if (low.isEmpty() && !usable.isEmpty() && startHighDelivery(golem, held, usable)) {
                 event.setAllowed(false);
                 return;
@@ -327,7 +338,7 @@ public final class SortListener implements Listener {
         String reason = match.reason();
         switch (match.kind()) {
             case LABEL_MATCH, GROUP -> result = Event.Result.ALLOW;
-            case LABEL_OTHER, NO_GOLEMS -> result = Event.Result.DENY;
+            case LABEL_OTHER, NO_GOLEMS, HOPPER_FED -> result = Event.Result.DENY;
             case EXACT, NONE -> result = Event.Result.DEFAULT; // vanilla: yes for exact, no otherwise
             case OVERFLOW -> {
                 // Only for items with no other home. After the timeout, take anything.
@@ -373,6 +384,14 @@ public final class SortListener implements Listener {
         if (accepted) {
             homes.accepted(event.getEntity().getUniqueId());
             tidier.delivered(container);
+            if (plugin.farDeliveryAlerts() > 0 && ChestMatcher.hasRoom(held, container)) {
+                // Vanilla decides DEFAULT results: only report when the item fits.
+                org.bukkit.Location at = ChestLabels.locationOf.apply(container);
+                if (at != null) {
+                    Block destination = at.getBlock();
+                    homes.alertIfFar(event.getEntity(), held, destination, HomeFinder.halvesOf(container, destination), match.kind());
+                }
+            }
             if (plugin.stats() != null) {
                 plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(), held.getAmount(), true);
             }

@@ -68,7 +68,10 @@ final class HomeFinder {
      * A golem's search for a home for its current item: when it started, and the
      * copper chest it took the item from (null if none was found next to it).
      */
-    record Search(Material type, long startedMillis, UUID world, Pos source) {
+    record Search(Material type, long startedMillis, UUID world, Pos source, boolean fromCopperChest) {
+        Search(Material type, long startedMillis, UUID world, Pos source) {
+            this(type, startedMillis, world, source, false);
+        }
     }
 
     /**
@@ -150,7 +153,7 @@ final class HomeFinder {
     void startSearch(Entity golem, Material type, Block source) {
         plugin.rescue().noteHome(golem, source); // only if it's a copper chest
         searches.put(golem.getUniqueId(), new Search(type, System.currentTimeMillis(),
-                golem.getWorld().getUID(), Pos.of(source)));
+                golem.getWorld().getUID(), Pos.of(source), Returns.isCopperChest(source.getType())));
         activeMillis.put(golem.getUniqueId(), 0L);
         stepEnds.remove(golem.getUniqueId());
         cache.remove(golem.getUniqueId());
@@ -228,8 +231,10 @@ final class HomeFinder {
         if (search == null || search.type() != type) {
             Block source = Returns.sourceChestNear(golem);
             plugin.rescue().noteHome(golem, source);
+            // No startSearch: the golem took the item from a copper chest itself (vanilla), and
+            // it's still beside it, since a new item is steered right where it was picked up.
             search = new Search(type, System.currentTimeMillis(), golem.getWorld().getUID(),
-                    source == null ? null : Pos.of(source));
+                    source == null ? null : Pos.of(source), source != null);
             searches.put(golem.getUniqueId(), search);
             activeMillis.put(golem.getUniqueId(), 0L);
             stepEnds.remove(golem.getUniqueId());
@@ -358,7 +363,7 @@ final class HomeFinder {
     void restart(UUID id) {
         Search search = searches.get(id);
         if (search != null) {
-            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source()));
+            searches.put(id, new Search(search.type(), System.currentTimeMillis(), search.world(), search.source(), search.fromCopperChest()));
             activeMillis.put(id, 0L);
             stepEnds.remove(id);
         }
@@ -415,7 +420,11 @@ final class HomeFinder {
      * plugin has to walk the golem there and move the items itself.
      */
     static boolean beyondVanilla(Entity golem, Set<Pos> halves) {
-        Block at = golem.getLocation().getBlock();
+        return beyondVanilla(golem.getLocation(), halves);
+    }
+
+    static boolean beyondVanilla(Location from, Set<Pos> halves) {
+        Block at = from.getBlock();
         for (Pos p : halves) {
             if (Math.abs(p.x() - at.getX()) <= VANILLA_DISTANCE && Math.abs(p.z() - at.getZ()) <= VANILLA_DISTANCE) {
                 return false;
@@ -453,9 +462,6 @@ final class HomeFinder {
     }
 
     /** Same, around any spot (for /cgc overflow). */
-    /** A chunk's block entities. Unit tests swap this out (the test server can't list them). */
-    static java.util.function.Function<org.bukkit.Chunk, BlockState[]> blockEntities = chunk -> chunk.getTileEntities(false);
-
     static List<BlockState> containersInRange(Location center, boolean riding, Predicate<Material> types) {
         return containersWithin(center, riding ? 1 : searchDistance, riding ? 1 : 8, types);
     }
@@ -468,18 +474,18 @@ final class HomeFinder {
         int chunkX = at.getX() >> 4;
         int chunkZ = at.getZ() >> 4;
         int chunkRadius = Math.floorDiv(h, 16) + 1;
+        long now = System.currentTimeMillis();
         for (int cx = chunkX - chunkRadius; cx <= chunkX + chunkRadius; cx++) {
             for (int cz = chunkZ - chunkRadius; cz <= chunkZ + chunkRadius; cz++) {
                 if (!world.isChunkLoaded(cx, cz)) {
                     continue;
                 }
-                for (BlockState state : blockEntities.apply(world.getChunkAt(cx, cz))) {
-                    if (!(state instanceof Container) || !types.test(state.getType())) {
+                for (BlockState state : ContainerIndex.containers(world, cx, cz, now)) {
+                    if (!types.test(state.getType())) {
                         continue;
                     }
-                    Block block = state.getBlock();
-                    if (Math.abs(block.getX() - at.getX()) <= h && Math.abs(block.getZ() - at.getZ()) <= h
-                            && Math.abs(block.getY() - at.getY()) <= v) {
+                    if (Math.abs(state.getX() - at.getX()) <= h && Math.abs(state.getZ() - at.getZ()) <= h
+                            && Math.abs(state.getY() - at.getY()) <= v && ContainerIndex.stillThere(state)) {
                         found.add(state);
                     }
                 }
@@ -538,6 +544,20 @@ final class HomeFinder {
     }
 
     private Homes scan(Entity golem, ItemStack held) {
+        return scan(golem.getLocation(), golem, held);
+    }
+
+    /**
+     * What a golem standing at a spot would choose from, for /cgc route: the same scan as a real
+     * golem's, with no golem (so no full-chest alerts, and rows counted from the block, not the mob).
+     */
+    Homes homesAt(Location at, ItemStack held) {
+        return scan(at, null, held);
+    }
+
+    /** golem: the golem searching, or null for a spot with no golem (/cgc route). */
+    private Homes scan(Location at, Entity golem, ItemStack held) {
+        World world = at.getWorld();
         Set<Pos> matching = new HashSet<>();
         Set<Pos> allMatching = new HashSet<>();
         Set<Pos> overflow = new HashSet<>();
@@ -547,7 +567,7 @@ final class HomeFinder {
         int reach = plugin.deliverReach();
         int bestSpecificity = Integer.MAX_VALUE;
 
-        for (BlockState state : containersInRange(golem, HomeFinder::isDestination)) {
+        for (BlockState state : containersInRange(at, golem != null && Seats.riding(golem), HomeFinder::isDestination)) {
             if (!(state instanceof Container container)) {
                 continue;
             }
@@ -562,10 +582,10 @@ final class HomeFinder {
                 continue; // it won't open; or a shulker box, which can't hold a shulker box
             }
             // The hopper checks only look at the block below, unless there's a hopper: cheaper than reading labels.
-            if (feedsCopperChest(world(golem), halves)) {
+            if (feedsCopperChest(world, halves)) {
                 continue; // an input chest for a copper chest: refilling it would loop items forever
             }
-            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world(golem), halves)) {
+            if (plugin.furnaceFeeding() && HopperLines.feedsFurnace(world, halves)) {
                 continue; // feeds a smelter through hoppers: only furnace feeding puts things in it
             }
             // Most chests aren't for this item: find that out before the dearer checks below (cats,
@@ -575,30 +595,30 @@ final class HomeFinder {
             if (!kind.isHome() && kind != ChestMatcher.Kind.OVERFLOW && kind != ChestMatcher.Kind.EMPTY) {
                 continue;
             }
-            if (cannotOpen(world(golem), state, halves) || isWaterlogged(world(golem), halves)) {
+            if (cannotOpen(world, state, halves) || isWaterlogged(world, halves)) {
                 continue; // it won't open, so it can't be anyone's destination
             }
             if (!isVanillaTarget(state.getType())) {
                 // A barrel or shulker box: vanilla golems never use them, so the plugin delivers.
-                if (pluginRow(world(golem), halves) == Integer.MAX_VALUE) {
+                if (pluginRow(world, halves) == Integer.MAX_VALUE) {
                     continue; // nowhere to stand within reach of it
                 }
                 high.addAll(halves);
-            } else if (beyondVanilla(golem, halves)) {
+            } else if (beyondVanilla(at, halves)) {
                 // Past vanilla's 32 blocks (search-distance): vanilla never sees it, so the plugin delivers.
-                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world(golem), halves);
+                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world, halves);
                 if (row == Integer.MAX_VALUE || row > Math.max(Reach.VANILLA, reach)) {
                     continue; // nowhere to stand within reach of it
                 }
                 high.addAll(halves);
             } else if (reach > Reach.VANILLA) {
-                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world(golem), halves);
+                int row = golem instanceof org.bukkit.entity.Mob mob ? Reach.rowFor(mob, halves) : Reach.rowOf(world, halves);
                 if (row > Reach.VANILLA && row <= reach) {
                     high.addAll(halves); // out of vanilla's reach, within ours
                 }
             }
 
-            if (plugin.fullChestAlerts()) {
+            if (golem != null && plugin.fullChestAlerts()) {
                 alertIfFull(block, halves, inventory, kind, held);
             }
             if (kind.isHome() && ChestMatcher.hasRoom(held, inventory)) {
@@ -660,6 +680,50 @@ final class HomeFinder {
         if (filled >= percent) {
             plugin.alerts().send("overflow-filling:" + id, place, "The [Overflow] chest at " + where + " is "
                     + filled + "% full (" + used + " of " + slots.length + " slots).");
+        }
+    }
+
+    /**
+     * far-delivery-alerts: a golem put an item in a chest no label chose (exact, group or empty)
+     * more than that many blocks (search-distance's measure: the larger of the two horizontal
+     * distances) from the copper chest it took the item from. Skipped unless the search's source is a copper chest: the one the
+     * plugin handed the item from, or the one beside the golem when it picked the item up
+     * itself (not a furnace, cauldron or [Overflow] chest).
+     */
+    void alertIfFar(Entity golem, ItemStack held, Block block, Set<Pos> halves, ChestMatcher.Kind kind) {
+        int limit = plugin.farDeliveryAlerts();
+        if (limit <= 0 || held == null || halves.isEmpty()
+                || (kind != ChestMatcher.Kind.EXACT && kind != ChestMatcher.Kind.GROUP && kind != ChestMatcher.Kind.EMPTY)) {
+            return;
+        }
+        Search search = searches.get(golem.getUniqueId());
+        if (search == null || search.source() == null || !search.fromCopperChest() || search.type() != held.getType()
+                || !block.getWorld().getUID().equals(search.world())) {
+            return;
+        }
+        Pos src = search.source();
+        Pos nearest = null;
+        int distance = Integer.MAX_VALUE;
+        for (Pos p : halves) {
+            int d = Math.max(Math.abs(p.x() - src.x()), Math.abs(p.z() - src.z()));
+            if (d < distance) {
+                distance = d;
+                nearest = p;
+            }
+        }
+        if (distance <= limit) {
+            return;
+        }
+        Pos first = halves.stream().min(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z)).orElse(nearest);
+        Location place = new Location(block.getWorld(), first.x(), first.y(), first.z());
+        Location from = new Location(block.getWorld(), src.x(), src.y(), src.z());
+        String item = held.getType().getKey().getKey().replace('_', ' ');
+        boolean sent = plugin.alerts().send("far:" + block.getWorld().getName() + ":" + first + ":" + held.getType(), place,
+                "Golems took " + item + " " + distance + " blocks from the copper chest at " + Alerts.at(from)
+                + " to an unlabelled chest at " + Alerts.at(place)
+                + ". Label a chest nearer for it (or put [No Golems] on that one).");
+        if (sent && plugin.debug()) {
+            plugin.getLogger().info("Far delivery: " + item + ", " + distance + " blocks (far-delivery-alerts " + limit + ").");
         }
     }
 
@@ -733,13 +797,6 @@ final class HomeFinder {
     }
 
     /**
-     * True if a chest that would take this item (matching, overflow, or an allowed
-     * empty chest) is within a few blocks of the golem. A golem standing there is
-     * waiting its turn (vanilla queues golems at a chest that's open, and can even
-     * queue behind its own unfinished interaction for up to a minute), not stuck,
-     * so its item shouldn't be returned yet.
-     */
-    /**
      * True if a chest in this golem's range would take the item: a matching one or an
      * [Overflow] chest with room, or an empty chest (with allow-empty-chests). Used before the
      * plugin hands a golem something it would otherwise have to hold forever.
@@ -750,6 +807,13 @@ final class HomeFinder {
                 || (plugin.allowEmptyChests() && !homes.empty().isEmpty());
     }
 
+    /**
+     * True if a chest that would take this item (matching, overflow, or an allowed
+     * empty chest) is within a few blocks of the golem. A golem standing there is
+     * waiting its turn (vanilla queues golems at a chest that's open, and can even
+     * queue behind its own unfinished interaction for up to a minute), not stuck,
+     * so its item shouldn't be returned yet.
+     */
     boolean waitingNearHome(Entity golem, ItemStack held) {
         Homes homes = scan(golem, held);
         Location at = golem.getLocation();
@@ -784,7 +848,6 @@ final class HomeFinder {
         return destinations.contains(type);
     }
 
-    /** Chests and trapped chests: the only containers vanilla golems put items into themselves. */
     /** A chest golems would pick over another for an item: where it is and why (for /cgc check and /cgc label). */
     record Rival(Block block, int specificity, String reason) {
     }
@@ -832,6 +895,7 @@ final class HomeFinder {
         return best;
     }
 
+    /** Chests and trapped chests: the only containers vanilla golems put items into themselves. */
     static boolean isVanillaTarget(Material type) {
         return type == Material.CHEST || type == Material.TRAPPED_CHEST;
     }

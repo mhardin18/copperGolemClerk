@@ -99,8 +99,9 @@ Every `run.py` run saves its results in `~/claude/itest-results/<date>-<time>-<w
 `ITEST_RESULTS` overrides the folder. `~/claude/itest-results/latest` points at the
 newest. Older runs are kept.
 
-- `output.txt` is everything the run printed. Its plain summary line comes just before the
-  `Results saved in` line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
+- `output.txt` is everything the run printed. Each line starts with the date and time,
+  `[2026-12-12 01:23:45]`. Its plain summary line comes just before the `Results saved in`
+  line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
@@ -185,8 +186,8 @@ error or exception in the server log during a scenario fails it.
 | edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |
 | scenes | whole sorting rooms end to end; a manual 10-minute soak |
 | conflicts | other plugins deciding where golems may put things (needs GolemTestHooks) |
-| commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc overflow`, `disabled-worlds` |
-| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports |
+| commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc route`, `/cgc overflow`, `disabled-worlds` |
+| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports, `/cgc config` (`config-command`) |
 | books | sign labels naming an enchantment (`[Mending]`, `[Efficiency bks]`, `[Books: Silk, Aqua]` over two lines, ranges like `[Bk: A-E]`) send enchanted books to their own chests; a homeless book doesn't block the others |
 | tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off |
 | options | each config switch changes what golems do |
@@ -202,7 +203,7 @@ error or exception in the server log during a scenario fails it.
 | lava | lava bucket fuel, a cauldron dripping lava refills, `furnace-lava-min-items`, and cauldron search range |
 | furnace, furnace-edge, furnace-trips, furnace-refill | furnace feeding, fuelling and taking out, mid-job changes, fewer fuller trips, `furnace-refill-below` and `furnace-wait-seconds` |
 | modes | golems switched to vanilla (sort like vanilla, no marker), antenna markers through switches, unloads and statues; iron and snow golems untouched |
-| alerts | full-chest and filling-[Overflow] alerts: the chest and item named once, no alert when there's room, `full-chest-alerts` and `overflow-alert-percent` |
+| alerts | full-chest and filling-[Overflow] alerts: the chest and item named once, no alert when there's room, `full-chest-alerts` and `overflow-alert-percent`; far deliveries to an unlabelled chest (`far-delivery-alerts`) |
 | carry | `carry-amount`: bigger loads per trip, stack-size caps, fetching from [Overflow], out-of-range values |
 | claims | GriefPrevention claims: alerts go to the claim owner, lost-golem teleport by owner permission, `/cgc stats` counted per owner |
 | destinations | barrels and shulker boxes as destinations (`destination-containers`): labels, contents, blocked lids, reach, full-container alerts |

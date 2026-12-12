@@ -117,7 +117,7 @@ final class ItemFinder implements Listener {
             }
         }
         for (Chunk chunk : chunks) {
-            for (BlockState state : HomeFinder.blockEntities.apply(chunk)) {
+            for (BlockState state : ContainerIndex.blockEntities.apply(chunk)) {
                 if (!(state instanceof Container container) || seen.contains(state.getBlock())) {
                     continue;
                 }

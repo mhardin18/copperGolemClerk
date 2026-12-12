@@ -161,7 +161,7 @@ final class ReachDelivery {
         ItemStack held = equipment.getItemInMainHand();
         ChestMatcher.Kind kind = matcher.classify(held, inventory).kind();
         if (kind == ChestMatcher.Kind.NO_GOLEMS || kind == ChestMatcher.Kind.LABEL_OTHER
-                || kind == ChestMatcher.Kind.NONE || !ChestMatcher.hasRoom(held, inventory)
+                || kind == ChestMatcher.Kind.NONE || kind == ChestMatcher.Kind.HOPPER_FED || !ChestMatcher.hasRoom(held, inventory)
                 || HomeFinder.refuses(block.getType(), held.getType())) {
             return; // changed while the golem walked over; its search goes on
         }
@@ -173,6 +173,9 @@ final class ReachDelivery {
         equipment.setItemInMainHand(rest);
         world.playSound(block.getLocation().clone().add(0.5, 0.5, 0.5), Sound.ENTITY_ITEM_PICKUP, 0.6f, 0.8f);
         homes.accepted(golem.getUniqueId());
+        if (rest.getAmount() < before) {
+            homes.alertIfFar(golem, held, block, job.halves(), kind);
+        }
         if (rest.isEmpty()) {
             homes.forget(golem);
         }

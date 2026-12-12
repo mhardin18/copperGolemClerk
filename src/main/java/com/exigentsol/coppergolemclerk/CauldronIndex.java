@@ -16,7 +16,8 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 
 /**
- * Where the cauldrons are, chunk by chunk, for golems looking for lava within search-distance.
+ * Where the cauldrons are, chunk by chunk: for golems looking for lava within search-distance,
+ * and for avoid-cauldrons, which listens for mob moves only while a golem is near a filled one.
  * Cauldrons aren't block entities, so they can't be listed the way chests are, and reading
  * every block out to 128 was far too slow. Instead each chunk is asked whether it has a
  * cauldron at all (a quick look at its block palette); only chunks that do are scanned. What's
@@ -32,19 +33,39 @@ final class CauldronIndex {
     /** How far up or down golems look for a cauldron: the same as for chests and furnaces. */
     static final int VERTICAL = 8;
 
-    private static BlockData empty;
-    private static BlockData lava;
+    private static BlockData[] kinds;
 
-    /** Whether a chunk may have a cauldron (empty or lava). A seam: MockBukkit lacks Chunk.contains. */
+    /** Any cauldron: empty, lava, water or powder snow (furnace feeding wants the first two, avoid-cauldrons the last three). */
+    static boolean isCauldron(Material type) {
+        return type == Material.CAULDRON || type == Material.LAVA_CAULDRON || type == Material.WATER_CAULDRON
+                || type == Material.POWDER_SNOW_CAULDRON;
+    }
+
+    /** Whether a chunk may have a cauldron. A seam: MockBukkit lacks Chunk.contains. */
     static Predicate<Chunk> mayHaveCauldron = chunk -> {
-        if (empty == null) {
-            empty = Material.CAULDRON.createBlockData();
-            lava = Material.LAVA_CAULDRON.createBlockData();
+        if (kinds == null) {
+            // Water and powder snow cauldrons have levels: each level is its own block state.
+            List<BlockData> all = new ArrayList<>();
+            all.add(Material.CAULDRON.createBlockData());
+            all.add(Material.LAVA_CAULDRON.createBlockData());
+            for (Material leveled : new Material[] {Material.WATER_CAULDRON, Material.POWDER_SNOW_CAULDRON}) {
+                for (int level = 1; level <= 3; level++) {
+                    org.bukkit.block.data.Levelled data = (org.bukkit.block.data.Levelled) leveled.createBlockData();
+                    data.setLevel(level);
+                    all.add(data);
+                }
+            }
+            kinds = all.toArray(new BlockData[0]);
         }
-        return chunk.contains(empty) || chunk.contains(lava);
+        for (BlockData kind : kinds) {
+            if (chunk.contains(kind)) {
+                return true;
+            }
+        }
+        return false;
     };
 
-    /** Every empty or lava cauldron in a chunk. A seam: MockBukkit lacks chunk snapshots. */
+    /** Every cauldron in a chunk (see isCauldron). A seam: MockBukkit lacks chunk snapshots. */
     static Function<Chunk, List<HomeFinder.Pos>> scan = CauldronIndex::scanSnapshot;
 
     private record Key(UUID world, int x, int z) {
@@ -113,7 +134,7 @@ final class CauldronIndex {
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
                     Material type = snap.getBlockType(x, y, z);
-                    if (type == Material.CAULDRON || type == Material.LAVA_CAULDRON) {
+                    if (isCauldron(type)) {
                         found.add(new HomeFinder.Pos(baseX + x, y, baseZ + z));
                     }
                 }

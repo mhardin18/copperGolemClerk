@@ -75,8 +75,8 @@ final class FurnaceFeeder {
      * @param furnace for fuel jobs: the furnace the fuel is for; else null
      * @param stops   for FEED: the furnaces still to visit, the current one first; for SUPPLY_TAKE: the
      *                furnaces the load is meant for (claimed, so other golems leave them alone)
+     * @param clock   when the walk is given up (see WalkClock); FEED_WAIT has its own limit
      */
-    /** clock: when the walk is given up (see WalkClock); FEED_WAIT has its own limit. */
     private record Job(Kind kind, UUID world, HomeFinder.Pos target, HomeFinder.Pos furnace, Material type,
                        Location walk, long startedMillis, List<HomeFinder.Pos> stops, WalkClock clock) {
     }

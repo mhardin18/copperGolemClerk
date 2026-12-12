@@ -122,6 +122,31 @@ def _(c):
                      f"one setting explained: {one[:120]}")]
 
 
+@scenario("config-command", "config", 30, "/cgc config changes one line of config.yml and applies it at once; a value the reload refuses is put back; default restores the default.", alone=True)
+def _(c):
+    before = original()
+    try:
+        set_reply = re.sub(r"§.", "", c.r.cmd("coppergolemclerk config tidy-chests false"))
+        after_set = open(CONFIG).read()
+        shown = re.sub(r"§.", "", c.r.cmd("coppergolemclerk settings tidy-chests"))
+        bad_reply = re.sub(r"§.", "", c.r.cmd("coppergolemclerk config carry-amount 99"))
+        after_bad = open(CONFIG).read()
+        default_reply = re.sub(r"§.", "", c.r.cmd("coppergolemclerk config tidy-chests default"))
+        after_default = open(CONFIG).read()
+    finally:
+        restore(c)
+    changed = [b for a, b in zip(before.split("\n"), after_set.split("\n")) if a != b]
+    return lambda: [("Set tidy-chests to false" in set_reply, f"reply: {set_reply.strip()[:120]}"),
+                    (changed == ["tidy-chests: false"] and len(after_set) == len(before) + 1,
+                     f"only the setting's line changed: {changed}"),
+                    (shown.startswith("tidy-chests: false"), f"applied without a reload: {shown[:80]}"),
+                    ("carry-amount wasn't changed" in bad_reply and "must be 1 to 64" in bad_reply,
+                     f"bad value refused: {bad_reply.strip()[:120]}"),
+                    (after_bad == after_set, "refused value not left in config.yml"),
+                    ("Set tidy-chests to true (was false)" in default_reply, f"default: {default_reply.strip()[:120]}"),
+                    (after_default == before, "default put the file back as it was")]
+
+
 @scenario("groups-report", "config", 30, "/cgc groups names a bad entry, an item put in a second group (and which group wins), a missing built-in group with the older name kept instead, and changed groups; it shows one group and one item.", alone=True)
 def _(c):
     text = original_groups().replace('  ores:\n    - "*_ORE"\n', '  ores:\n    - "*_ORE"\n    - DIAMOND\n    - "*ZZZ*"\n', 1)
