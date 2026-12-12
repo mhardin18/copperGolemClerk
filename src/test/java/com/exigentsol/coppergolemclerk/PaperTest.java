@@ -185,6 +185,29 @@ abstract class PaperTest {
         return s;
     }
 
+    /**
+     * Lock a container, as a player's named key would. MockBukkit can't lock with an item
+     * (Lockable.setLockItem throws), so this is the one place the deprecated name lock is used.
+     */
+    @SuppressWarnings("deprecation")
+    static void lock(BlockState state) {
+        ((org.bukkit.block.Lockable) state).setLock("key");
+        state.update(true);
+    }
+
+    /**
+     * A damage event as the server makes one, with a DamageSource. Paper marks every EntityDamageEvent
+     * constructor internal and for removal (plugins aren't meant to make these events), and MockBukkit's
+     * LivingEntitySimulation.simulateDamage always gives the cause CUSTOM, while GolemCauldrons checks for
+     * LAVA. So the tests make the event here, the one place that uses those constructors.
+     */
+    @SuppressWarnings("removal")
+    static org.bukkit.event.entity.EntityDamageEvent damage(org.bukkit.entity.Entity entity,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause cause, org.bukkit.damage.DamageType type, double amount) {
+        return new org.bukkit.event.entity.EntityDamageEvent(entity, cause,
+                org.bukkit.damage.DamageSource.builder(type).build(), amount);
+    }
+
     CopperGolem golem(double x, double z) {
         return world.spawn(new Location(world, x + 0.5, FLOOR, z + 0.5), CopperGolem.class);
     }
