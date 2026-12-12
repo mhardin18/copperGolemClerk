@@ -5,13 +5,11 @@ import java.util.Map;
 import org.bstats.bukkit.Metrics;
 import org.bstats.charts.AdvancedPie;
 import org.bstats.charts.SimplePie;
-import org.bukkit.World;
-import org.bukkit.entity.CopperGolem;
 
 /**
  * Anonymous usage statistics on bStats (https://bstats.org/plugin/bukkit/CopperGolemClerk/35857).
- * Besides bStats' own server data, two charts: how many golems the plugin looks after, and which
- * optional features are switched on. bStats asks for the data every 30 minutes on the main thread
+ * Besides bStats' own server data, two charts: how many golems the plugin looked after in the
+ * last 24 hours (GolemSightings), and which optional features are switched on. bStats asks for the data every 30 minutes on the main thread
  * and sends it from its own thread. Server owners turn it off in plugins/bStats/config.yml.
  */
 final class UsageStats {
@@ -21,28 +19,28 @@ final class UsageStats {
 
     private UsageStats() {}
 
+    /** False when bStats is turned off for this JVM (unit tests). */
+    static boolean allowed() {
+        return !Boolean.getBoolean(OFF_PROPERTY);
+    }
+
     /** Starts bStats, or returns null when it is turned off for this JVM. */
-    static Metrics start(CopperGolemClerk plugin) {
-        if (Boolean.getBoolean(OFF_PROPERTY)) {
+    static Metrics start(CopperGolemClerk plugin, GolemSightings sightings) {
+        if (!allowed()) {
             return null;
         }
         Metrics metrics = new Metrics(plugin, PLUGIN_ID);
-        metrics.addCustomChart(new SimplePie("golems", () -> golemRange(countGolems(plugin))));
+        metrics.addCustomChart(new SimplePie("golems", () -> golems(sightings, System.currentTimeMillis())));
         metrics.addCustomChart(new AdvancedPie("features", () -> features(plugin)));
         return metrics;
     }
 
-    /** Copper golems in loaded chunks that the plugin looks after (not vanilla-mode ones). */
-    static int countGolems(CopperGolemClerk plugin) {
-        int count = 0;
-        for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
-                if (plugin.manages(golem)) {
-                    count++;
-                }
-            }
-        }
-        return count;
+    /** The golems chart's value: golems seen in the last 24 hours (the loaded ones now included), as a range. */
+    static String golems(GolemSightings sightings, long now) {
+        sightings.sample(now);
+        String range = golemRange(sightings.count(now));
+        sightings.save();
+        return range;
     }
 
     /** The golem count as a range, so no server is identifiable by its exact number. */

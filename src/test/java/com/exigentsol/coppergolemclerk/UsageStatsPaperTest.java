@@ -15,7 +15,8 @@ class UsageStatsPaperTest extends PaperTest {
     @Test
     void testsNeverStartBStats() {
         assertEquals("true", System.getProperty(UsageStats.OFF_PROPERTY), "build.gradle.kts sets it for tests");
-        assertNull(UsageStats.start(plugin));
+        assertNull(UsageStats.start(plugin, new GolemSightings(plugin)));
+        assertEquals(false, UsageStats.allowed());
     }
 
     @Test
@@ -33,17 +34,58 @@ class UsageStatsPaperTest extends PaperTest {
         assertEquals("over 200", UsageStats.golemRange(201));
     }
 
+    private static final long HOUR = 60L * 60 * 1000;
+
+    @org.junit.jupiter.api.BeforeEach
+    void noSavedSightings() {
+        new java.io.File(plugin.getDataFolder(), GolemSightings.FILE).delete();
+    }
+
     @Test
     void onlyGolemsThePluginLooksAfterAreCounted() {
         WorldMock other = server.addSimpleWorld("other");
         golem(2, 2);
         golem(4, 2);
         other.spawn(new Location(other, 2, FLOOR, 2), CopperGolem.class);
-        assertEquals(3, UsageStats.countGolems(plugin));
+        GolemSightings seen = new GolemSightings(plugin);
+        seen.sample(1000);
+        assertEquals(3, seen.count(1000));
 
         assertNull(setting("disabled-worlds", "[other]"));
         assertNull(plugin.loadSettings());
-        assertEquals(2, UsageStats.countGolems(plugin), "golems in a disabled world are vanilla's");
+        GolemSightings fresh = new GolemSightings(plugin);
+        fresh.sample(1000);
+        assertEquals(2, fresh.count(1000), "golems in a disabled world are vanilla's");
+    }
+
+    @Test
+    void golemsStayCountedForADayAfterTheirChunkUnloads() {
+        CopperGolem a = golem(2, 2);
+        golem(4, 2);
+        GolemSightings seen = new GolemSightings(plugin);
+        long now = 10 * 24 * HOUR;
+        seen.sample(now);
+        a.remove(); // gone from the loaded world, as when nobody is near
+        seen.sample(now + HOUR);
+        assertEquals(2, seen.count(now + HOUR), "seen an hour ago still counts");
+        assertEquals("1-5", UsageStats.golems(seen, now + 2 * HOUR));
+        assertEquals(1, seen.count(now + 25 * HOUR), "the one not seen for over a day is dropped");
+    }
+
+    @Test
+    void sightingsSurviveARestart() {
+        golem(2, 2);
+        golem(4, 2);
+        GolemSightings seen = new GolemSightings(plugin);
+        long now = System.currentTimeMillis();
+        seen.sample(now);
+        seen.save();
+        for (CopperGolem g : world.getEntitiesByClass(CopperGolem.class)) {
+            g.remove();
+        }
+        GolemSightings after = new GolemSightings(plugin);
+        assertEquals(2, after.count(now), "read back from " + GolemSightings.FILE);
+        assertEquals(0, after.count(now + 25 * HOUR));
     }
 
     @Test
