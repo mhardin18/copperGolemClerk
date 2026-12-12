@@ -51,13 +51,33 @@ def _paper(server):
     return None
 
 
+def stamp():
+    """The time for the start of a log line: [2026-12-12 01:23:45]."""
+    return datetime.datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
+
+
+def unstamp(line):
+    """A log line without the time stamp() put in front of it, for code that reads run.py's output."""
+    return re.sub(r"^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] ", "", line)
+
+
 class _Tee:
+    """Writes to every stream, each line starting with the date and time (blank lines stay blank)."""
+
     def __init__(self, *streams):
         self.streams = streams
+        self.line_start = True
 
     def write(self, text):
+        out = []
+        for piece in text.splitlines(keepends=True):
+            if self.line_start and piece.strip():
+                out.append(stamp() + " ")
+            out.append(piece)
+            self.line_start = piece.endswith("\n")
+        stamped = "".join(out)
         for s in self.streams:
-            s.write(text)
+            s.write(stamped)
             s.flush()
         return len(text)
 
