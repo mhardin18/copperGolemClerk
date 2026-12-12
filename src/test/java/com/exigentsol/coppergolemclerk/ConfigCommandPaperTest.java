@@ -125,8 +125,9 @@ class ConfigCommandPaperTest extends PaperTest {
         int carry = plugin.carryAmount();
         String before = text();
         String out = run(console(), "cgc config carry-amount 99");
-        assertTrue(out.contains("carry-amount wasn't changed"), out);
-        assertTrue(out.contains("carry-amount must be 1 to 64"), out);
+        assertTrue(out.contains("carry-amount wasn't changed (it's still " + carry + ")"), out);
+        assertTrue(out.contains("carry-amount must be 1 to 64 (it's 99)."), out);
+        assertFalse(out.contains("using 64"), "the refused value's fallback isn't used, so isn't mentioned: " + out);
         assertEquals(before, text());
         assertEquals(carry, plugin.carryAmount());
         assertTrue(plugin.settingWarnings().isEmpty(), "the warning went with the value: " + plugin.settingWarnings());

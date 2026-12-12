@@ -93,9 +93,10 @@ final class ConfigCommand {
         if (problem != null || (!warnings.isEmpty() && !KEPT_WITH_WARNING.contains(key))) {
             write(file, before);
             plugin.loadSettings();
-            sender.sendMessage(Component.text(key + " wasn't changed:", NamedTextColor.RED));
+            String stays = old != null ? old : SettingsReport.text(plugin.shippedConfig().get(key));
+            sender.sendMessage(Component.text(key + " wasn't changed (it's still " + stays + "):", NamedTextColor.RED));
             for (String w : warnings) {
-                sender.sendMessage(Component.text("  " + w, NamedTextColor.RED));
+                sender.sendMessage(Component.text("  " + refused(w), NamedTextColor.RED));
             }
             return;
         }
@@ -106,6 +107,14 @@ final class ConfigCommand {
             sender.sendMessage(Component.text("  " + w, NamedTextColor.YELLOW));
         }
         plugin.getLogger().info(sender.getName() + " set " + key + " to " + value + " (" + was + ") with /cgc config.");
+    }
+
+    /**
+     * A reload warning as the reason a value was refused: without its "; using N." ending,
+     * since the value was put back and N isn't used.
+     */
+    static String refused(String warning) {
+        return warning.replaceFirst("; using [^;]*\\.$", ".");
     }
 
     private List<String> warningsFor(String key) {
