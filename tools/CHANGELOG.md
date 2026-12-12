@@ -13,6 +13,9 @@ Versions are the plugin release each change came out with.
 - `route-explains-the-chest-choice`: a new scenario in the `commands` suite for `/cgc route`. `impact.py` maps `RouteReport` to the commands suite.
 - `config-command`: a new scenario in the `config` suite for `/cgc config`. `impact.py` maps `ConfigCommand` to the config suite.
 
+### Changed
+- Test logs show the date and time on every line: `[2026-12-12 01:23:45]`. Before, `run-tests.sh` and `run-perf.sh` showed only the time on their own lines, and the scenario results and progress lines from `run.py` (in the terminal and `output.txt`) had none. A long run's log now shows when each scenario finished.
+
 ### Fixed
 - `run-perf.sh` now honours `--force`. Before, it refused while an itest run was going even with `--force`, which only `perf.py` read.
 - `classify.py` now writes the board page with the item list filled in. The README said it did, but nothing did.

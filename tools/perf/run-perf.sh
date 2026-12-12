@@ -31,7 +31,7 @@ case "${1:-}" in
 esac
 [ $# -gt 0 ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
-log() { echo "[$(date +%T)] $*"; }
+log() { echo "[$(date "+%F %T")] $*"; }
 
 force=0
 for a in "$@"; do [ "$a" = --force ] && force=1; done
