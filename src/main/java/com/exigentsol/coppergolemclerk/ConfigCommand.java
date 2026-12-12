@@ -93,9 +93,10 @@ final class ConfigCommand {
         if (problem != null || (!warnings.isEmpty() && !KEPT_WITH_WARNING.contains(key))) {
             write(file, before);
             plugin.loadSettings();
-            sender.sendMessage(Component.text(key + " wasn't changed:", NamedTextColor.RED));
+            String stays = old != null ? old : SettingsReport.text(plugin.shippedConfig().get(key));
+            sender.sendMessage(Component.text(key + " wasn't changed (it's still " + stays + "):", NamedTextColor.RED));
             for (String w : warnings) {
-                sender.sendMessage(Component.text("  " + w, NamedTextColor.RED));
+                sender.sendMessage(Component.text("  " + refused(key, w), NamedTextColor.RED));
             }
             return;
         }
@@ -106,6 +107,26 @@ final class ConfigCommand {
             sender.sendMessage(Component.text("  " + w, NamedTextColor.YELLOW));
         }
         plugin.getLogger().info(sender.getName() + " set " + key + " to " + value + " (" + was + ") with /cgc config.");
+    }
+
+    /**
+     * A reload warning as the reason a value was refused, under "key wasn't changed (it's still X):".
+     * The setting's name isn't repeated ("carry-amount must be" becomes "It must be", "furnace-fuel: dirt"
+     * becomes "dirt"), nor the value just typed ("(it's 99)"), and the "; using N." or "; ignored."
+     * ending goes, since the whole value was put back: N isn't used and the rest of a list isn't kept.
+     */
+    static String refused(String key, String warning) {
+        String w = warning.replaceFirst("; (using [^;]*|ignored)\\.$", ".").replaceFirst(" \\(it's [^)]*\\)", "");
+        if (w.startsWith(key + ": ")) {
+            return w.substring(key.length() + 2);
+        }
+        if (w.startsWith(key + " is ")) {
+            return "It's " + w.substring(key.length() + 4);
+        }
+        if (w.startsWith(key + " ")) {
+            return "It " + w.substring(key.length() + 1);
+        }
+        return w;
     }
 
     private List<String> warningsFor(String key) {

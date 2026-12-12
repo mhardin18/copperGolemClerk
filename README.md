@@ -1340,9 +1340,9 @@ the new value and the old one.
   list). `default` puts the shipped default back. Only letters, digits and `_ : # * . - /` can
   be set this way; anything else needs editing `config.yml`.
 - **Refused values.** If the reload warns about the setting (for example `carry-amount 99`,
-  which must be 1 to 64), the change is put back and the warning shown, so `config.yml` never
-  keeps a value the plugin isn't using. The exception is `disabled-worlds`, which keeps a world
-  that doesn't exist yet and shows the warning.
+  which must be 1 to 64), the change is put back and you're told why and what the setting still
+  is, so `config.yml` never keeps a value the plugin isn't using. The exception is
+  `disabled-worlds`, which keeps a world that doesn't exist yet and shows the warning.
 - **A mistake in the file.** A `config.yml` with a YAML mistake is left alone. Fix it, then run
   `/cgc reload`.
 - **Groups.** Item groups and `group-aliases` can't be changed this way. They're in

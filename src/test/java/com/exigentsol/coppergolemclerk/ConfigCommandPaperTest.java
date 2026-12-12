@@ -125,11 +125,49 @@ class ConfigCommandPaperTest extends PaperTest {
         int carry = plugin.carryAmount();
         String before = text();
         String out = run(console(), "cgc config carry-amount 99");
-        assertTrue(out.contains("carry-amount wasn't changed"), out);
-        assertTrue(out.contains("carry-amount must be 1 to 64"), out);
+        assertTrue(out.contains("carry-amount wasn't changed (it's still " + carry + ")"), out);
+        assertTrue(out.contains("  It must be 1 to 64."), out);
+        assertFalse(out.contains("99"), "the value just typed isn't repeated: " + out);
+        assertFalse(out.contains("using 64"), "the refused value's fallback isn't used, so isn't mentioned: " + out);
         assertEquals(before, text());
         assertEquals(carry, plugin.carryAmount());
         assertTrue(plugin.settingWarnings().isEmpty(), "the warning went with the value: " + plugin.settingWarnings());
+    }
+
+    @Test
+    void aRefusedChoiceDoesNotSayWhatWouldBeUsedInstead() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config match-mode some");
+        assertTrue(out.contains("match-mode wasn't changed (it's still all)"), out);
+        assertTrue(out.contains("  It must be 'all' or 'any'."), out);
+        assertFalse(out.contains("using"), out);
+        assertEquals(before, text());
+    }
+
+    @Test
+    void aListWithABadEntryIsRefusedWholeNotPartlyIgnored() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config furnace-fuel coal, dirt");
+        assertTrue(out.contains("furnace-fuel wasn't changed (it's still "), out);
+        assertTrue(out.contains("  dirt doesn't burn in a furnace."), out);
+        assertFalse(out.contains("ignored"), "the whole list was put back, not just dirt: " + out);
+        assertEquals(before, text());
+    }
+
+    @Test
+    void refusedSaysWhyWithoutRepeatingTheNameOrTheValue() {
+        assertEquals("It must be 1 to 64.",
+                ConfigCommand.refused("carry-amount", "carry-amount must be 1 to 64 (it's 99); using 64."));
+        assertEquals("It must be 0 (no limit) or more.", ConfigCommand.refused("fetchers-per-overflow-chest",
+                "fetchers-per-overflow-chest must be 0 (no limit) or more (it's -1); using 4."));
+        assertEquals("It must be 2 to 5 (chest rows).",
+                ConfigCommand.refused("deliver-reach", "deliver-reach must be 2 to 5 (chest rows); using 5."));
+        assertEquals("'box' isn't one of chest, trapped_chest, barrel, shulker_box.",
+                ConfigCommand.refused("destination-containers",
+                        "destination-containers: 'box' isn't one of chest, trapped_chest, barrel, shulker_box; ignored."));
+        assertEquals("It's empty: golems won't put items anywhere.", ConfigCommand.refused("destination-containers",
+                "destination-containers is empty: golems won't put items anywhere."));
+        assertEquals("config.yml has a mistake.", ConfigCommand.refused("carry-amount", "config.yml has a mistake."));
     }
 
     @Test
