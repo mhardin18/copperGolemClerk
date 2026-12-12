@@ -69,6 +69,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private GolemCauldrons cauldrons;
     private UpdateChecker updates;
     private org.bstats.bukkit.Metrics usageStats;
+    private GolemSightings sightings;
     private volatile boolean logGolemDeaths;
     private volatile int deliverReach = Reach.VANILLA;
     private volatile int takeReach = Reach.VANILLA;
@@ -213,7 +214,13 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         updates = new UpdateChecker(this);
         getServer().getPluginManager().registerEvents(updates, this);
         updates.configure(updateCheck, updateCheckUrl);
-        usageStats = UsageStats.start(this);
+        if (UsageStats.allowed() && UsageStats.enabledInBStatsConfig(getDataFolder().getParentFile())) {
+            sightings = new GolemSightings(this);
+            // Every 5 minutes, so golems are counted whenever someone is near them, not only
+            // if they happen to be when bStats asks.
+            getServer().getScheduler().runTaskTimer(this, () -> sightings.sample(System.currentTimeMillis()), 20 * 60, 20 * 300);
+            usageStats = UsageStats.start(this, sightings);
+        }
         registerCommand("coppergolemclerk", "Copper Golem Clerk: smart copper golem sorting", List.of("cgc"), new Command());
     }
 
@@ -457,6 +464,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
+        }
+        if (sightings != null) {
+            sightings.save(System.currentTimeMillis());
+            sightings = null;
         }
         CauldronIndex.clear();
         ContainerIndex.clear();
