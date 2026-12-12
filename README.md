@@ -1153,17 +1153,22 @@ that page.
 - bStats' standard data: server software and Minecraft version, Java version, the plugin
   version, the number of players online, the core count and OS, and a rough location (the
   country, which bStats works out from the IP address; it doesn't store IPs).
-- A `golems` chart: how many copper golems the plugin looks after in loaded chunks, only as a
-  range (0, 1-5, 6-10, 11-25, 26-50, 51-100, 101-200 or over 200). Golems switched to vanilla
-  and golems in `disabled-worlds` aren't counted.
+- A `golems` chart: how many different copper golems the plugin saw in the last 24 hours, only
+  as a range (0, 1-5, 6-10, 11-25, 26-50, 51-100, 101-200 or over 200). Golems switched to
+  vanilla and golems in `disabled-worlds` aren't counted.
 - A `features` chart: which of these are on: `furnace-feeding`, reach above vanilla
   (`deliver-reach` or `take-reach` above 2), `greet-other-golems`, `sit-on-cushions` and
   `avoid-cauldrons`.
 
 **What is not sent:** player names, UUIDs, coordinates, chest contents or any config text.
 
-The data is collected every 30 minutes. Counting golems takes a moment on the main thread,
-and bStats sends the data from its own background thread, so there's no measurable tick cost.
+The data is collected every 30 minutes. Every 5 minutes the plugin looks at the loaded golems
+it looks after, which takes a moment on the main thread. bStats sends the data from its own
+background thread, so there's no measurable tick cost.
+
+The sightings are kept in `plugins/CopperGolemClerk/golem-sightings.yml`: each golem's ID and
+when it was last seen, for 24 hours. A restart doesn't reset the count. The file never leaves the
+server.
 
 **To opt out,** set `enabled: false` in `plugins/bStats/config.yml` and restart. That one file
 covers every plugin on the server that uses bStats. There's no setting for it in this plugin's
