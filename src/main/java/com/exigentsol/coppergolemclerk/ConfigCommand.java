@@ -96,7 +96,7 @@ final class ConfigCommand {
             String stays = old != null ? old : SettingsReport.text(plugin.shippedConfig().get(key));
             sender.sendMessage(Component.text(key + " wasn't changed (it's still " + stays + "):", NamedTextColor.RED));
             for (String w : warnings) {
-                sender.sendMessage(Component.text("  " + refused(w), NamedTextColor.RED));
+                sender.sendMessage(Component.text("  " + refused(key, w), NamedTextColor.RED));
             }
             return;
         }
@@ -110,11 +110,23 @@ final class ConfigCommand {
     }
 
     /**
-     * A reload warning as the reason a value was refused: without its "; using N." or "; ignored."
-     * ending, since the whole value was put back: N isn't used, and the rest of a list isn't kept.
+     * A reload warning as the reason a value was refused, under "key wasn't changed (it's still X):".
+     * The setting's name isn't repeated ("carry-amount must be" becomes "It must be", "furnace-fuel: dirt"
+     * becomes "dirt"), nor the value just typed ("(it's 99)"), and the "; using N." or "; ignored."
+     * ending goes, since the whole value was put back: N isn't used and the rest of a list isn't kept.
      */
-    static String refused(String warning) {
-        return warning.replaceFirst("; (using [^;]*|ignored)\\.$", ".");
+    static String refused(String key, String warning) {
+        String w = warning.replaceFirst("; (using [^;]*|ignored)\\.$", ".").replaceFirst(" \\(it's [^)]*\\)", "");
+        if (w.startsWith(key + ": ")) {
+            return w.substring(key.length() + 2);
+        }
+        if (w.startsWith(key + " is ")) {
+            return "It's " + w.substring(key.length() + 4);
+        }
+        if (w.startsWith(key + " ")) {
+            return "It " + w.substring(key.length() + 1);
+        }
+        return w;
     }
 
     private List<String> warningsFor(String key) {
