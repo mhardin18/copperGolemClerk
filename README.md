@@ -1168,7 +1168,8 @@ background thread, so there's no measurable tick cost.
 
 The sightings are kept in `plugins/CopperGolemClerk/golem-sightings.yml`: each golem's ID and
 when it was last seen, for 24 hours. A restart doesn't reset the count. The file never leaves the
-server.
+server. With bStats turned off (`enabled: false` in `plugins/bStats/config.yml`), no sightings are
+kept and the file isn't written.
 
 **To opt out,** set `enabled: false` in `plugins/bStats/config.yml` and restart. That one file
 covers every plugin on the server that uses bStats. There's no setting for it in this plugin's
