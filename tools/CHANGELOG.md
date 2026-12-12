@@ -6,6 +6,8 @@ jar. Plugin changes are in the main [CHANGELOG](../CHANGELOG.md).
 
 Versions are the plugin release each change came out with.
 
+## 3.5.0 (in progress)
+
 ## 3.4.0 (2026-12-12)
 
 ### New
