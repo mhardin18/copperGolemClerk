@@ -99,8 +99,9 @@ Every `run.py` run saves its results in `~/claude/itest-results/<date>-<time>-<w
 `ITEST_RESULTS` overrides the folder. `~/claude/itest-results/latest` points at the
 newest. Older runs are kept.
 
-- `output.txt` is everything the run printed. Its plain summary line comes just before the
-  `Results saved in` line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
+- `output.txt` is everything the run printed. Each line starts with the date and time,
+  `[2026-12-12 01:23:45]`. Its plain summary line comes just before the `Results saved in`
+  line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
