@@ -618,6 +618,7 @@ class GolemRescueMorePaperTest extends PaperTest {
 
     @Test
     void aGolemGettingCloserKeepsWalkingAndIsAimedAgain() {
+        copperChest(70, 0);
         long now = System.currentTimeMillis();
         ScriptGolem g = walker(-30, new GolemRescue.Home("world", 70, FLOOR, 0), now - 30_000, 120, now - 25_000);
         rescue.tick();
@@ -642,6 +643,34 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(told.contains("is lost at -30, " + FLOOR + ", 0, 100 blocks from its copper chest at 70, " + FLOOR
                 + ", 0, and can't find a way back."), told);
         assertTrue(rescue.note(g).startsWith("lost at -30"), rescue.note(g));
+    }
+
+    @Test
+    void aWalkWhoseHomeStopsBeingAWorkPlaceEndsAndTheHomeIsForgotten() {
+        PlayerMock admin = admin();
+        Block home = copperChest(70, 0);
+        long now = System.currentTimeMillis();
+        // no progress for 21 s: with the home still there, it would give up with an alert
+        ScriptGolem g = walker(-30, new GolemRescue.Home("world", 70, FLOOR, 0), now - 40_000, 100, now - 21_000);
+        setHome(g, "world", 70, FLOOR, 0);
+        home.setType(Material.AIR);
+        rescue.tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()));
+        assertEquals(1, g.stops);
+        assertNull(rescue.homeOf(g));
+        assertEquals("", heard(admin));
+        assertNull(rescue.note(g));
+
+        // the same for an [Overflow] chest whose sign is taken down mid-walk
+        Block overflow = chest(30, 0);
+        Block label = sign(overflow, "[Overflow]");
+        ScriptGolem h = walker(-30, new GolemRescue.Home("world", 30, FLOOR, 0), now - 40_000, 100, now - 21_000);
+        setHome(h, "world", 30, FLOOR, 0);
+        label.setType(Material.AIR);
+        rescue.tick();
+        assertFalse(rescue.isRescuing(h.getUniqueId()));
+        assertNull(rescue.homeOf(h));
+        assertEquals("", heard(admin));
     }
 
     @Test

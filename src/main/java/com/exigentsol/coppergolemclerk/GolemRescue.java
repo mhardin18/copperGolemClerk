@@ -350,6 +350,17 @@ final class GolemRescue {
             golem.getPathfinder().stopPathfinding();
             return true;
         }
+        Home home = walk.home();
+        if (world.isChunkLoaded(home.x() >> 4, home.z() >> 4)
+                && !isWorkPlace(world.getBlockAt(home.x(), home.y(), home.z()))) {
+            // Its home was broken (or its sign taken down) mid-walk: nothing to walk back to, and
+            // carrying on would end in a false "can't find a way back". Forget it, as check() does;
+            // the next check looks for work again.
+            golem.getPathfinder().stopPathfinding();
+            clearHome(golem);
+            trouble.remove(golem.getUniqueId());
+            return true;
+        }
         if (inRange(at, walk.home()) && workPlaceInRange(golem)) {
             golem.getPathfinder().stopPathfinding();
             trouble.remove(golem.getUniqueId());
