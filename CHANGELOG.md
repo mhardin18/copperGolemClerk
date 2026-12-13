@@ -6,7 +6,7 @@ To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
-## 3.4.1 (in progress)
+## 3.4.1 (2026-12-13)
 
 Bug fixes only: no new settings or commands. Upgrading is recommended for every server, especially for the fix for a sign with several stars in a row that could stall the server, and the fix that stops `/cgc route`, `/cgc overflow` and `/cgc check` from showing chests in other players' claims.
 
