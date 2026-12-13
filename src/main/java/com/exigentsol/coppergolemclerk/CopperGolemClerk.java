@@ -781,7 +781,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             updates.configure(updateCheck, updateCheckUrl);
         }
         Set<String> off = new HashSet<>();
-        for (String name : config.getStringList("disabled-worlds")) {
+        for (String name : stringList(config, "disabled-worlds")) {
             off.add(name.trim().toLowerCase(Locale.ROOT));
             if (getServer().getWorld(name.trim()) == null) {
                 getLogger().warning("disabled-worlds: no world named '" + name.trim() + "' (yet); check the spelling.");
@@ -1035,11 +1035,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     /** furnace-fuel: fuels in order of preference (unknown names and non-fuels are warned about). */
     private List<Material> fuelSetting(YamlConfiguration config) {
-        if (!config.isList("furnace-fuel")) {
+        if (!config.isList("furnace-fuel") && !config.isString("furnace-fuel")) {
             return FurnaceFeeder.defaultFuel();
         }
         java.util.LinkedHashSet<Material> fuel = new java.util.LinkedHashSet<>();
-        for (String raw : config.getStringList("furnace-fuel")) {
+        for (String raw : stringList(config, "furnace-fuel")) {
             Material m = Material.matchMaterial(raw.trim().replace(' ', '_'));
             if (m == null || !m.isItem()) {
                 getLogger().warning("furnace-fuel: '" + raw + "' isn't an item; ignored.");
@@ -1050,6 +1050,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
         }
         return List.copyOf(fuel);
+    }
+
+    /** A list setting; one value without brackets (disabled-worlds: world_nether) is a list of one. */
+    static List<String> stringList(ConfigurationSection config, String key) {
+        return config.isString(key) ? List.of(config.getString(key)) : config.getStringList(key);
     }
 
     /** A whole-number setting kept within min..max; out-of-range values are warned about and clamped. */
@@ -1065,8 +1070,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     /** destination-containers: chest, trapped_chest, barrel, shulker_box (every colour). */
     private Set<Material> destinationSetting(YamlConfiguration config) {
-        List<String> names = config.isList("destination-containers") ? config.getStringList("destination-containers")
-                : List.of("chest", "trapped_chest");
+        List<String> names = config.isList("destination-containers") || config.isString("destination-containers")
+                ? stringList(config, "destination-containers") : List.of("chest", "trapped_chest");
         Set<Material> types = java.util.EnumSet.noneOf(Material.class);
         for (String raw : names) {
             String name = raw.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "").replace(' ', '_');

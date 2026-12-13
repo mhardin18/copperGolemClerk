@@ -173,6 +173,9 @@ class ConfigLoadingPaperTest extends PaperTest {
                 plugin.settingWarnings());
         assertNull(setting("disabled-worlds", "[]"));
         assertTrue(plugin.enabledIn(world));
+        assertNull(setting("disabled-worlds", world.getName()));
+        assertFalse(plugin.enabledIn(world), "one world without brackets is a list of one");
+        assertTrue(plugin.enabledIn(other));
     }
 
     @Test
@@ -184,7 +187,7 @@ class ConfigLoadingPaperTest extends PaperTest {
         assertTrue(plugin.settingWarnings().contains("furnace-fuel: stone doesn't burn in a furnace; ignored."),
                 plugin.settingWarnings().toString());
         assertNull(setting("furnace-fuel", "coal"));
-        assertEquals(FurnaceFeeder.defaultFuel(), plugin.furnaceFuel(), "not a list: the default");
+        assertEquals(List.of(Material.COAL), plugin.furnaceFuel(), "one fuel without brackets is a list of one");
     }
 
     @Test
@@ -203,9 +206,9 @@ class ConfigLoadingPaperTest extends PaperTest {
         assertNull(setting("destination-containers", "[]"));
         assertFalse(HomeFinder.isDestination(Material.CHEST));
         assertEquals(List.of("destination-containers is empty: golems won't put items anywhere."), plugin.settingWarnings());
-        assertNull(setting("destination-containers", "chest"));
-        assertTrue(HomeFinder.isDestination(Material.CHEST), "not a list: chests and trapped chests");
-        assertTrue(HomeFinder.isDestination(Material.TRAPPED_CHEST));
+        assertNull(setting("destination-containers", "barrel"));
+        assertTrue(HomeFinder.isDestination(Material.BARREL), "one name without brackets is a list of one");
+        assertFalse(HomeFinder.isDestination(Material.CHEST));
     }
 
     @Test
