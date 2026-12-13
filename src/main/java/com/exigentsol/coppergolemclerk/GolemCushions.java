@@ -12,6 +12,9 @@ import org.bukkit.World;
 import org.bukkit.entity.CopperGolem;
 import org.bukkit.entity.Cushion;
 import org.bukkit.entity.Entity;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -38,13 +41,13 @@ import org.bukkit.persistence.PersistentDataType;
  * golem up first (furnace jobs, fetches, greetings). Here, a seated golem stands up when it
  * stops being idle (items to take in a copper chest, say, which vanilla would fetch), when
  * sit-on-cushions is turned off or the golem is switched to vanilla, and for every golem the
- * plugin seated when the plugin stops. Seated golems are marked (a PDC key) so the plugin only
+ * plugin seated when the plugin stops or its chunk unloads. Seated golems are marked (a PDC key) so the plugin only
  * stands up golems it sat down itself when it's off or the golem is vanilla; a golem a player
  * put on a cushion with /ride stays put then.
  *
  * Golems have no sitting pose: a seated golem stands on the cushion, a little higher.
  */
-final class GolemCushions {
+final class GolemCushions implements Listener {
 
     /** best: the closest it has got to the cushion so far, and when. */
     private record Walk(UUID cushion, long startedMillis, double best, long bestAtMillis) {
@@ -166,6 +169,22 @@ final class GolemCushions {
             }
         }
         walks.clear();
+    }
+
+    /**
+     * standUpAll only reaches loaded golems, so one seated in a chunk that is unloaded when the
+     * server stops would be saved seated, and sit for good if the plugin were then removed. So a
+     * golem the plugin seated stands up as its chunk unloads (it is saved standing, just above the
+     * cushion); when the chunk loads again and it has still nothing to do, it sits down again as usual.
+     * Its walk and idle time need no tidying: tick() drops those of golems that aren't loaded.
+     */
+    @EventHandler
+    public void onEntitiesUnload(EntitiesUnloadEvent event) {
+        for (Entity e : event.getEntities()) {
+            if (e instanceof CopperGolem golem && seatedByUs(golem)) {
+                standUp(golem, "its chunk is unloading");
+            }
+        }
     }
 
     private void maybeStart(CopperGolem golem, long now) {
