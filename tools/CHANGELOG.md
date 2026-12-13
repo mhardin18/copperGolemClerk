@@ -8,6 +8,12 @@ Versions are the plugin release each change came out with.
 
 ## 3.5.0 (in progress)
 
+### New
+- `hunt`: a new suite (`tools/itest/suite_hunt.py`) for edge cases from the 2026-12-13 bug hunt. `hunt-divider-sign` checks that a `[-]` sign isn't a label. `hunt-hopper-drains-while-tidying` checks that a hopper draining a chest while golems deliver and tidy loses or doubles no cobblestone. `hunt-cauldron-unreachable` checks that a furnace still gets coal when the only lava cauldron can't be reached. `hunt-fuel-for-unreachable-furnace` checks that no coal ends up in `[Overflow]` for a furnace no golem can reach.
+
+### Fixed
+- `golems-radius` left its far golem behind after every run, because it stands outside the area `clear()` sweeps. The scenario now kills that golem by name afterwards.
+
 ## 3.4.0 (2026-12-12)
 
 ### New
