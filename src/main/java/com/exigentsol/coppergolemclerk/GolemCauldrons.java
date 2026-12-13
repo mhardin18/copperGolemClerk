@@ -228,6 +228,8 @@ final class GolemCauldrons implements Listener {
         if (!wanted || listenAlways) {
             return;
         }
+        // A golem that died or unloaded while held never moves again to clear its hold.
+        held.keySet().removeIf(id -> !(plugin.getServer().getEntity(id) instanceof CopperGolem g) || !g.isValid());
         boolean near = !detours.isEmpty() || !held.isEmpty();
         long now = System.currentTimeMillis();
         for (org.bukkit.World world : plugin.getServer().getWorlds()) {

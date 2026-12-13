@@ -319,6 +319,24 @@ class CauldronDetourPaperTest extends PaperTest {
         assertTrue((int) map("held").get(golem.getUniqueId()) >= 20, "keeps counting; nowhere to set it down");
     }
 
+    /** A golem gone (died, unloaded) while held over a cauldron: its hold is dropped, so the move listener can go. */
+    @Test
+    void aGolemGoneWhileHeldIsForgotten() {
+        GolemCauldrons.listenAlways = false; // watch() for real
+        Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
+        CopperGolem golem = golem(9, 9);
+        assertTrue(move(golem, at(cauldron, 0.5, 3, 0.5), at(cauldron, 0.5, 0.25, 0.5)).isCancelled());
+        assertEquals(1, map("held").get(golem.getUniqueId()));
+        golem.remove();
+        cauldron.setType(Material.AIR);
+        CauldronIndex.clear();
+        for (int i = 0; i <= GolemCauldrons.QUIET_WATCHES; i++) {
+            cauldrons().watch();
+        }
+        assertTrue(map("held").isEmpty());
+        assertFalse(cauldrons().listening(), "the watches are quiet");
+    }
+
     // ---- planning the walk around
 
     @Test
