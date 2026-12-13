@@ -171,6 +171,24 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void noDeliveryThroughTheBlockUnderTheChest() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        c.getRelative(0, -1, 0).setType(Material.STONE); // the chest sits on a block, open below that
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 5);
+        reach().start(g, halves(c), Material.DIRT);
+        g.teleport(new Location(world, 3.5, FLOOR, 0.5)); // right under it: close, but a block in the way
+        reach().tick();
+        assertTrue(reach().isDelivering(g.getUniqueId()), "not at the chest from under its floor");
+        assertEquals(5, g.getEquipment().getItemInMainHand().getAmount());
+        g.teleport(spotBeside(c));
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(5, inv(c).getItem(0).getAmount());
+    }
+
+    @Test
     void partialDeliveryLeavesTheRest() {
         assertNull(setting("deliver-reach", "4"));
         Block c = highChest(3, 0, "[dirt]");

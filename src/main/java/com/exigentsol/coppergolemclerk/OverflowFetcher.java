@@ -405,8 +405,9 @@ final class OverflowFetcher {
         }
         Location center = block.getLocation().clone().add(0.5, 0.5, 0.5);
         if (golem.getLocation().clone().add(0, golem.getHeight() / 2, 0).distance(center) <= REACH + 0.5
+                // Reach.arrived (as for deliveries), not plain distance, which took through a floor or wall corner
                 || (plugin.takeReach() > Reach.VANILLA
-                    && Reach.within(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
+                    && Reach.arrived(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
             takeItem(golem, block, inventory, fetch.type(), fetch.copper() ? "copper chest" : "overflow chest");
             Map<Material, Long> since = waitingSince.get(fetch.halves());
             if (since != null) {

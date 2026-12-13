@@ -590,6 +590,23 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     }
 
     @Test
+    void noTakingThroughTheBlockUnderAHighCopperChest() {
+        assertNull(setting("take-reach", "4"));
+        Block copper = highCopper(2, 0, FLOOR + 3, item(Material.DIRT, 20));
+        copper.getRelative(0, -1, 0).setType(Material.STONE); // it sits on a block, open below that
+        PathGolem g = pg(0, 0);
+        check();
+        assertTrue(fetcher().isFetching(g.getUniqueId()));
+        g.teleport(new Location(world, 2.5, FLOOR, 0.5)); // right under it: close, but a block in the way
+        check();
+        assertTrue(fetcher().isFetching(g.getUniqueId()), "not at the chest from under its floor");
+        assertTrue(g.getEquipment().getItemInMainHand().isEmpty());
+        g.teleport(new Location(world, 1.5, FLOOR, 0.5)); // beside it, open up to it
+        check();
+        assertEquals(16, g.getEquipment().getItemInMainHand().getAmount());
+    }
+
+    @Test
     void highCopperChestPastTakeReachIsIgnored() {
         assertNull(setting("take-reach", "4"));
         highCopper(2, 0, FLOOR + 4, item(Material.DIRT, 20));
