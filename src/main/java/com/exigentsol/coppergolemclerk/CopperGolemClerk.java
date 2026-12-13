@@ -586,7 +586,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getLogger().addHandler(catcher);
         java.util.logging.Filter filter = getLogger().getFilter();
         if (held != null) {
+            Thread reloading = Thread.currentThread();
             getLogger().setFilter(record -> { // before any handler: the console's and the catcher alike
+                if (Thread.currentThread() != reloading) {
+                    return filter == null || filter.isLoggable(record); // another thread's line (an update check, say): not ours to hold
+                }
                 held.add(record);
                 catcher.publish(record);
                 return false;
