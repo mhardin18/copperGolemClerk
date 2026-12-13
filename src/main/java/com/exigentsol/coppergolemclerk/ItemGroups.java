@@ -314,8 +314,9 @@ public final class ItemGroups {
                 return Optional.of(book);
             }
         }
-        if (rule == null && plainName) {
+        if (rule == null && plainName && words(key).length > 0) {
             // Last try: items with these words in their name ([stew] = mushroom/rabbit/suspicious stew).
+            // A label of only separators ([-], [_]) has no words, and no words would match every item.
             rule = ruleFor(m -> containsWords(m.name(), words(key)), "items with \"" + key + "\" in their name");
         }
         return Optional.ofNullable(rule);
