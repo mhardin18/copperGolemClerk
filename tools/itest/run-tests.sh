@@ -11,8 +11,8 @@
 #
 # Run it from anywhere; it works on the checkout it lives in. It needs the minecraft group
 # (to deploy and read pluginDev's RCON password) and passwordless
-# `sudo systemctl start|restart|stop mcd`. pluginDev is started if it was stopped and
-# stopped again afterwards; if it was running, it's restarted onto the new jar and left on.
+# `sudo systemctl start|restart|stop mcd`. pluginDev is started (or restarted onto the new
+# jar) and always stopped when the script ends, even if it was running before or the run fails.
 # To keep it going after you log out:  nohup tools/itest/run-tests.sh full >/dev/null 2>&1 &
 set -uo pipefail
 
@@ -33,6 +33,14 @@ esac
 args+=("$@")
 
 log() { echo "[$(date "+%F %T")] $*"; }
+
+stop_server() {
+    if systemctl is-active --quiet mcd; then
+        log "stopping pluginDev"
+        sudo -n /usr/bin/systemctl stop mcd || log "couldn't stop mcd: stop it with  sudo systemctl stop mcd"
+    fi
+}
+trap stop_server EXIT
 
 if [ $deploy = 1 ]; then
     log "building $(git -C "$ROOT" rev-parse --abbrev-ref HEAD) @ $(git -C "$ROOT" rev-parse --short HEAD)"
@@ -67,9 +75,7 @@ log "running: run.py ${args[*]:-(everything)}"
 python3 -I tools/itest/run.py "${args[@]}"
 status=$?
 
-if [ $was_running = 0 ]; then
-    log "stopping pluginDev (it was stopped before)"
-    sudo -n /usr/bin/systemctl stop mcd
-fi
+stop_server
+trap - EXIT
 log "done (exit $status). Results: $(readlink -f ~/claude/itest-results/latest 2>/dev/null)"
 exit $status
