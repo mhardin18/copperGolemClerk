@@ -389,6 +389,20 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void noLongerManagedGolemStopsWalking() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        int stops = g.stops;
+        setVanilla(g, true); // as for a golem over max-golems-per-claim: no modeChanged call stops it
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(stops + 1, g.stops, "not left walking to a chest vanilla can't open");
+    }
+
+    @Test
     void deadGolemDropsTheJob() {
         assertNull(setting("deliver-reach", "4"));
         Block c = highChest(3, 0, "[dirt]");
