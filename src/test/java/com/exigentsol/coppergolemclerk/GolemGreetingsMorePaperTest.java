@@ -489,6 +489,28 @@ class GolemGreetingsMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGolemWalkingBackThatIsNoLongerManagedStopsAndIsForgotten() {
+        ScriptGolem g = golemAt(20, 0);
+        returning(g, 0, 1000);
+        setVanilla(g, true);
+        tick();
+        assertFalse(map("returning").containsKey(g.getUniqueId()), "not busy with a walk back it no longer makes");
+        assertFalse(greetings.isBusy(g.getUniqueId()));
+        assertEquals(1, g.stops, "its walk back is stopped");
+        assertTrue(g.moves.isEmpty());
+    }
+
+    @Test
+    void settingOffStopsAGolemWalkingBack() {
+        ScriptGolem g = golemAt(20, 0);
+        returning(g, 0, 1000);
+        setting("greet-other-golems", "false");
+        tick();
+        assertTrue(map("returning").isEmpty());
+        assertEquals(1, g.stops, "its walk back is stopped");
+    }
+
+    @Test
     void aReturnToAnotherWorldIsDropped() {
         WorldMock elsewhere = server.addSimpleWorld("elsewhere");
         ScriptGolem g = golemAt(20, 0);
