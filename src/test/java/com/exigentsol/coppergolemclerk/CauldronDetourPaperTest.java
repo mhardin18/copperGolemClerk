@@ -298,13 +298,13 @@ class CauldronDetourPaperTest extends PaperTest {
     }
 
     @Test
-    void aFallingGolemWithNowhereToLandStaysHeld() {
+    void aFallingGolemWithNowhereToLandIsLetFallAfterTheHold() {
         Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
         // Wall in everything within 4 blocks, floor to head height and above.
         for (int x = -4; x <= 4; x++) {
             for (int z = -4; z <= 4; z++) {
                 for (int y = FLOOR - 2; y <= FLOOR + 3; y++) {
-                    if ((x != 0 || z != 0) && !(y == FLOOR - 1 && false)) {
+                    if (x != 0 || z != 0) {
                         world.getBlockAt(x, y, z).setType(Material.STONE);
                     }
                 }
@@ -313,10 +313,16 @@ class CauldronDetourPaperTest extends PaperTest {
         CopperGolem golem = golem(9, 9);
         Location high = at(cauldron, 0.5, 3, 0.5);
         Location into = at(cauldron, 0.5, 0.25, 0.5);
-        for (int i = 0; i < 25; i++) {
-            assertTrue(move(golem, high, into).isCancelled());
+        for (int i = 0; i < 19; i++) {
+            assertTrue(move(golem, high, into).isCancelled(), "held for the hold time");
         }
-        assertTrue((int) map("held").get(golem.getUniqueId()) >= 20, "keeps counting; nowhere to set it down");
+        List<String> log = captureLog(() -> {
+            setting("debug", "true");
+            assertFalse(move(golem, high, into).isCancelled(), "nowhere to set it down: it falls in");
+        });
+        assertNull(map("held").get(golem.getUniqueId()), "not held any more");
+        assertTrue(log.stream().anyMatch(l -> l.contains("nowhere to set it down")), log.toString());
+        assertFalse(move(golem, into, at(cauldron, 0.5, 0.3, 0.5)).isCancelled(), "free to move in it");
     }
 
     /** A golem gone (died, unloaded) while held over a cauldron: its hold is dropped, so the move listener can go. */

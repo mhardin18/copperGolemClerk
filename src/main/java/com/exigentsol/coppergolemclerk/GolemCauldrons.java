@@ -39,6 +39,8 @@ import org.bukkit.util.Vector;
  *   (vanilla's, the plugin's) are held back; at the end of the way its own paths take over.
  * - One falling into a cauldron (from a ledge, say) would hang above it, so after a second it
  *   is set down on the nearest open spot around the cauldron (up to SET_DOWN_RANGE blocks).
+ *   With no open spot there, it's let fall in rather than hang in the air for good (the damage
+ *   guards below keep a lava cauldron harmless).
  * - An idle golem turned back stays away: for KEEP_AWAY_MILLIS, a new path of its own (vanilla's
  *   wandering) that ends within KEEP_AWAY_RADIUS of that cauldron is refused, and so is one to
  *   a spot it was just found to have no way to. Without this, vanilla kept picking wander spots
@@ -315,6 +317,17 @@ final class GolemCauldrons implements Listener {
             held.remove(id);
             golem.setVelocity(new Vector());
             PluginPaths.teleport(golem, beside);
+        } else if (ticks >= HOLD_TICKS) {
+            // Nowhere to set it down (a shaft walled in all round): held, it would hang in the air
+            // for good. Let it fall in; the damage and fire guards keep a lava cauldron harmless,
+            // and once in, it may climb out.
+            held.remove(id);
+            event.setCancelled(false);
+            if (plugin.debug()) {
+                plugin.getLogger().info(String.format("Let a copper golem fall into the %s at %d,%d,%d: nowhere to set it down",
+                        pretty(cauldron.getType()), cauldron.getX(), cauldron.getY(), cauldron.getZ()));
+            }
+            return;
         } else if (!falling && goal != null) {
             Location from = event.getFrom();
             later(golem, () -> planDetour(golem, stepBack(golem, from), goal));
