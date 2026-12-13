@@ -497,10 +497,39 @@ class UpdateCheckerMorePaperTest extends PaperTest {
         setting("update-check", "false");
         scheduledCheck(c);
         assertTrue(log.contains("Update check failed: GitHub answered HTTP 500"), log.toString());
-        // the failure wiped the result: a join now tells no one
+        // the failure keeps the last good result: an admin joining is still told
         PlayerMock p = admin();
+        drain(p);
         join(c, p);
-        assertEquals(List.of(), drain(p));
+        List<String> out = drain(p);
+        assertEquals(1, out.size(), out.toString());
+        assertTrue(out.get(0).startsWith("[Copper Golem Clerk] Version " + newer(1) + " is available"), out.toString());
+    }
+
+    @Test
+    void aFailedCheckKeepsTheLastKnownRelease() {
+        body = releases(release("v" + newer(1) + "-paper" + mc, "https://example.test/rel"));
+        UpdateChecker c = checker();
+        var console = server.getConsoleSender();
+        warm(c);
+        status = 403; // rate limited (or GitHub down) at the next check
+        ask(c, console);
+        List<String> out = drain(console);
+        assertTrue(out.stream().anyMatch(l -> l.equals("Couldn't check for updates: GitHub answered HTTP 403")),
+                out.toString());
+        // the console's next /cgc version shows the failure and the release found before it
+        ask(c, console);
+        out = drain(console);
+        assertEquals("The last check failed: GitHub answered HTTP 403; showing the one before it.", out.get(1),
+                out.toString());
+        assertTrue(out.get(2).startsWith("[Copper Golem Clerk] Version " + newer(1) + " is available"), out.toString());
+        // and an admin joining is still told
+        PlayerMock p = admin();
+        drain(p);
+        join(c, p);
+        out = drain(p);
+        assertEquals(1, out.size(), out.toString());
+        assertTrue(out.get(0).contains("Version " + newer(1)), out.toString());
     }
 
     private void join(UpdateChecker c, PlayerMock p) {

@@ -105,7 +105,9 @@ final class UpdateChecker implements Listener {
             problem = null;
         } catch (Exception e) {
             problem = e.getMessage() == null ? "couldn't connect (" + e.getClass().getSimpleName() + ")" : e.getMessage();
-            found = null;
+            // Keep the last good result: a GitHub outage or rate limit at the weekly check (or an op's
+            // /cgc version while GitHub is down) mustn't make us forget a known newer release, or admins
+            // joining wouldn't be told about it until the next successful check.
             if (plugin.debug()) {
                 plugin.getLogger().info("Update check failed: " + problem);
             }
@@ -177,10 +179,16 @@ final class UpdateChecker implements Listener {
     }
 
     private void describe(CommandSender sender, Versions.Result result, boolean fresh) {
+        String failed = problem;
         if (result == null) {
-            sender.sendMessage(Component.text(problem != null ? "The last check failed: " + problem
+            sender.sendMessage(Component.text(failed != null ? "The last check failed: " + failed
                     : "Not checked yet.", NamedTextColor.GRAY));
             return;
+        }
+        if (!fresh && failed != null) {
+            // The result below is from an earlier check that worked; say the latest one didn't.
+            sender.sendMessage(Component.text("The last check failed: " + failed
+                    + "; showing the one before it.", NamedTextColor.GRAY));
         }
         if (result.update() != null) {
             sender.sendMessage(updateMessage(result.update()));
