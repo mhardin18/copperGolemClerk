@@ -224,9 +224,12 @@ final class EnchantmentLabels {
         return meta.getStoredEnchants().keySet().stream().min(ChestTidier.BY_NAME).orElse(null);
     }
 
-    private static String title(String name) {
+    static String title(String name) {
         StringBuilder out = new StringBuilder();
         for (String word : name.split(" ")) {
+            if (word.isEmpty()) {
+                continue; // a datapack key with "__" or a leading "_" (pack:super__sharp) leaves an empty word
+            }
             if (!out.isEmpty()) {
                 out.append(' ');
             }

@@ -331,4 +331,13 @@ class EnchantmentLabelsPaperTest extends PaperTest {
         assertTrue(returns.isHomeless(inv(copper), Material.DIRT));
         assertFalse(returns.isHomeless(inv(copper), Material.ENCHANTED_BOOK), "book marks are per enchantment");
     }
+
+    @Test
+    void titleSkipsEmptyWordsFromDatapackKeys() {
+        // A datapack enchantment key like pack:super__sharp has double, leading or trailing underscores.
+        assertEquals("Super Sharp", EnchantmentLabels.title(ChestTidier.sortName("super__sharp")));
+        assertEquals("Edge", EnchantmentLabels.title(ChestTidier.sortName("_edge_")));
+        assertEquals("Curse of Binding", EnchantmentLabels.title(ChestTidier.sortName("binding_curse")));
+        assertEquals("", EnchantmentLabels.title(ChestTidier.sortName("_")));
+    }
 }

@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
@@ -215,9 +214,9 @@ public final class ItemGroups {
         }
         String name = stripNamespace(entry).toUpperCase(Locale.ROOT);
         if (name.contains("*")) {
-            Pattern pattern = Pattern.compile(
-                    Pattern.quote(name).replace("*", "\\E.*\\Q"));
-            return m -> pattern.matcher(m.name()).matches();
+            // Matched by hand, not as a regex: ".*" for each star backtracks exponentially, and a
+            // sign saying [*******q] held the server thread for over 20 seconds.
+            return m -> globMatches(name, m.name());
         }
         Material exact = Material.matchMaterial(name);
         if (exact == null) {
@@ -225,6 +224,32 @@ public final class ItemGroups {
             return null;
         }
         return m -> m == exact;
+    }
+
+    /**
+     * True if text matches pattern, where * stands for any run of characters (none included).
+     * The classic greedy match with one backtrack point: at most pattern x text steps.
+     */
+    static boolean globMatches(String pattern, String text) {
+        int p = 0, t = 0, star = -1, mark = 0;
+        while (t < text.length()) {
+            if (p < pattern.length() && pattern.charAt(p) == '*') {
+                star = p++;
+                mark = t;
+            } else if (p < pattern.length() && pattern.charAt(p) == text.charAt(t)) {
+                p++;
+                t++;
+            } else if (star >= 0) {
+                p = star + 1;
+                t = ++mark;
+            } else {
+                return false;
+            }
+        }
+        while (p < pattern.length() && pattern.charAt(p) == '*') {
+            p++;
+        }
+        return p == pattern.length();
     }
 
     /** The key of a tag name like "minecraft:logs" or "logs", or null if it isn't one ("", "a:b:c", "Bad Name"). */
@@ -314,8 +339,9 @@ public final class ItemGroups {
                 return Optional.of(book);
             }
         }
-        if (rule == null && plainName) {
+        if (rule == null && plainName && words(key).length > 0) {
             // Last try: items with these words in their name ([stew] = mushroom/rabbit/suspicious stew).
+            // A label of only separators ([-], [_]) has no words, and no words would match every item.
             rule = ruleFor(m -> containsWords(m.name(), words(key)), "items with \"" + key + "\" in their name");
         }
         return Optional.ofNullable(rule);
