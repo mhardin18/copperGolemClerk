@@ -175,6 +175,45 @@ class ConfigCommandPaperTest extends PaperTest {
         assertTrue(plugin.settingWarnings().isEmpty(), "the warning went with the value: " + plugin.settingWarnings());
     }
 
+    /** What reaches the server console (the plugin logger's parent) while running a command. */
+    private List<String> console(String line) {
+        List<String> seen = new ArrayList<>();
+        java.util.logging.Handler h = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                seen.add(r.getLevel() + " " + r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        java.util.logging.Logger parent = plugin.getLogger().getParent();
+        parent.addHandler(h);
+        try {
+            run(console(), line);
+        } finally {
+            parent.removeHandler(h);
+        }
+        return seen;
+    }
+
+    @Test
+    void aRefusedValuesWarningIsNotLoggedAsIfItWereUsed() {
+        List<String> seen = console("cgc config carry-amount -1");
+        assertFalse(seen.stream().anyMatch(l -> l.contains("using 1")), "nothing used 1: " + seen);
+        assertTrue(seen.stream().anyMatch(l -> l.startsWith("INFO ") && l.contains("carry-amount")
+                && l.contains("wasn't changed")), seen.toString());
+        seen = console("cgc config disabled-worlds future_world");
+        assertTrue(seen.stream().anyMatch(l -> l.startsWith("WARNING disabled-worlds: no world named 'future_world'")),
+                "a value kept with a warning still logs it: " + seen);
+        assertTrue(seen.stream().anyMatch(l -> l.contains("set disabled-worlds to")), seen.toString());
+    }
+
     @Test
     void aRefusedChoiceDoesNotSayWhatWouldBeUsedInstead() throws Exception {
         String before = text();

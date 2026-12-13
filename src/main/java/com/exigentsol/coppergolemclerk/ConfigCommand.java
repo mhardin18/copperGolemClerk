@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.LogRecord;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -98,17 +99,25 @@ final class ConfigCommand {
                     + " wasn't changed.");
         }
         write(file, after);
-        String problem = plugin.loadSettings();
+        List<LogRecord> held = new ArrayList<>(); // logged only if the value is kept
+        String problem = plugin.loadSettings(held);
         List<String> warnings = problem != null ? List.of(problem) : warningsFor(key);
         if (problem != null || (!warnings.isEmpty() && !KEPT_WITH_WARNING.contains(key))) {
             write(file, before);
-            plugin.loadSettings();
+            plugin.loadSettings(new ArrayList<>()); // back as it was: nothing new to log
             String stays = old != null ? old : SettingsReport.text(plugin.shippedConfig().get(key));
             sender.sendMessage(Component.text(key + " wasn't changed (it's still " + stays + "):", NamedTextColor.RED));
+            List<String> reasons = new ArrayList<>();
             for (String w : warnings) {
+                reasons.add(refused(key, w));
                 sender.sendMessage(Component.text("  " + refused(key, w), NamedTextColor.RED));
             }
+            plugin.getLogger().info(sender.getName() + " tried to set " + key + " to " + value + " with /cgc config; "
+                    + key + " wasn't changed (it's still " + stays + "): " + String.join(" ", reasons));
             return;
+        }
+        for (LogRecord r : held) {
+            plugin.getLogger().log(r);
         }
         String was = old == null ? "not in config.yml" : "was " + old;
         sender.sendMessage(Component.text("Set " + key + " to " + SettingsReport.text(parse(value)) + " (" + was

@@ -557,6 +557,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
      * @return null on success, otherwise a short description of the problem
      */
     String loadSettings() { // package-private: unit tests reload settings
+        return loadSettings(null);
+    }
+
+    /**
+     * loadSettings, held back from the log when held isn't null: what it would log goes into
+     * held instead, for the caller to log (pass each to getLogger().log) or drop. /cgc config
+     * tries a value this way, so a value it puts back never shows in the console as used.
+     */
+    String loadSettings(List<java.util.logging.LogRecord> held) {
         List<String> warnings = new ArrayList<>();
         java.util.logging.Handler catcher = new java.util.logging.Handler() {
             @Override
@@ -575,6 +584,14 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
         };
         getLogger().addHandler(catcher);
+        java.util.logging.Filter filter = getLogger().getFilter();
+        if (held != null) {
+            getLogger().setFilter(record -> { // before any handler: the console's and the catcher alike
+                held.add(record);
+                catcher.publish(record);
+                return false;
+            });
+        }
         try {
             String problem = readSettings();
             if (problem == null) {
@@ -582,6 +599,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             return problem;
         } finally {
+            if (held != null) {
+                getLogger().setFilter(filter);
+            }
             getLogger().removeHandler(catcher);
         }
     }
