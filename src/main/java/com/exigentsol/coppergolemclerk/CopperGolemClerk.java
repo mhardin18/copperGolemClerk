@@ -1327,7 +1327,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             if (!admin && args.length > 2 && !sub.equals("find") && !sub.equals("help")) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
-            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && RadiusArgs.isInt(args[1]))) {
+            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && args[1].matches("-?\\d+"))) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
             switch (sub) {

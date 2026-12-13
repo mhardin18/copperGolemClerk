@@ -452,4 +452,12 @@ class ItemFinderMorePaperTest extends PaperTest {
         IllegalArgumentException bad = assertThrows(IllegalArgumentException.class, () -> plugin.findItems(other, "frobnitz", other.getLocation()));
         assertEquals("'frobnitz' isn't an item, group, pattern or tag.", bad.getMessage());
     }
+
+    @Test
+    void aMistypedItemDoesNotStartTheCooldown() {
+        PlayerMock p = server.addPlayer();
+        p.teleport(origin());
+        assertThrows(IllegalArgumentException.class, () -> plugin.findItems(p, "diamnod", p.getLocation()));
+        plugin.findItems(p, "diamond", p.getLocation()); // straight away: no "Wait a moment"
+    }
 }

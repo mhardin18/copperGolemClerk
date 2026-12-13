@@ -78,11 +78,13 @@ final class ItemFinder implements Listener {
             if (last != null && now - last < COOLDOWN_MILLIS) {
                 throw new IllegalArgumentException("Wait a moment before searching again.");
             }
-            lastSearch.put(p.getUniqueId(), now);
         }
         ItemGroups.Rule rule = plugin.groups().signRule(text);
         if (rule == null) {
             throw new IllegalArgumentException("'" + text + "' isn't an item, group, pattern or tag.");
+        }
+        if (sender instanceof Player p && !p.hasPermission("coppergolemclerk.admin")) {
+            lastSearch.put(p.getUniqueId(), System.currentTimeMillis()); // only real searches count: a typo can be retyped at once
         }
         Predicate<Material> wanted = rule.test();
         Predicate<Material> related = relatedTo(text, rule);
