@@ -61,6 +61,7 @@ import suite_work_order  # noqa: E402,F401
 import suite_destinations  # noqa: E402,F401
 import suite_carry  # noqa: E402,F401
 import suite_furnace  # noqa: E402,F401
+import suite_hunt  # noqa: E402,F401
 import suite_furnace_edge  # noqa: E402,F401
 import suite_furnace_refill  # noqa: E402,F401
 import suite_furnace_trips  # noqa: E402,F401

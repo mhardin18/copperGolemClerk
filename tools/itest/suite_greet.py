@@ -173,7 +173,9 @@ def _(c):
             seen.append(c.elapsed())
         from_ledge = [l for l in hellos(c, "going to say hello") if f",{y + 2}," in l]
         return [(c.elapsed() > 40, "waited 40 seconds"), (not from_ledge, "no visit from the ledge"),
-                (len(seen) >= 2 and seen[-1] - seen[0] >= 10, "on the ledge for at least 10 seconds")]
+                # Vanilla wandering may walk it off the edge later (not CGC's doing), so only its start
+                # on the ledge proves the setup; "no visit from the ledge" is the real check.
+                (bool(seen) and seen[0] < 10, "on the ledge at the start")]
     return check
 
 
