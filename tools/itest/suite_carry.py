@@ -1,18 +1,24 @@
 """carry: carry-amount, how many items a golem carries per trip.
 
 Each scenario sets carry-amount and records the most items any golem on the platform
-held at once (checked about every second), as well as where the items ended up.
+held at once (checked about every second; an amount must be seen twice in a row), as well as where the items ended up.
 """
 from arena import expect, scenario
 from suite_options import set_options
 
 
 def watch_hands(c, item):
-    """A function that returns the most of item a golem on the platform has held so far."""
+    """A function that returns the most of item a golem on the platform has held so far.
+
+    Only an amount held on two checks in a row counts: vanilla's pickup can be seen for the
+    one tick before CGC tops it up or trims it to carry-amount (carry-4 once saw 8)."""
     most = [0]
+    last = [0]
 
     def seen():
-        most[0] = max(most[0], c.holding(item))
+        now = c.holding(item)
+        most[0] = max(most[0], min(now, last[0]))
+        last[0] = now
         return most[0]
     return seen
 
