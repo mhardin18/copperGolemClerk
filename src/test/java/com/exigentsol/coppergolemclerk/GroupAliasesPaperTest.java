@@ -115,6 +115,16 @@ class GroupAliasesPaperTest extends PaperTest {
     }
 
     @Test
+    void aGroupWithOneEntryWithoutBracketsIsAListOfOne() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("groups:\n  sticks: STICK\n");
+        ItemGroups groups = ItemGroups.load(yaml.getConfigurationSection("groups"), plugin.getLogger());
+        ItemGroups.Rule rule = groups.signRule("sticks");
+        assertNotNull(rule);
+        assertTrue(rule.test().test(Material.STICK));
+    }
+
+    @Test
     void noAliasesSection() throws Exception {
         ItemGroups groups = load("");
         assertNull(groups.signRule("mechanisms"));

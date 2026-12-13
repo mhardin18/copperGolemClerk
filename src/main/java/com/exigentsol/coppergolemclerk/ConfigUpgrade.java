@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
  */
 final class ConfigUpgrade {
 
-    private static final Pattern KEY = Pattern.compile("^([A-Za-z0-9][A-Za-z0-9_-]*):");
+    /** A top-level setting's key. A file saved "UTF-8 with BOM" starts with U+FEFF, which isn't part of the first key. */
+    private static final Pattern KEY = Pattern.compile("^\uFEFF?([A-Za-z0-9][A-Za-z0-9_-]*):");
 
     /**
      * Settings this version no longer uses, and why: they're removed from the file on upgrade.

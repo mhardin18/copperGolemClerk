@@ -94,7 +94,7 @@ public final class ItemGroups {
             int index = names.size();
             names.add(groupName);
             int matched = 0;
-            for (String entry : section.getStringList(groupName)) {
+            for (String entry : CopperGolemClerk.stringList(section, groupName)) {
                 Predicate<Material> matcher = parseEntry(entry.trim(), groupName, log);
                 if (matcher == null) {
                     continue;

@@ -139,6 +139,62 @@ class ConfigLoadingPaperTest extends PaperTest {
     }
 
     @Test
+    void valuesThatWereQuietlyCorrectedAreWarnedAbout() {
+        assertNull(setting("homeless-retry-minutes", "0"));
+        assertEquals(60_000L, plugin.homelessRetryMillis());
+        assertTrue(plugin.settingWarnings().contains("homeless-retry-minutes must be 1 or more (it's 0); using 1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("overflow-alert-percent", "150"));
+        assertEquals(100, plugin.overflowAlertPercent());
+        assertTrue(plugin.settingWarnings().contains("overflow-alert-percent must be 0 to 100 (it's 150); using 100."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("alert-cooldown-minutes", "0"));
+        assertEquals(6_000L, plugin.alertCooldownMillis());
+        assertTrue(plugin.settingWarnings().contains("alert-cooldown-minutes must be 0.1 or more (it's 0); using 0.1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("greet-cooldown-minutes", "0.05"));
+        assertEquals(6_000L, plugin.greetCooldownMillis());
+        assertTrue(plugin.settingWarnings().contains("greet-cooldown-minutes must be 0.1 or more (it's 0.05); using 0.1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("greet-cooldown-minutes", "0.1"));
+        assertNull(setting("alert-cooldown-minutes", "30"));
+        assertNull(setting("overflow-alert-percent", "0"));
+        assertNull(setting("homeless-retry-minutes", "1"));
+        assertTrue(plugin.settingWarnings().isEmpty(), plugin.settingWarnings().toString());
+    }
+
+    @Test
+    void numbersTooBigForAWholeNumberAreNotCutDown() {
+        assertNull(setting("search-distance", "4294967328")); // 2^32 + 32: read as an int, it's 32
+        assertEquals(HomeFinder.MAX_DISTANCE, plugin.searchDistance());
+        assertTrue(plugin.settingWarnings().contains("search-distance must be " + HomeFinder.VANILLA_DISTANCE + " to "
+                + HomeFinder.MAX_DISTANCE + " (it's 4294967328); using " + HomeFinder.MAX_DISTANCE + "."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("carry-amount", "4294967297"));
+        assertEquals(64, plugin.carryAmount());
+        assertTrue(plugin.settingWarnings().contains("carry-amount must be 1 to 64 (it's 4294967297); using 64."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("deliver-reach", "4294967298"));
+        assertEquals(Reach.MAX, plugin.deliverReach());
+        assertFalse(plugin.settingWarnings().isEmpty());
+        assertNull(setting("deliver-reach", "2"));
+        assertNull(setting("far-delivery-alerts", "-4294967272")); // -2^32 + 24
+        assertEquals(24, plugin.farDeliveryAlerts());
+        assertTrue(plugin.settingWarnings().contains("far-delivery-alerts must be 0 or more (it's -4294967272); using 24."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("far-delivery-alerts", "24"));
+        assertNull(setting("fetchers-per-overflow-chest", "4294967296")); // 2^32: as an int, 0 (no limit)
+        assertEquals(Integer.MAX_VALUE, plugin.fetchersPerOverflowChest());
+        assertNull(setting("fetchers-per-overflow-chest", "-4294967295")); // as an int, 1
+        assertEquals(4, plugin.fetchersPerOverflowChest());
+        assertNull(setting("fetchers-per-overflow-chest", "4"));
+        assertNull(setting("homeless-retry-minutes", "-4294967291")); // as an int, 5
+        assertEquals(60_000L, plugin.homelessRetryMillis());
+        assertNull(setting("homeless-retry-minutes", "99999999999999999999")); // too big even for a long
+        assertEquals(Integer.MAX_VALUE * 60_000L, plugin.homelessRetryMillis(), "the longest wait there is");
+    }
+
+    @Test
     void reachSettingsAreKeptBetweenVanillaAndTheMaximum() {
         assertNull(setting("deliver-reach", "99"));
         assertEquals(Reach.MAX, plugin.deliverReach());
@@ -173,6 +229,9 @@ class ConfigLoadingPaperTest extends PaperTest {
                 plugin.settingWarnings());
         assertNull(setting("disabled-worlds", "[]"));
         assertTrue(plugin.enabledIn(world));
+        assertNull(setting("disabled-worlds", world.getName()));
+        assertFalse(plugin.enabledIn(world), "one world without brackets is a list of one");
+        assertTrue(plugin.enabledIn(other));
     }
 
     @Test
@@ -184,7 +243,7 @@ class ConfigLoadingPaperTest extends PaperTest {
         assertTrue(plugin.settingWarnings().contains("furnace-fuel: stone doesn't burn in a furnace; ignored."),
                 plugin.settingWarnings().toString());
         assertNull(setting("furnace-fuel", "coal"));
-        assertEquals(FurnaceFeeder.defaultFuel(), plugin.furnaceFuel(), "not a list: the default");
+        assertEquals(List.of(Material.COAL), plugin.furnaceFuel(), "one fuel without brackets is a list of one");
     }
 
     @Test
@@ -203,9 +262,9 @@ class ConfigLoadingPaperTest extends PaperTest {
         assertNull(setting("destination-containers", "[]"));
         assertFalse(HomeFinder.isDestination(Material.CHEST));
         assertEquals(List.of("destination-containers is empty: golems won't put items anywhere."), plugin.settingWarnings());
-        assertNull(setting("destination-containers", "chest"));
-        assertTrue(HomeFinder.isDestination(Material.CHEST), "not a list: chests and trapped chests");
-        assertTrue(HomeFinder.isDestination(Material.TRAPPED_CHEST));
+        assertNull(setting("destination-containers", "barrel"));
+        assertTrue(HomeFinder.isDestination(Material.BARREL), "one name without brackets is a list of one");
+        assertFalse(HomeFinder.isDestination(Material.CHEST));
     }
 
     @Test
@@ -292,6 +351,22 @@ class ConfigLoadingPaperTest extends PaperTest {
         assertTrue(logged("INFO Added 2 new settings to config.yml, with their defaults and an explanation of each: "), log.toString());
         assertTrue(logged("INFO Removed max-golems-outside-claims from config.yml: it's no longer used ("), log.toString());
         assertTrue(logged("INFO Your settings' values are unchanged; the old file is " + backup().getName() + "."), log.toString());
+    }
+
+    @Test
+    void aFileThatIsNotUtf8IsNotRewrittenAndSaysWhy() throws Exception {
+        byte[] start = "# caf".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] rest = ("\n" + config().replaceFirst("(?m)^find-radius:.*\\n", "")).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] old = new byte[start.length + 1 + rest.length];
+        System.arraycopy(start, 0, old, 0, start.length);
+        old[start.length] = (byte) 0xE9; // é in Windows-1252
+        System.arraycopy(rest, 0, old, start.length + 1, rest.length);
+        Files.write(configFile().toPath(), old);
+        addMissing();
+        assertTrue(java.util.Arrays.equals(old, Files.readAllBytes(configFile().toPath())), "left alone, not garbled");
+        assertFalse(backup().exists());
+        assertTrue(logged("WARNING config.yml isn't saved as UTF-8"), log.toString());
+        assertTrue(logged("new settings find-radius use their defaults"), log.toString());
     }
 
     @Test
