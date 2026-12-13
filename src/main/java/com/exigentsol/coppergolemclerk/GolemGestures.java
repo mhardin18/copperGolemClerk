@@ -94,9 +94,17 @@ final class GolemGestures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onAdd(EntityAddToWorldEvent event) {
-        // Unloaded or shut down mid-gesture: the pause was saved with the golem.
-        if (event.getEntity() instanceof CopperGolem golem && golem.getPersistentDataContainer().has(pausedKey)
-                && !holding.contains(golem.getUniqueId())) {
+        if (event.getEntity() instanceof CopperGolem golem) {
+            releaseIfLeftPaused(golem);
+        }
+    }
+
+    /**
+     * Unloaded or shut down mid-gesture: the pause was saved with the golem. Called when a golem
+     * is added to a world, and on enable for golems already loaded (they fire no add event then).
+     */
+    void releaseIfLeftPaused(CopperGolem golem) {
+        if (golem.getPersistentDataContainer().has(pausedKey) && !holding.contains(golem.getUniqueId())) {
             release(golem);
         }
     }

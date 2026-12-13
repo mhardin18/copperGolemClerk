@@ -175,6 +175,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getPluginManager().registerEvents(chestVisits, this);
         gestures = new GolemGestures(this);
         getServer().getPluginManager().registerEvents(gestures, this);
+        // The plugin enables after the worlds load, so golems already loaded (forceloaded chunks,
+        // or after /reload) fired their add event before the listeners above existed: one left
+        // paused mid-sidestep or mid-gesture by a crash would stay frozen. Release those now.
+        for (World world : getServer().getWorlds()) {
+            for (org.bukkit.entity.CopperGolem golem : world.getEntitiesByClass(org.bukkit.entity.CopperGolem.class)) {
+                traffic.releaseIfLeftPaused(golem);
+                gestures.releaseIfLeftPaused(golem);
+            }
+        }
         greetings = new GolemGreetings(this, listener.fetcher(), listener.returns(), traffic, chestVisits);
         getServer().getScheduler().runTaskTimer(this, greetings::tick, 10, 10);
         cushions = new GolemCushions(this, greetings);
