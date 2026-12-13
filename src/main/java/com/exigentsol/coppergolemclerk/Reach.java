@@ -61,6 +61,11 @@ final class Reach {
             Block chest = world.getBlockAt(p.x(), p.y(), p.z());
             for (BlockFace side : SIDES) {
                 Block column = chest.getRelative(side);
+                if (!world.isChunkLoaded(column.getX() >> 4, column.getZ() >> 4)) {
+                    // A chest at a chunk edge, next to an unloaded chunk: reading the column would
+                    // load that chunk on the main thread. No golem stands there now anyway.
+                    continue;
+                }
                 // Row 0: standing on the block beside the chest, one level up.
                 Block above = column.getRelative(0, 1, 0);
                 if (standable(above)) {

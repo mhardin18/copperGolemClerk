@@ -85,6 +85,16 @@ class ReachMorePaperTest extends PaperTest {
         g.getEquipment().setItemInMainHand(item(type, amount));
     }
 
+    @Test
+    void spotsInAnUnloadedChunkAreNotReadOrCounted() {
+        Block c = container(-1, FLOOR + 3, 0, Material.CHEST); // on the west edge of chunk 0,0's neighbour
+        world.unloadChunk(0, 0, false);
+        List<Reach.Spot> spots = Reach.spotsFor(world, halves(c));
+        assertFalse(world.isChunkLoaded(0, 0), "reading the spot east of the chest would load its chunk");
+        assertFalse(spots.isEmpty(), "the other sides still count");
+        assertTrue(spots.stream().allMatch(s -> s.feet().getX() < 0), spots.toString());
+    }
+
     // ---- ReachDelivery.start
 
     @Test
