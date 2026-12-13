@@ -420,6 +420,23 @@ class UpdateCheckerMorePaperTest extends PaperTest {
     }
 
     @Test
+    void theFailureReportedIsThisChecksEvenIfAnotherCheckFinishesFirst() throws Exception {
+        status = 500;
+        UpdateChecker c = checker();
+        PlayerMock p = admin();
+        drain(p);
+        c.report(p);
+        server.getScheduler().waitAsyncTasksFinished();
+        // Before the reply runs on the next tick, an overlapping check succeeds and clears the field.
+        var field = UpdateChecker.class.getDeclaredField("problem");
+        field.setAccessible(true);
+        field.set(c, null);
+        server.getScheduler().performOneTick();
+        List<String> out = drain(p);
+        assertEquals("Couldn't check for updates: GitHub answered HTTP 500", out.get(2), out.toString());
+    }
+
+    @Test
     void aServerThatHangsUpIsReported() {
         hangUp = true;
         UpdateChecker c = checker();

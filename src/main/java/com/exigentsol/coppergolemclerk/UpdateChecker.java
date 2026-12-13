@@ -104,16 +104,19 @@ final class UpdateChecker implements Listener {
             result = Versions.choose(fetch(), installed(), plugin.getServer().getMinecraftVersion());
             problem = null;
         } catch (Exception e) {
-            problem = e.getMessage() == null ? "couldn't connect (" + e.getClass().getSimpleName() + ")" : e.getMessage();
+            // A local copy for the reply below: it runs a tick later, when another check (the weekly one,
+            // or another /cgc version) may already have changed the field.
+            String why = e.getMessage() == null ? "couldn't connect (" + e.getClass().getSimpleName() + ")" : e.getMessage();
+            problem = why;
             // Keep the last good result: a GitHub outage or rate limit at the weekly check (or an op's
             // /cgc version while GitHub is down) mustn't make us forget a known newer release, or admins
             // joining wouldn't be told about it until the next successful check.
             if (plugin.debug()) {
-                plugin.getLogger().info("Update check failed: " + problem);
+                plugin.getLogger().info("Update check failed: " + why);
             }
             if (asker != null) {
                 plugin.getServer().getScheduler().runTask(plugin, () -> asker.sendMessage(
-                        Component.text("Couldn't check for updates: " + problem, NamedTextColor.RED)));
+                        Component.text("Couldn't check for updates: " + why, NamedTextColor.RED)));
             }
             return;
         }
