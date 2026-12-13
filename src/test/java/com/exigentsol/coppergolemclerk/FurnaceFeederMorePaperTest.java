@@ -740,6 +740,38 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void fuelIsNotTakenWhenTheFurnaceCantBeReached() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        golem.reachable = false; // no path from the [Fuel] chest to the furnace
+        step();
+        assertNull(kind());
+        assertTrue(hand().isEmpty(), "nothing taken: it would only end up in [Overflow]");
+        assertEquals(30, count(inv(fuel), Material.COAL));
+    }
+
+    @Test
+    void fuelPutThatTimesOutGoesBackToTheFuelChest() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        step();
+        assertEquals(FurnaceFeeder.Kind.FUEL_PUT, kind());
+        assertEquals(4, hand().getAmount());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind(), "back to [Fuel], not sorted into [Overflow]");
+        step();
+        assertTrue(hand().isEmpty());
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertEquals(0, count(inv(overflow), Material.COAL));
+    }
+
+    @Test
     void fuelPutWithNoFuelChestRoomLeavesItToSorting() {
         inv(supply).clear();
         inv(fuel).addItem(item(Material.COAL, 30));

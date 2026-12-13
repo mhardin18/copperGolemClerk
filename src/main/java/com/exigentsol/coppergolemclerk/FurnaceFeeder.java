@@ -1122,6 +1122,9 @@ final class FurnaceFeeder {
             if (job.kind() == Kind.FEED && job.stops().size() > 1) {
                 return startFeed(golem, job.type(), job.stops().subList(1, job.stops().size()), now);
             }
+            if (job.kind() == Kind.FUEL_PUT) {
+                return returnFuel(golem, held, now); // back to [Fuel], not sorted into [Overflow]
+            }
             return false;
         }
         PluginPaths.moveTo(golem, job.walk()); // vanilla AI may have redirected it
@@ -1297,9 +1300,16 @@ final class FurnaceFeeder {
             homes.forget(golem);
             return false;
         }
-        // Fuel is never sorted into a [Fuel] container, so without this it would end up in [Overflow].
-        Block store = fuelStore(golem, left);
-        return store != null && start(golem, Kind.FUEL_STORE, store, null, left.getType(), null, now);
+        return returnFuel(golem, left, now);
+    }
+
+    /**
+     * Take fuel the golem couldn't put in a furnace back to a [Fuel] container. Fuel is never
+     * sorted into a [Fuel] container, so without this it would end up in [Overflow].
+     */
+    private boolean returnFuel(CopperGolem golem, ItemStack held, long now) {
+        Block store = fuelStore(golem, held);
+        return store != null && start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now);
     }
 
     /** Take what the furnace made (up to carry-amount); the golem then sorts it like any pickup. */
@@ -1345,6 +1355,11 @@ final class FurnaceFeeder {
         if (want <= 0) {
             return false; // enough fuel there now
         }
+        if (spotFor(golem, dest) == null) {
+            // No way from here to the furnace: taking the fuel would only send it to [Overflow].
+            noPath(golem, dest, now);
+            return false;
+        }
         ItemStack taken = takeOut(container.getInventory(), job.type(), want);
         if (taken == null) {
             return false;
@@ -1355,7 +1370,8 @@ final class FurnaceFeeder {
         hand(golem, taken);
         // If it can't be delivered after all, it's sorted like any pickup and returns here.
         homes.startSearch(golem, taken.getType(), sourceBlock);
-        return start(golem, Kind.FUEL_PUT, dest, job.furnace(), job.type(), null, now);
+        return start(golem, Kind.FUEL_PUT, dest, job.furnace(), job.type(), null, now)
+                || returnFuel(golem, taken, now);
     }
 
     /** At a [Furnace Supply]: take up to a load of the item, then take it to the furnaces that want it. */
