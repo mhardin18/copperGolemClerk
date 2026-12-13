@@ -252,8 +252,11 @@ final class GolemRescue {
         }
         World homeWorld = plugin.getServer().getWorld(home.world());
         if (homeWorld == null) {
-            // Its home's world was deleted or unloaded for good: there's no way back to it, so
-            // forget it and treat the golem as homeless rather than alerting about it forever.
+            if (worldFolderExists(home.world())) {
+                return; // only unloaded for now (Multiverse, say): keep the home for when it's back
+            }
+            // Its home's world was deleted: there's no way back to it, so forget it and treat the
+            // golem as homeless rather than alerting about it forever.
             clearHome(golem);
             trouble.remove(id);
             seekWork(golem, at, now);
@@ -320,6 +323,17 @@ final class GolemRescue {
      * (SEEK_UP_DOWN up or down) and walks there.
      * With nothing that close either, it's left alone until there is.
      */
+/** True if a world of this name is on disk, though not loaded now. */
+    private boolean worldFolderExists(String name) {
+        java.io.File container;
+        try {
+            container = plugin.getServer().getWorldContainer();
+        } catch (RuntimeException e) { // a server that can't say (a test server)
+            container = plugin.getDataFolder().getAbsoluteFile().getParentFile().getParentFile(); // plugins/<us> -> the server folder
+        }
+        return new java.io.File(container, name).isDirectory();
+    }
+
     private void seekWork(CopperGolem golem, Location at, long now) {
         Block near = nearestWorkPlace(at, HomeFinder.searchDistance(), 8);
         if (near != null) {

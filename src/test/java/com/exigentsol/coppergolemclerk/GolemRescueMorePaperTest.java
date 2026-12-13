@@ -572,6 +572,24 @@ class GolemRescueMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aHomeInAWorldThatIsOnlyUnloadedIsKeptQuietly() {
+        PlayerMock admin = admin();
+        java.io.File folder = new java.io.File(plugin.getDataFolder().getAbsoluteFile().getParentFile().getParentFile(), "resting");
+        assertTrue(folder.mkdirs() || folder.isDirectory());
+        try {
+            ScriptGolem g = golemAt(0, 0);
+            setHome(g, "resting", 5, FLOOR, 5);
+            map("lostSince").put(g.getUniqueId(), 1L);
+            copperChest(6, 0);
+            tick();
+            assertEquals(new GolemRescue.Home("resting", 5, FLOOR, 5), rescue.homeOf(g), "kept for when the world loads again");
+            assertEquals("", heard(admin));
+        } finally {
+            folder.delete();
+        }
+    }
+
+    @Test
     void alertsAreNotRepeatedWithinTheCooldownButTheGolemIsRetriedLater() {
         PlayerMock admin = admin();
         WorldMock nether = server.addSimpleWorld("nether");
