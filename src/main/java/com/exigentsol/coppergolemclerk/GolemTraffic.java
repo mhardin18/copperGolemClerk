@@ -120,10 +120,17 @@ final class GolemTraffic implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onAdd(EntityAddToWorldEvent event) {
-        // Unloaded or shut down mid-sidestep: the pause was saved with the golem.
-        if (event.getEntity() instanceof CopperGolem golem
-                && (golem.getPersistentDataContainer().has(pausedKey)
-                    || golem.getPersistentDataContainer().has(OLD_PAUSED_KEY))
+        if (event.getEntity() instanceof CopperGolem golem) {
+            releaseIfLeftPaused(golem);
+        }
+    }
+
+    /**
+     * Unloaded or shut down mid-sidestep: the pause was saved with the golem. Called when a golem
+     * is added to a world, and on enable for golems already loaded (they fire no add event then).
+     */
+    void releaseIfLeftPaused(CopperGolem golem) {
+        if ((golem.getPersistentDataContainer().has(pausedKey) || golem.getPersistentDataContainer().has(OLD_PAUSED_KEY))
                 && !yielding.containsKey(golem.getUniqueId())) {
             release(golem);
         }

@@ -187,6 +187,22 @@ class GolemFinderMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGarbageFileIsKeptAsABrokenCopyAndSavesGoThroughANewFile() throws IOException {
+        String garbage = "{{{ this: is: [not yaml\n\t- nope";
+        Files.writeString(file().toPath(), garbage);
+        GolemFinder f = new GolemFinder(plugin);
+        File[] broken = plugin.getDataFolder().listFiles((d, n) -> n.startsWith("golems.yml.broken-"));
+        assertEquals(1, broken.length);
+        assertEquals(garbage, Files.readString(broken[0].toPath()));
+        File link = new File(plugin.getDataFolder(), "golems-link.yml");
+        Files.createLink(link.toPath(), file().toPath());
+        golem(1, 1);
+        f.tick();
+        assertEquals(garbage, Files.readString(link.toPath()), "golems.yml was replaced, not rewritten in place");
+        assertEquals(1, YamlConfiguration.loadConfiguration(file()).getKeys(false).size());
+    }
+
+    @Test
     void anEntryMissingFieldsLoadsWithDefaults() throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set(UUID.randomUUID() + ".x", 5); // no world, no seen time

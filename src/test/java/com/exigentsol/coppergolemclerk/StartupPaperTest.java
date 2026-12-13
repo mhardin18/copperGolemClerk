@@ -96,4 +96,33 @@ class StartupPaperTest {
         assertEquals(oldConfig, Files.readString(new File(plugin.getDataFolder(), "config-before-" + version + ".yml").toPath()));
         assertTrue(new File(oldFolder, "config.yml").isFile(), "the old folder is left for the owner to delete");
     }
+
+    @Test
+    void golemsLoadedBeforeThePluginStartsAreReleasedFromASavedPause() {
+        // The plugin loads after the worlds: golems already there (forceloaded chunks, after a
+        // crash mid-gesture or mid-sidestep) never fire EntityAddToWorldEvent for it.
+        var world = server.addSimpleWorld("world");
+        world.loadChunk(0, 0);
+        org.bukkit.NamespacedKey gesture = new org.bukkit.NamespacedKey("coppergolemclerk", "gesture");
+        org.bukkit.NamespacedKey givingWay = new org.bukkit.NamespacedKey("coppergolemclerk", "giving-way");
+        org.bukkit.NamespacedKey oldGivingWay = new org.bukkit.NamespacedKey("smartcoppergolems", "giving-way");
+        var type = org.bukkit.persistence.PersistentDataType.BYTE;
+        var gestured = world.spawn(new org.bukkit.Location(world, 1.5, 64, 1.5), org.bukkit.entity.CopperGolem.class);
+        var sidestepped = world.spawn(new org.bukkit.Location(world, 3.5, 64, 1.5), org.bukkit.entity.CopperGolem.class);
+        var oldSidestep = world.spawn(new org.bukkit.Location(world, 5.5, 64, 1.5), org.bukkit.entity.CopperGolem.class);
+        var unmarked = world.spawn(new org.bukkit.Location(world, 7.5, 64, 1.5), org.bukkit.entity.CopperGolem.class);
+        gestured.getPersistentDataContainer().set(gesture, type, (byte) 1);
+        sidestepped.getPersistentDataContainer().set(givingWay, type, (byte) 1);
+        oldSidestep.getPersistentDataContainer().set(oldGivingWay, type, (byte) 1);
+        for (var g : List.of(gestured, sidestepped, oldSidestep, unmarked)) {
+            g.setAware(false);
+        }
+        MockBukkit.load(CopperGolemClerk.class);
+        for (var g : List.of(gestured, sidestepped, oldSidestep)) {
+            assertTrue(g.isAware(), "woken up on start");
+            assertFalse(g.getPersistentDataContainer().has(gesture) || g.getPersistentDataContainer().has(givingWay)
+                    || g.getPersistentDataContainer().has(oldGivingWay), "mark removed");
+        }
+        assertFalse(unmarked.isAware(), "not paused by the plugin: not ours to wake");
+    }
 }

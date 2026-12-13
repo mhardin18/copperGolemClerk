@@ -113,4 +113,22 @@ class UsageStatsPaperTest extends PaperTest {
         assertEquals(Map.of("Furnace feeding", 0, "Reach above vanilla", 1, "Greetings", 0, "Cushions", 0,
                 "Avoid cauldrons", 0), UsageStats.features(plugin));
     }
+
+    @Test
+    void anUnreadableSightingsFileIsKeptAsABrokenCopyAndSavesGoThroughANewFile() throws java.io.IOException {
+        java.io.File file = new java.io.File(plugin.getDataFolder(), GolemSightings.FILE);
+        file.getParentFile().mkdirs();
+        java.nio.file.Files.writeString(file.toPath(), "[[[ not yaml");
+        GolemSightings seen = new GolemSightings(plugin);
+        java.io.File[] broken = plugin.getDataFolder().listFiles((d, n) -> n.startsWith(GolemSightings.FILE + ".broken-"));
+        assertEquals(1, broken.length);
+        java.io.File link = new java.io.File(plugin.getDataFolder(), "sightings-link.yml");
+        java.nio.file.Files.createLink(link.toPath(), file.toPath());
+        golem(2, 2);
+        long now = System.currentTimeMillis();
+        seen.sample(now);
+        seen.save(now);
+        assertEquals("[[[ not yaml", java.nio.file.Files.readString(link.toPath()));
+        assertEquals(1, new GolemSightings(plugin).count(now));
+    }
 }
