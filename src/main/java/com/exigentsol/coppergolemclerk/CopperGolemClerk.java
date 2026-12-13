@@ -732,20 +732,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         overflowBeforeEmpty = config.getBoolean("overflow-before-empty", true);
         returnUnsortableItems = config.getBoolean("return-unsortable-items", true);
         fetchFromOverflow = config.getBoolean("fetch-from-overflow", true);
-        int fetchers = config.getInt("fetchers-per-overflow-chest", 4);
+        long fetchers = wholeSetting(config, "fetchers-per-overflow-chest", 4);
         if (fetchers < 0) {
             getLogger().warning("fetchers-per-overflow-chest must be 0 (no limit) or more (it's " + fetchers + "); using 4.");
             fetchers = 4;
         }
-        fetchersPerOverflowChest = fetchers == 0 ? Integer.MAX_VALUE : fetchers; // 0 = no limit
+        fetchersPerOverflowChest = fetchers == 0 ? Integer.MAX_VALUE : atMostInt(fetchers); // 0 = no limit
         overflowFetchMin = rangeSetting(config, "overflow-fetch-min", 8, 1, 64);
         overflowFetchWaitSeconds = rangeSetting(config, "overflow-fetch-wait-seconds", 120, 0, 3600);
-        carryAmount = config.getInt("carry-amount", GolemCarry.VANILLA);
-        if (carryAmount < 1 || carryAmount > 64) {
-            getLogger().warning("carry-amount must be 1 to 64 (it's " + carryAmount + "); using "
-                    + Math.max(1, Math.min(64, carryAmount)) + ".");
-            carryAmount = Math.max(1, Math.min(64, carryAmount));
-        }
+        carryAmount = rangeSetting(config, "carry-amount", GolemCarry.VANILLA, 1, 64);
         findEnabled = config.getBoolean("find-enabled", true);
         maxGolemsPerClaim = rangeSetting(config, "max-golems-per-claim", 0, 0, 100_000);
         claimBlocksPerExtraGolem = rangeSetting(config, "claim-blocks-per-extra-golem", 0, 0, 10_000_000);
@@ -759,12 +754,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         findMaxRadius = rangeSetting(config, "find-max-radius", 64, 1, 128);
         findHighlightSeconds = rangeSetting(config, "find-highlight-seconds", 10, 0, 120);
         findHighlightCount = rangeSetting(config, "find-highlight-count", 5, 0, 30);
-        int homelessRetry = config.getInt("homeless-retry-minutes", 5);
+        long homelessRetry = wholeSetting(config, "homeless-retry-minutes", 5);
         if (homelessRetry < 1) {
             getLogger().warning("homeless-retry-minutes must be 1 or more (it's " + homelessRetry + "); using 1.");
             homelessRetry = 1;
         }
-        homelessRetryMillis = homelessRetry * 60_000L;
+        homelessRetryMillis = atMostInt(homelessRetry) * 60_000L;
         if (listener != null) {
             listener.clearHomeless();
         }
@@ -813,11 +808,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         fullChestAlerts = config.getBoolean("full-chest-alerts", true);
         joinSummary = config.getBoolean("join-summary", true);
         overflowAlertPercent = rangeSetting(config, "overflow-alert-percent", 90, 0, 100);
-        farDeliveryAlerts = config.getInt("far-delivery-alerts", 24);
-        if (farDeliveryAlerts < 0) {
-            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farDeliveryAlerts + "); using 24.");
-            farDeliveryAlerts = 24;
+        long farAlerts = wholeSetting(config, "far-delivery-alerts", 24);
+        if (farAlerts < 0) {
+            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farAlerts + "); using 24.");
+            farAlerts = 24;
         }
+        farDeliveryAlerts = atMostInt(farAlerts);
         alertCooldownMillis = minutesSetting(config, "alert-cooldown-minutes", 30);
         if (alerts != null) {
             alerts.clearCooldowns();
@@ -1105,15 +1101,36 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return config.isString(key) ? List.of(config.getString(key)) : config.getStringList(key);
     }
 
+    /**
+     * A whole-number setting as written. getInt would cut a number too big for an int down to its
+     * last 32 bits (4294967328 becomes 32), so a big number stays big here; one too big even for a
+     * long counts as the biggest long.
+     */
+    static long wholeSetting(ConfigurationSection config, String key, int def) {
+        Object value = config.get(key);
+        if (value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
+            return ((Number) value).longValue();
+        }
+        if (value instanceof Number n) {
+            return (long) n.doubleValue(); // BigInteger or a decimal: saturates instead of wrapping around
+        }
+        return config.getInt(key, def);
+    }
+
+    /** A count with no upper limit, as an int: past the biggest int, nothing changes anyway. */
+    private static int atMostInt(long value) {
+        return (int) Math.min(value, Integer.MAX_VALUE);
+    }
+
     /** A whole-number setting kept within min..max; out-of-range values are warned about and clamped. */
     private int rangeSetting(YamlConfiguration config, String key, int def, int min, int max) {
-        int value = config.getInt(key, def);
+        long value = wholeSetting(config, key, def);
         if (value < min || value > max) {
             int used = Math.clamp(value, min, max);
             getLogger().warning(key + " must be " + min + " to " + max + " (it's " + value + "); using " + used + ".");
             return used;
         }
-        return value;
+        return (int) value;
     }
 
     /** A cooldown in minutes, 0.1 or more (decimals allowed), in milliseconds; less is warned about. */
@@ -1155,7 +1172,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     /** A reach setting in chest rows, kept within what golems can do (2, vanilla, up to Reach.MAX). */
     private int reachSetting(YamlConfiguration config, String key) {
-        int value = config.getInt(key, Reach.VANILLA);
+        long value = wholeSetting(config, key, Reach.VANILLA);
         if (value < Reach.VANILLA || value > Reach.MAX) {
             getLogger().warning(key + " must be " + Reach.VANILLA + " to " + Reach.MAX + " (chest rows); using "
                     + Math.clamp(value, Reach.VANILLA, Reach.MAX) + ".");

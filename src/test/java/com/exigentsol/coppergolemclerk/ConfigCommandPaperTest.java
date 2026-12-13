@@ -146,6 +146,15 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void aNumberTooBigForAWholeNumberIsRefusedNotCutDown() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config search-distance 4294967328");
+        assertTrue(out.contains("search-distance wasn't changed"), out);
+        assertTrue(run(console(), "cgc config carry-amount 4294967297").contains("It must be 1 to 64."));
+        assertEquals(before, text());
+    }
+
+    @Test
     void theSameValueAgainChangesNothing() throws Exception {
         String before = text();
         assertTrue(run(console(), "cgc config tidy-chests on").contains("already true"));

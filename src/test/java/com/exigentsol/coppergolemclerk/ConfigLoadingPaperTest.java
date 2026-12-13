@@ -164,6 +164,37 @@ class ConfigLoadingPaperTest extends PaperTest {
     }
 
     @Test
+    void numbersTooBigForAWholeNumberAreNotCutDown() {
+        assertNull(setting("search-distance", "4294967328")); // 2^32 + 32: read as an int, it's 32
+        assertEquals(HomeFinder.MAX_DISTANCE, plugin.searchDistance());
+        assertTrue(plugin.settingWarnings().contains("search-distance must be " + HomeFinder.VANILLA_DISTANCE + " to "
+                + HomeFinder.MAX_DISTANCE + " (it's 4294967328); using " + HomeFinder.MAX_DISTANCE + "."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("carry-amount", "4294967297"));
+        assertEquals(64, plugin.carryAmount());
+        assertTrue(plugin.settingWarnings().contains("carry-amount must be 1 to 64 (it's 4294967297); using 64."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("deliver-reach", "4294967298"));
+        assertEquals(Reach.MAX, plugin.deliverReach());
+        assertFalse(plugin.settingWarnings().isEmpty());
+        assertNull(setting("deliver-reach", "2"));
+        assertNull(setting("far-delivery-alerts", "-4294967272")); // -2^32 + 24
+        assertEquals(24, plugin.farDeliveryAlerts());
+        assertTrue(plugin.settingWarnings().contains("far-delivery-alerts must be 0 or more (it's -4294967272); using 24."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("far-delivery-alerts", "24"));
+        assertNull(setting("fetchers-per-overflow-chest", "4294967296")); // 2^32: as an int, 0 (no limit)
+        assertEquals(Integer.MAX_VALUE, plugin.fetchersPerOverflowChest());
+        assertNull(setting("fetchers-per-overflow-chest", "-4294967295")); // as an int, 1
+        assertEquals(4, plugin.fetchersPerOverflowChest());
+        assertNull(setting("fetchers-per-overflow-chest", "4"));
+        assertNull(setting("homeless-retry-minutes", "-4294967291")); // as an int, 5
+        assertEquals(60_000L, plugin.homelessRetryMillis());
+        assertNull(setting("homeless-retry-minutes", "99999999999999999999")); // too big even for a long
+        assertEquals(Integer.MAX_VALUE * 60_000L, plugin.homelessRetryMillis(), "the longest wait there is");
+    }
+
+    @Test
     void reachSettingsAreKeptBetweenVanillaAndTheMaximum() {
         assertNull(setting("deliver-reach", "99"));
         assertEquals(Reach.MAX, plugin.deliverReach());
