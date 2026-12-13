@@ -27,6 +27,8 @@ final class ConfigCommand {
 
     /** Settings whose warning doesn't mean the value was refused (a world that doesn't exist yet). */
     private static final Set<String> KEPT_WITH_WARNING = Set.of("disabled-worlds");
+    /** Settings read as decimals (getDouble), though their defaults are whole numbers. */
+    static final Set<String> DECIMAL = Set.of("greet-cooldown-minutes", "alert-cooldown-minutes");
     /** What a value may contain: enough for every setting, and nothing YAML would read differently. */
     private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_:#*.\\-/]+");
     private static final Pattern TRAILING_COMMENT = Pattern.compile("^(.*?)(\\s+#.*)?$");
@@ -60,7 +62,9 @@ final class ConfigCommand {
                     + (near == null ? "." : "; did you mean " + near + "?"));
         }
         String raw = String.join(" ", List.of(args).subList(2, args.length)).trim();
-        String value = raw.equalsIgnoreCase("default") ? yaml(shipped.get(key)) : yamlValue(shipped.get(key), raw);
+        Object def = shipped.get(key);
+        Object type = DECIMAL.contains(key) && def instanceof Number n ? (Object) n.doubleValue() : def;
+        String value = raw.equalsIgnoreCase("default") ? yaml(def) : yamlValue(type, raw);
         set(sender, key, value);
     }
 
@@ -171,10 +175,14 @@ final class ConfigCommand {
         }
         if (def instanceof Number) {
             try {
-                return Double.toString(Double.parseDouble(raw));
+                double d = Double.parseDouble(raw);
+                if (Double.isFinite(d)) {
+                    return java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString(); // 0.5, 1000; never 1.0E3
+                }
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Use a number, not '" + raw + "'.");
+                // said below
             }
+            throw new IllegalArgumentException("Use a number, not '" + raw + "'.");
         }
         if (def instanceof List<?>) {
             String inner = raw.startsWith("[") && raw.endsWith("]") ? raw.substring(1, raw.length() - 1) : raw;

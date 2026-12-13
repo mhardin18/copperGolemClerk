@@ -88,6 +88,12 @@ class ConfigCommandPaperTest extends PaperTest {
         assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(true, "maybe"));
         assertEquals("12", ConfigCommand.yamlValue(4, "12"));
         assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(4, "1.5"));
+        assertEquals("0.5", ConfigCommand.yamlValue(5.0, ".5"));
+        assertEquals("1000", ConfigCommand.yamlValue(5.0, "1e3"), "plain, not 1.0E3");
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(5.0, "NaN"));
+        for (String key : ConfigCommand.DECIMAL) {
+            assertTrue(plugin.shippedConfig().get(key) instanceof Number, key + " is a number setting in config.yml");
+        }
         assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "coal, lava_bucket"));
         assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "[coal lava_bucket]"));
         assertEquals("[]", ConfigCommand.yamlValue(List.of("x"), "none"));
@@ -111,6 +117,19 @@ class ConfigCommandPaperTest extends PaperTest {
         assertTrue(out.contains("Set tidy-chests to true (was false)"), out);
         assertTrue(plugin.tidyChests());
         assertEquals(before, text());
+    }
+
+    @Test
+    void cooldownsTakeDecimalsThoughTheirDefaultsAreWhole() throws Exception {
+        String out = run(console(), "cgc config greet-cooldown-minutes 0.5");
+        assertTrue(out.contains("Set greet-cooldown-minutes to 0.5"), out);
+        assertEquals(30_000L, plugin.greetCooldownMillis());
+        out = run(console(), "cgc config alert-cooldown-minutes 1.5");
+        assertTrue(out.contains("Set alert-cooldown-minutes to 1.5"), out);
+        assertEquals(90_000L, plugin.alertCooldownMillis());
+        assertTrue(text().contains("alert-cooldown-minutes: 1.5"));
+        assertTrue(run(console(), "cgc config alert-cooldown-minutes lots").contains("Use a number"));
+        assertTrue(run(console(), "cgc config carry-amount 1.5").contains("whole number"), "whole-number settings still are");
     }
 
     @Test
