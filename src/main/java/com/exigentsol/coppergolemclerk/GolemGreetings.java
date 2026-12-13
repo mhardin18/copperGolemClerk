@@ -435,7 +435,8 @@ final class GolemGreetings {
         visits.remove(golem.getUniqueId());
         golem.getPathfinder().stopPathfinding();
         if (cooldown) {
-            cooldownUntil.put(golem.getUniqueId(), now + plugin.greetCooldownMillis());
+            long until = now + plugin.greetCooldownMillis();
+            cooldownUntil.put(golem.getUniqueId(), until < now ? Long.MAX_VALUE : until); // a huge cooldown: never again
         } else {
             nextCheck.put(golem.getUniqueId(), now + CHECK_EVERY_MILLIS);
         }
