@@ -13,6 +13,7 @@ Versions are the plugin release each change came out with.
 
 ### Fixed
 - `golems-radius` left its far golem behind after every run, because it stands outside the area `clear()` sweeps. The scenario now kills that golem by name afterwards.
+- `greet-no-way-back` no longer fails when the golem wanders off its ledge on its own later in the run (vanilla wandering). It now only checks the golem was on the ledge at the start, and that it never set off to greet from there.
 
 ## 3.4.0 (2026-12-12)
 
