@@ -232,6 +232,33 @@ class AlertsMorePaperTest extends PaperTest {
         owner.disconnect();
         server.getScheduler().performTicks(41);
         assertEquals("", drain(owner));
+        // ...but kept for the next join, ahead of anything queued since, still at most ten
+        for (int i = 0; i < 10; i++) {
+            plugin.alerts().send("lost:" + (100 + i), place, "later " + i);
+        }
+        owner.reconnect();
+        server.getScheduler().performTicks(41);
+        String said = drain(owner);
+        assertEquals(10, said.lines().count(), said);
+        assertFalse(said.contains("gone again"), "the oldest goes first when there are too many: " + said);
+        assertTrue(said.endsWith("later 9\n"), said);
+    }
+
+    @Test
+    void anAlertNotDeliveredBecauseTheOwnerLeftAgainIsToldNextTime() {
+        GriefPrevention gp = installGriefPrevention();
+        PlayerMock owner = server.addPlayer("Owner");
+        UUID id = owner.getUniqueId();
+        owner.disconnect();
+        gp.dataStore.claims = l -> new Claim(id);
+        plugin.alerts().send("lost:6", place, "gone again");
+        owner.reconnect();
+        owner.disconnect(); // within the 2 seconds
+        server.getScheduler().performTicks(41);
+        plugin.alerts().send("lost:7", place, "meanwhile");
+        owner.reconnect();
+        server.getScheduler().performTicks(41);
+        assertEquals("[Golem Clerk] gone again\n[Golem Clerk] meanwhile\n", drain(owner));
     }
 
     @Test

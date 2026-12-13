@@ -188,6 +188,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getScheduler().runTaskTimer(this, greetings::tick, 10, 10);
         cushions = new GolemCushions(this, greetings);
         getServer().getScheduler().runTaskTimer(this, cushions::tick, 10, 10); // after greetings: they come first
+        getServer().getPluginManager().registerEvents(cushions, this);
         paths = new GolemPaths(this);
         getServer().getPluginManager().registerEvents(paths, this);
         paths.setSearchDistance(searchDistance);

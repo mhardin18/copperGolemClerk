@@ -24,6 +24,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
@@ -104,14 +105,19 @@ final class UpdateChecker implements Listener {
             result = Versions.choose(fetch(), installed(), plugin.getServer().getMinecraftVersion());
             problem = null;
         } catch (Exception e) {
-            problem = e.getMessage() == null ? "couldn't connect (" + e.getClass().getSimpleName() + ")" : e.getMessage();
-            found = null;
+            // A local copy for the reply below: it runs a tick later, when another check (the weekly one,
+            // or another /cgc version) may already have changed the field.
+            String why = e.getMessage() == null ? "couldn't connect (" + e.getClass().getSimpleName() + ")" : e.getMessage();
+            problem = why;
+            // Keep the last good result: a GitHub outage or rate limit at the weekly check (or an op's
+            // /cgc version while GitHub is down) mustn't make us forget a known newer release, or admins
+            // joining wouldn't be told about it until the next successful check.
             if (plugin.debug()) {
-                plugin.getLogger().info("Update check failed: " + problem);
+                plugin.getLogger().info("Update check failed: " + why);
             }
             if (asker != null) {
-                plugin.getServer().getScheduler().runTask(plugin, () -> asker.sendMessage(
-                        Component.text("Couldn't check for updates: " + problem, NamedTextColor.RED)));
+                answer(() -> asker.sendMessage(
+                        Component.text("Couldn't check for updates: " + why, NamedTextColor.RED)));
             }
             return;
         }
@@ -132,7 +138,23 @@ final class UpdateChecker implements Listener {
             }
         }
         if (asker != null) {
-            plugin.getServer().getScheduler().runTask(plugin, () -> describe(asker, result, true));
+            answer(() -> describe(asker, result, true));
+        }
+    }
+
+    /**
+     * The reply to /cgc version, on the main thread. The check can take up to 15 s; if the plugin was
+     * disabled meanwhile (a stop or reload), scheduling would throw IllegalPluginAccessException, so
+     * skip the reply.
+     */
+    private void answer(Runnable reply) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, reply);
+        } catch (IllegalPluginAccessException e) {
+            // disabled between the check above and here: no one to answer for
         }
     }
 
@@ -177,10 +199,16 @@ final class UpdateChecker implements Listener {
     }
 
     private void describe(CommandSender sender, Versions.Result result, boolean fresh) {
+        String failed = problem;
         if (result == null) {
-            sender.sendMessage(Component.text(problem != null ? "The last check failed: " + problem
+            sender.sendMessage(Component.text(failed != null ? "The last check failed: " + failed
                     : "Not checked yet.", NamedTextColor.GRAY));
             return;
+        }
+        if (!fresh && failed != null) {
+            // The result below is from an earlier check that worked; say the latest one didn't.
+            sender.sendMessage(Component.text("The last check failed: " + failed
+                    + "; showing the one before it.", NamedTextColor.GRAY));
         }
         if (result.update() != null) {
             sender.sendMessage(updateMessage(result.update()));

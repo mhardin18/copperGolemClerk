@@ -73,9 +73,7 @@ final class Alerts implements Listener {
                 var queue = pending.computeIfAbsent(owner, k -> new LinkedHashMap<>());
                 queue.remove(key);
                 queue.put(key, text);
-                while (queue.size() > MAX_PENDING) {
-                    queue.remove(queue.keySet().iterator().next());
-                }
+                trim(queue);
                 String name = plugin.getServer().getOfflinePlayer(owner).getName();
                 told.add((name == null ? owner.toString() : name) + " (when they join)");
             }
@@ -103,12 +101,32 @@ final class Alerts implements Listener {
         if (queue == null || queue.isEmpty()) {
             return;
         }
-        List<String> texts = new ArrayList<>(queue.values());
+        UUID id = player.getUniqueId();
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline()) {
-                texts.forEach(t -> tell(player, t));
+            Player online = plugin.getServer().getPlayer(id); // this session's, if they rejoined meanwhile
+            if (online != null) {
+                queue.values().forEach(t -> tell(online, t));
+                return;
             }
+            // Left again within the 2 seconds: back in the queue for their next join, ahead of
+            // anything queued since (newer text for the same key wins), still at most MAX_PENDING.
+            var since = pending.get(id);
+            if (since != null) {
+                since.forEach((key, text) -> {
+                    queue.remove(key);
+                    queue.put(key, text);
+                });
+            }
+            trim(queue);
+            pending.put(id, queue);
         }, 40);
+    }
+
+    /** Keep the newest MAX_PENDING alerts. */
+    private static void trim(LinkedHashMap<String, String> queue) {
+        while (queue.size() > MAX_PENDING) {
+            queue.remove(queue.keySet().iterator().next());
+        }
     }
 
     /** Forget cooldowns (after a reload), so changed settings show right away. */
