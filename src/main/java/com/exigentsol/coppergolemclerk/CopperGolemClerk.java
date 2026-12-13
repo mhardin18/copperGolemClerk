@@ -985,6 +985,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     }
 
     /** GriefPrevention claims and LuckPerms permissions. */
+    RouteReport routeReport() {
+        return routeReport;
+    }
+
     Claims claims() {
         return claims;
     }
@@ -1397,7 +1401,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                         sender.sendMessage(Component.text("Hold an item, or name one: /cgc route <item>.", NamedTextColor.YELLOW));
                         return;
                     }
-                    routeReport.report(player, target, item);
+                    routeReport.report(player, target, item, b -> claims.seesInto(player, b));
                 }
                 case "label" -> {
                     Block at = blockArg(sender, args);

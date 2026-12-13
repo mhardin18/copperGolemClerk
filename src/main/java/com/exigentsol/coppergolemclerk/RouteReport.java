@@ -45,6 +45,22 @@ final class RouteReport {
     }
 
     void report(CommandSender to, Block at, ItemStack item) {
+        report(to, at, item, b -> true);
+    }
+
+    /** visible: the chests this sender may see named; others are listed without where they are or what they hold. */
+    void report(CommandSender to, Block at, ItemStack item, java.util.function.Predicate<Block> visible) {
+        this.visible = visible;
+        try {
+            route(to, at, item);
+        } finally {
+            this.visible = b -> true;
+        }
+    }
+
+    private java.util.function.Predicate<Block> visible = b -> true;
+
+    private void route(CommandSender to, Block at, ItemStack item) {
         String name = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
         Location from = at.getLocation().add(0.5, 0, 0.5);
         say(to, NamedTextColor.GOLD, "Golems at " + at.getX() + " " + at.getY() + " " + at.getZ() + " with " + name + ":");
@@ -139,7 +155,7 @@ final class RouteReport {
         if (!full.isEmpty()) {
             say(to, NamedTextColor.WHITE, "Skipped, no room:");
             for (Entry e : full.subList(0, Math.min(MAX_FULL, full.size()))) {
-                say(to, NamedTextColor.GRAY, "  " + e.where() + ", " + Math.round(e.distance()) + " blocks: " + e.match().reason());
+                say(to, NamedTextColor.GRAY, "  " + line(e));
             }
             if (full.size() > MAX_FULL) {
                 say(to, NamedTextColor.GRAY, "  ... and " + (full.size() - MAX_FULL) + " more");
@@ -150,7 +166,7 @@ final class RouteReport {
         if (!fed.isEmpty()) {
             say(to, NamedTextColor.WHITE, "Skipped, a hopper fills it (hopper-fed-chests: labels-only; add a label to have golems fill it too):");
             for (Entry e : fed.subList(0, Math.min(MAX_FULL, fed.size()))) {
-                say(to, NamedTextColor.GRAY, "  " + e.where() + ", " + Math.round(e.distance()) + " blocks");
+                say(to, NamedTextColor.GRAY, "  " + (visible.test(e.block()) ? e.where() + ", " + Math.round(e.distance()) + " blocks" : Claims.HIDDEN));
             }
             if (fed.size() > MAX_FULL) {
                 say(to, NamedTextColor.GRAY, "  ... and " + (fed.size() - MAX_FULL) + " more");
@@ -165,7 +181,10 @@ final class RouteReport {
         return out;
     }
 
-    private static String line(Entry e) {
+    private String line(Entry e) {
+        if (!visible.test(e.block())) {
+            return Claims.HIDDEN;
+        }
         return e.where() + ", " + Math.round(e.distance()) + " blocks: " + e.match().reason();
     }
 
