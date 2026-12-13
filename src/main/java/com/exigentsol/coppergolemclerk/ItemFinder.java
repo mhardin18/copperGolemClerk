@@ -298,7 +298,7 @@ final class ItemFinder implements Listener {
             Block b = hit.first();
             String line = "  " + hit.count() + (hit.inShulkers() > 0 ? " (" + hit.inShulkers() + " in shulker boxes)" : "")
                     + " in " + hit.what() + " at " + b.getX() + ", " + b.getY() + ", " + b.getZ()
-                    + " (" + Math.round(hit.distance()) + " blocks " + GolemFinder.direction(around, b.getX(), b.getZ()) + ")";
+                    + " (" + GolemFinder.away(Math.round(hit.distance()), around, b.getX(), b.getY(), b.getZ()) + ")";
             sender.sendMessage(Component.text(line, NamedTextColor.WHITE)
                     .hoverEvent(HoverEvent.showText(Component.text(b.getX() + " " + b.getY() + " " + b.getZ()))));
         }

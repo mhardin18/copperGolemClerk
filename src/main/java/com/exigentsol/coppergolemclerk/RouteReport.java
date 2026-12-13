@@ -166,7 +166,7 @@ final class RouteReport {
         if (!fed.isEmpty()) {
             say(to, NamedTextColor.WHITE, "Skipped, a hopper fills it (hopper-fed-chests: labels-only; add a label to have golems fill it too):");
             for (Entry e : fed.subList(0, Math.min(MAX_FULL, fed.size()))) {
-                say(to, NamedTextColor.GRAY, "  " + (visible.test(e.block()) ? e.where() + ", " + Math.round(e.distance()) + " blocks" : Claims.HIDDEN));
+                say(to, NamedTextColor.GRAY, "  " + (visible.test(e.block()) ? e.where() + ", " + GolemFinder.blocks(Math.round(e.distance())) : Claims.HIDDEN));
             }
             if (fed.size() > MAX_FULL) {
                 say(to, NamedTextColor.GRAY, "  ... and " + (fed.size() - MAX_FULL) + " more");
@@ -185,7 +185,7 @@ final class RouteReport {
         if (!visible.test(e.block())) {
             return Claims.HIDDEN;
         }
-        return e.where() + ", " + Math.round(e.distance()) + " blocks: " + e.match().reason();
+        return e.where() + ", " + GolemFinder.blocks(Math.round(e.distance())) + ": " + e.match().reason();
     }
 
     /** One entry per chest (a double chest once, by its nearer half), nearest first. */

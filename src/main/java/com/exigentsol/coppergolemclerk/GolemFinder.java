@@ -314,8 +314,7 @@ final class GolemFinder implements Listener {
         }
         out = out.append(where);
         if (row.distance() != Double.MAX_VALUE && here != null && here.getWorld().getName().equals(world)) {
-            out = out.append(Component.text(String.format(" (%d blocks %s)", Math.round(row.distance()),
-                    direction(here, x, z)), NamedTextColor.GRAY));
+            out = out.append(Component.text(" (" + away(Math.round(row.distance()), here, x, y, z) + ")", NamedTextColor.GRAY));
         }
         List<String> notes = row.live() != null ? describe(row.live()) : List.of("not loaded, last seen " + ago(s.millis()));
         if (!notes.isEmpty()) {
@@ -364,6 +363,21 @@ final class GolemFinder implements Listener {
     }
 
     /** Compass direction from a spot to a block, e.g. "NE". */
+    /** "1 block", "12 blocks". */
+    static String blocks(long n) {
+        return n + (n == 1 ? " block" : " blocks");
+    }
+
+    /** "12 blocks NE"; "here" for a spot within a block or so, and "N blocks up/down" straight above or below. */
+    static String away(long distance, Location from, int x, int y, int z) {
+        String dir = direction(from, x, z);
+        if (!dir.equals("here")) {
+            return blocks(distance) + " " + dir;
+        }
+        int dy = y - from.getBlockY();
+        return Math.abs(dy) <= 1 ? "here" : blocks(Math.abs(dy)) + (dy > 0 ? " up" : " down");
+    }
+
     static String direction(Location from, int x, int z) {
         double dx = x + 0.5 - from.getX();
         double dz = z + 0.5 - from.getZ();
