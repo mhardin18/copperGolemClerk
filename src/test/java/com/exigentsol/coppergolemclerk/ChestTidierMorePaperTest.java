@@ -330,4 +330,37 @@ class ChestTidierMorePaperTest extends PaperTest {
         server.getScheduler().performTicks(25);
         assertNotNull(inv(chest).getItem(8));
     }
+
+    /**
+     * On a real server a double chest's getInventory() is a new CompoundContainer each call, so its
+     * viewers list is always empty; only each half's own inventory knows who has the chest open.
+     * MockBukkit has no double chest inventory, so this models the part that matters: the viewer is
+     * on the other half's block inventory, and the tidier must still wait.
+     */
+    @Test
+    void aDoubleChestWithAViewerOnTheOtherHalfWaits() {
+        Block left = world.getBlockAt(0, FLOOR, 0);
+        Block right = left.getRelative(org.bukkit.block.BlockFace.EAST); // a LEFT half facing north
+        left.setType(Material.CHEST);
+        right.setType(Material.CHEST);
+        org.bukkit.block.data.type.Chest a = (org.bukkit.block.data.type.Chest) left.getBlockData();
+        a.setFacing(org.bukkit.block.BlockFace.NORTH);
+        a.setType(org.bukkit.block.data.type.Chest.Type.LEFT);
+        left.setBlockData(a);
+        org.bukkit.block.data.type.Chest b = (org.bukkit.block.data.type.Chest) right.getBlockData();
+        b.setFacing(org.bukkit.block.BlockFace.NORTH);
+        b.setType(org.bukkit.block.data.type.Chest.Type.RIGHT);
+        right.setBlockData(b);
+        Inventory inv = inv(left);
+        inv.setItem(2, item(Material.DIRT, 10));
+        inv.setItem(8, item(Material.DIRT, 10));
+        PlayerMock viewer = server.addPlayer();
+        viewer.openInventory(((org.bukkit.block.Chest) right.getState(false)).getBlockInventory());
+        tidier.delivered(inv);
+        server.getScheduler().performTicks(1);
+        assertNotNull(inv(left).getItem(8), "left alone while someone looks at the other half");
+        viewer.closeInventory();
+        server.getScheduler().performTicks(21);
+        assertNull(inv(left).getItem(8), "tidied once they close it");
+    }
 }

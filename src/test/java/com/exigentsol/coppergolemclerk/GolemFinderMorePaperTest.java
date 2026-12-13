@@ -489,6 +489,49 @@ class GolemFinderMorePaperTest extends PaperTest {
     }
 
     @Test
+    void anAdminListingAllWithAGolemInAnUnloadedWorldGetsTheListWithoutALinkForIt() throws IOException {
+        long now = System.currentTimeMillis();
+        YamlConfiguration yaml = new YamlConfiguration();
+        entry(yaml, UUID.randomUUID().toString(), "deleted_world", 4, FLOOR, 4, now, "Gone world");
+        entry(yaml, UUID.randomUUID().toString(), "world", 8, FLOOR, 8, now, "Here");
+        GolemFinder f = finderWith(yaml);
+        PlayerMock op = admin();
+        f.report(op, true, null);
+        List<String> out = said(op);
+        assertEquals("Copper golems on the server: 0 loaded, 2 in unloaded chunks (last seen):", out.get(0));
+        assertEquals(3, out.size(), out.toString());
+        assertTrue(out.stream().anyMatch(l -> l.contains("\"Gone world\" 4 " + FLOOR + " 4 in deleted_world")), out.toString());
+    }
+
+    /** A golem in its death animation: dead, but still in the world until it's removed. */
+    private static final class DyingGolem extends org.mockbukkit.mockbukkit.entity.CopperGolemMock {
+        boolean dying;
+
+        DyingGolem(org.mockbukkit.mockbukkit.ServerMock server) {
+            super(server, UUID.randomUUID());
+        }
+
+        @Override
+        public boolean isDead() {
+            return dying || super.isDead();
+        }
+    }
+
+    @Test
+    void aGolemKilledJustBeforeTheServerStopsIsNotSavedAsLastSeen() {
+        DyingGolem g = new DyingGolem(server);
+        g.setLocation(new Location(world, 4.5, FLOOR, 4.5));
+        server.registerEntity(g);
+        GolemFinder f = fresh();
+        f.tick();
+        assertTrue(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
+        g.dying = true; // killed: no remove event until the animation ends, and the server stops first
+        f.tick();
+        f.save(); // what onDisable does
+        assertFalse(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
+    }
+
+    @Test
     void moreThanTenNearbyGolemsAreCappedWithAHint() {
         for (int i = 0; i < 12; i++) {
             golem(i, 0);

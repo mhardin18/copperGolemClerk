@@ -88,6 +88,12 @@ class ConfigCommandPaperTest extends PaperTest {
         assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(true, "maybe"));
         assertEquals("12", ConfigCommand.yamlValue(4, "12"));
         assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(4, "1.5"));
+        assertEquals("0.5", ConfigCommand.yamlValue(5.0, ".5"));
+        assertEquals("1000", ConfigCommand.yamlValue(5.0, "1e3"), "plain, not 1.0E3");
+        assertThrows(IllegalArgumentException.class, () -> ConfigCommand.yamlValue(5.0, "NaN"));
+        for (String key : ConfigCommand.DECIMAL) {
+            assertTrue(plugin.shippedConfig().get(key) instanceof Number, key + " is a number setting in config.yml");
+        }
         assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "coal, lava_bucket"));
         assertEquals("[coal, lava_bucket]", ConfigCommand.yamlValue(List.of("x"), "[coal lava_bucket]"));
         assertEquals("[]", ConfigCommand.yamlValue(List.of("x"), "none"));
@@ -114,6 +120,41 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void cooldownsTakeDecimalsThoughTheirDefaultsAreWhole() throws Exception {
+        String out = run(console(), "cgc config greet-cooldown-minutes 0.5");
+        assertTrue(out.contains("Set greet-cooldown-minutes to 0.5"), out);
+        assertEquals(30_000L, plugin.greetCooldownMillis());
+        out = run(console(), "cgc config alert-cooldown-minutes 1.5");
+        assertTrue(out.contains("Set alert-cooldown-minutes to 1.5"), out);
+        assertEquals(90_000L, plugin.alertCooldownMillis());
+        assertTrue(text().contains("alert-cooldown-minutes: 1.5"));
+        assertTrue(run(console(), "cgc config alert-cooldown-minutes lots").contains("Use a number"));
+        assertTrue(run(console(), "cgc config carry-amount 1.5").contains("whole number"), "whole-number settings still are");
+    }
+
+    @Test
+    void valuesThePluginWouldCorrectAreRefused() throws Exception {
+        String before = text();
+        assertTrue(run(console(), "cgc config homeless-retry-minutes 0").contains("It must be 1 or more."));
+        assertTrue(run(console(), "cgc config overflow-alert-percent 150").contains("It must be 0 to 100."));
+        assertTrue(run(console(), "cgc config alert-cooldown-minutes 0").contains("It must be 0.1 or more."));
+        String out = run(console(), "cgc config golem-toggle-item null");
+        assertTrue(out.contains("'null'"), out);
+        assertFalse(out.contains("Set golem-toggle-item"), out);
+        assertTrue(run(console(), "cgc config disabled-worlds null").contains("'null'"));
+        assertEquals(before, text());
+    }
+
+    @Test
+    void aNumberTooBigForAWholeNumberIsRefusedNotCutDown() throws Exception {
+        String before = text();
+        String out = run(console(), "cgc config search-distance 4294967328");
+        assertTrue(out.contains("search-distance wasn't changed"), out);
+        assertTrue(run(console(), "cgc config carry-amount 4294967297").contains("It must be 1 to 64."));
+        assertEquals(before, text());
+    }
+
+    @Test
     void theSameValueAgainChangesNothing() throws Exception {
         String before = text();
         assertTrue(run(console(), "cgc config tidy-chests on").contains("already true"));
@@ -132,6 +173,45 @@ class ConfigCommandPaperTest extends PaperTest {
         assertEquals(before, text());
         assertEquals(carry, plugin.carryAmount());
         assertTrue(plugin.settingWarnings().isEmpty(), "the warning went with the value: " + plugin.settingWarnings());
+    }
+
+    /** What reaches the server console (the plugin logger's parent) while running a command. */
+    private List<String> console(String line) {
+        List<String> seen = new ArrayList<>();
+        java.util.logging.Handler h = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                seen.add(r.getLevel() + " " + r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        java.util.logging.Logger parent = plugin.getLogger().getParent();
+        parent.addHandler(h);
+        try {
+            run(console(), line);
+        } finally {
+            parent.removeHandler(h);
+        }
+        return seen;
+    }
+
+    @Test
+    void aRefusedValuesWarningIsNotLoggedAsIfItWereUsed() {
+        List<String> seen = console("cgc config carry-amount -1");
+        assertFalse(seen.stream().anyMatch(l -> l.contains("using 1")), "nothing used 1: " + seen);
+        assertTrue(seen.stream().anyMatch(l -> l.startsWith("INFO ") && l.contains("carry-amount")
+                && l.contains("wasn't changed")), seen.toString());
+        seen = console("cgc config disabled-worlds future_world");
+        assertTrue(seen.stream().anyMatch(l -> l.startsWith("WARNING disabled-worlds: no world named 'future_world'")),
+                "a value kept with a warning still logs it: " + seen);
+        assertTrue(seen.stream().anyMatch(l -> l.contains("set disabled-worlds to")), seen.toString());
     }
 
     @Test
@@ -197,6 +277,21 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void aConfigThatIsNotUtf8IsLeftAloneAndSaysWhy() throws Exception {
+        byte[] start = "# caf".getBytes(StandardCharsets.UTF_8);
+        byte[] rest = ("\n" + text()).getBytes(StandardCharsets.UTF_8);
+        byte[] before = new byte[start.length + 1 + rest.length];
+        System.arraycopy(start, 0, before, 0, start.length);
+        before[start.length] = (byte) 0xE9; // é in Windows-1252
+        System.arraycopy(rest, 0, before, start.length + 1, rest.length);
+        Files.write(config().toPath(), before);
+        String out = run(console(), "cgc config tidy-chests false");
+        assertTrue(out.contains("config.yml isn't saved as UTF-8"), out);
+        assertTrue(java.util.Arrays.equals(before, Files.readAllBytes(config().toPath())));
+        assertTrue(plugin.tidyChests());
+    }
+
+    @Test
     void withoutAValueItShowsTheSetting() {
         String out = run(console(), "cgc config carry-amount");
         assertTrue(out.contains("carry-amount: "), out);
@@ -222,5 +317,21 @@ class ConfigCommandPaperTest extends PaperTest {
         assertEquals(List.of("true", "false", "default"), c.suggest(new String[] {"config", "tidy-chests", ""}));
         List<String> carry = c.suggest(new String[] {"config", "carry-amount", ""});
         assertEquals(List.of(Integer.toString(plugin.carryAmount()), "default"), carry);
+    }
+
+    @Test
+    void valuesYamlWouldMisreadAreQuoted() throws Exception {
+        for (String raw : new String[] {"#any", "*stick", "-", ":", "stick:", "yes", "Off"}) {
+            String text = ConfigCommand.yamlValue("text", raw);
+            org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+            y.loadFromString("k: " + text + "\n");
+            assertEquals(raw, y.getString("k"), raw + " written as " + text);
+        }
+        String list = ConfigCommand.yamlValue(java.util.List.of("chest"), "#barrel, barrel");
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.loadFromString("k: " + list + "\n");
+        assertEquals(java.util.List.of("#barrel", "barrel"), y.getStringList("k"));
+        assertEquals("barrel", ConfigCommand.yamlValue("text", "barrel"), "ordinary words stay unquoted");
+        assertEquals("minecraft:stone", ConfigCommand.yamlValue("text", "minecraft:stone"));
     }
 }
