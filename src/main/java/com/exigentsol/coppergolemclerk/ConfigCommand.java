@@ -216,7 +216,11 @@ final class ConfigCommand {
             throw new IllegalArgumentException("'" + s + "' can't be set from here (only letters, digits and _ : # * . - /);"
                     + " edit config.yml instead, then /cgc reload.");
         }
-        return s;
+        // YAML would read some of these as something else: #... as a comment (so no value at all),
+        // *... as an alias, - and : as syntax, yes/no/on/off as true/false. Quoted, they stay text.
+        boolean special = "#*-:".indexOf(s.charAt(0)) >= 0 || s.endsWith(":")
+                || s.matches("(?i)true|false|yes|no|on|off|y|n|~");
+        return special ? "'" + s + "'" : s; // WORD allows no quote marks, so none to escape
     }
 
     /** A default as YAML text. */

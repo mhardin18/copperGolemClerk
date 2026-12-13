@@ -318,4 +318,20 @@ class ConfigCommandPaperTest extends PaperTest {
         List<String> carry = c.suggest(new String[] {"config", "carry-amount", ""});
         assertEquals(List.of(Integer.toString(plugin.carryAmount()), "default"), carry);
     }
+
+    @Test
+    void valuesYamlWouldMisreadAreQuoted() throws Exception {
+        for (String raw : new String[] {"#any", "*stick", "-", ":", "stick:", "yes", "Off"}) {
+            String text = ConfigCommand.yamlValue("text", raw);
+            org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+            y.loadFromString("k: " + text + "\n");
+            assertEquals(raw, y.getString("k"), raw + " written as " + text);
+        }
+        String list = ConfigCommand.yamlValue(java.util.List.of("chest"), "#barrel, barrel");
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.loadFromString("k: " + list + "\n");
+        assertEquals(java.util.List.of("#barrel", "barrel"), y.getStringList("k"));
+        assertEquals("barrel", ConfigCommand.yamlValue("text", "barrel"), "ordinary words stay unquoted");
+        assertEquals("minecraft:stone", ConfigCommand.yamlValue("text", "minecraft:stone"));
+    }
 }
