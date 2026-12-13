@@ -111,6 +111,9 @@ final class Claims {
      * without GriefPrevention (or if it can't be read: every spot then reads as unclaimed).
      */
     boolean sameClaim(Location a, Location b) {
+        if (broken) {
+            return false; // GriefPrevention can't be read: fail closed, as claimed() and mayOpen() do
+        }
         return java.util.Objects.equals(claimKeyAt(a), claimKeyAt(b));
     }
 
