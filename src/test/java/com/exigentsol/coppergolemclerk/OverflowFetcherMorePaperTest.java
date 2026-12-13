@@ -429,6 +429,61 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertTrue(((Map<?, ?>) f.get(fetcher())).isEmpty());
     }
 
+    /** An [Overflow] chest at 3,0 in this world holding 3 logs, a hopper feeding it, and a [logs] home. */
+    void hopperFedOverflow(org.bukkit.World w) {
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) {
+                w.getBlockAt(x, FLOOR - 1, z).setType(Material.STONE);
+            }
+        }
+        Block of = w.getBlockAt(3, FLOOR, 0);
+        of.setType(Material.CHEST);
+        inv(of).addItem(item(Material.OAK_LOG, 3));
+        sign(of, "[Overflow]");
+        Block hopper = w.getBlockAt(3, FLOOR + 1, 0);
+        hopper.setType(Material.HOPPER);
+        org.bukkit.block.data.type.Hopper data = (org.bukkit.block.data.type.Hopper) hopper.getBlockData();
+        data.setFacing(org.bukkit.block.BlockFace.DOWN);
+        hopper.setBlockData(data);
+        Block home = w.getBlockAt(-3, FLOOR, 0);
+        home.setType(Material.CHEST);
+        sign(home, "[logs]");
+    }
+
+    Map<?, ?> waits() throws ReflectiveOperationException {
+        Field f = OverflowFetcher.class.getDeclaredField("waitingSince");
+        f.setAccessible(true);
+        return (Map<?, ?>) f.get(fetcher());
+    }
+
+    @Test
+    void sameSpotInTwoWorldsHasTwoWaits() throws Exception {
+        hopperFedOverflow(world);
+        pg(0, 0);
+        org.mockbukkit.mockbukkit.world.WorldMock elsewhere = server.addSimpleWorld("elsewhere");
+        elsewhere.loadChunk(0, 0);
+        elsewhere.loadChunk(-1, 0);
+        hopperFedOverflow(elsewhere);
+        PathGolem there = new PathGolem(server);
+        there.setLocation(new Location(elsewhere, 0.5, FLOOR, 0.5));
+        server.registerEntity(there);
+        check();
+        assertEquals(2, waits().size(), "one wait per chest, not per x,y,z");
+    }
+
+    @Test
+    void waitsOfChestsNoLongerCheckedAreForgotten() throws Exception {
+        hopperFedOverflow(world);
+        pg(0, 0);
+        check();
+        assertEquals(1, waits().size());
+        long now = System.currentTimeMillis();
+        fetcher().prune(now + 60_000);
+        assertEquals(1, waits().size(), "checked a minute ago: kept");
+        fetcher().prune(now + (plugin.overflowFetchWaitSeconds() + 3600) * 1000L);
+        assertTrue(waits().isEmpty(), "not checked for over an hour past the wait: forgotten");
+    }
+
     @Test
     void homelessItemsAreSkipped() {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 4));
