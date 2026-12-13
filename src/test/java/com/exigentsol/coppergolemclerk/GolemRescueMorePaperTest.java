@@ -461,22 +461,48 @@ class GolemRescueMorePaperTest extends PaperTest {
     }
 
     @Test
-    void aNamedGolemWhoseHomeWorldIsGoneIsReportedByName() {
+    void aNamedGolemInAnotherWorldIsReportedByName() {
         PlayerMock admin = admin();
-        ScriptGolem g = golemAt(0, 0);
+        WorldMock nether = server.addSimpleWorld("nether");
+        nether.loadChunk(0, 0);
+        ScriptGolem g = golemAt(nether, 0, 0);
         g.customName(net.kyori.adventure.text.Component.text("Rusty"));
-        setHome(g, "vanished", 5, FLOOR, 5);
+        setHome(g, "world", 5, FLOOR, 5);
+        copperChest(5, 5);
         map("lostSince").put(g.getUniqueId(), 1L);
         tick();
         String told = heard(admin);
-        assertTrue(told.contains("Copper golem \"Rusty\" is in world at 0, " + FLOOR + ", 0, in a different world from its copper chest."), told);
+        assertTrue(told.contains("Copper golem \"Rusty\" is in nether at 0, " + FLOOR + ", 0, in a different world from its copper chest."), told);
+    }
+
+    @Test
+    void aHomeInAWorldThatIsGoneIsForgottenWithoutAnAlert() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        setHome(g, "vanished", 5, FLOOR, 5);
+        map("lostSince").put(g.getUniqueId(), 1L);
+        map("trouble").put(g.getUniqueId(), "in world, in a different world");
+        tick();
+        assertEquals("", heard(admin));
+        assertNull(rescue.homeOf(g), "no work near: homeless");
+        assertNull(rescue.note(g));
+        assertFalse(map("retryAfter").containsKey(g.getUniqueId()));
+        // and, homeless, it looks for work like any other golem with no home
+        setHome(g, "vanished", 5, FLOOR, 5);
+        copperChest(6, 0);
+        tick();
+        assertEquals(new GolemRescue.Home("world", 6, FLOOR, 0), rescue.homeOf(g));
+        assertEquals("", heard(admin));
     }
 
     @Test
     void alertsAreNotRepeatedWithinTheCooldownButTheGolemIsRetriedLater() {
         PlayerMock admin = admin();
-        ScriptGolem g = golemAt(0, 0);
-        setHome(g, "vanished", 5, FLOOR, 5);
+        WorldMock nether = server.addSimpleWorld("nether");
+        nether.loadChunk(0, 0);
+        ScriptGolem g = golemAt(nether, 0, 0);
+        setHome(g, "world", 5, FLOOR, 5);
+        copperChest(5, 5);
         map("lostSince").put(g.getUniqueId(), 1L);
         tick();
         assertFalse(heard(admin).isEmpty());

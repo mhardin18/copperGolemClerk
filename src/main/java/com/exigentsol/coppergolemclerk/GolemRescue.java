@@ -21,7 +21,8 @@ import org.bukkit.persistence.PersistentDataType;
  * A golem's home is the last place it got work from (kept on the golem): the copper chest it
  * took items from, the [Overflow] chest it fetched from, the [Furnace Supply] or [Fuel]
  * container it took from, or the furnace it took finished items out of. If that place stops
- * being one (broken, sign removed), the home is forgotten until the golem works somewhere else.
+ * being one (broken, sign removed), or its world is gone, the home is forgotten until the golem
+ * works somewhere else.
  * Every five seconds each golem is checked:
  * - lost: no work place (copper chest, furnace, [Overflow], [Fuel] or [Furnace Supply]
  *   container) within its range, and its home more than 40 blocks away (or 12 up or down),
@@ -247,7 +248,15 @@ final class GolemRescue {
             return;
         }
         World homeWorld = plugin.getServer().getWorld(home.world());
-        if (homeWorld != null && homeWorld.isChunkLoaded(home.x() >> 4, home.z() >> 4)
+        if (homeWorld == null) {
+            // Its home's world was deleted or unloaded for good: there's no way back to it, so
+            // forget it and treat the golem as homeless rather than alerting about it forever.
+            clearHome(golem);
+            trouble.remove(id);
+            seekWork(golem, at, now);
+            return;
+        }
+        if (homeWorld.isChunkLoaded(home.x() >> 4, home.z() >> 4)
                 && !isWorkPlace(homeWorld.getBlockAt(home.x(), home.y(), home.z()))) {
             clearHome(golem); // its work place is gone: nothing to go back to
             trouble.remove(id);
@@ -257,7 +266,7 @@ final class GolemRescue {
         if (!copper.isEmpty()) {
             lostSince.remove(id);
             Block nearest = copper.getFirst().getBlock();
-            if (homeWorld == null || !homeWorld.equals(at.getWorld()) || !inRange(at, home)) {
+            if (!homeWorld.equals(at.getWorld()) || !inRange(at, home)) {
                 noteHome(golem, nearest); // moved somewhere with its own copper chest: that's home now
                 home = homeOf(golem);
             }
@@ -270,7 +279,7 @@ final class GolemRescue {
             }
             return;
         }
-        if (homeWorld != null && homeWorld.equals(at.getWorld()) && !far(at, home)) {
+        if (homeWorld.equals(at.getWorld()) && !far(at, home)) {
             lostSince.remove(id);
             return; // near home; its copper chest just isn't in vanilla's view from here
         }
@@ -283,7 +292,7 @@ final class GolemRescue {
             return;
         }
         lostSince.remove(id);
-        if (homeWorld == null || !homeWorld.equals(at.getWorld())) {
+        if (!homeWorld.equals(at.getWorld())) {
             gaveUp(golem, home, "is in " + at.getWorld().getName() + " at " + Alerts.at(at)
                     + ", in a different world from its " + kindOf(home), now);
             return;
