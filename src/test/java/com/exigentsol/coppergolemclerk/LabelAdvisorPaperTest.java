@@ -34,6 +34,45 @@ class LabelAdvisorPaperTest extends PaperTest {
         assertTrue(advice.strays().isEmpty());
     }
 
+    /** Each suggestion means what the sign would mean, and no label is offered twice. */
+    private void assertSuggestionsMeanWhatTheSignMeans(Material only) {
+        var advice = advisor().advise(items(only, 5));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (var s : advice.suggestions()) {
+            assertTrue(seen.add(s.label()), "offered twice: " + advice);
+            ItemGroups.Rule rule = plugin.groups().signRule(s.label().substring(1, s.label().length() - 1));
+            assertTrue(rule != null && rule.test().test(only), s + " covers " + only);
+            assertEquals(rule.size(), s.size(), s.toString());
+        }
+        var first = advice.suggestions().getFirst();
+        assertEquals("just " + only.getKey().getKey().replace('_', ' '), first.meaning(), advice.toString());
+        assertEquals(1, first.size());
+    }
+
+    @Test
+    void anItemNamedLikeAGroupGetsAnItemOnlyLabel() {
+        // [stone] means the stone group, [book] the books group: not "just stone".
+        assertSuggestionsMeanWhatTheSignMeans(Material.STONE);
+        assertSuggestionsMeanWhatTheSignMeans(Material.BOOK);
+        var advice = advisor().advise(items(Material.STONE, 5));
+        assertEquals("[minecraft:stone]", advice.suggestions().getFirst().label());
+        assertTrue(advice.suggestions().stream().anyMatch(s -> s.label().equals("[stone]") && s.meaning().startsWith("group stone")),
+                advice.toString());
+    }
+
+    @Test
+    void anItemThatComesInDyeColorsGetsAnItemOnlyLabel() {
+        // [candle] also covers the 16 dyed candles.
+        assertSuggestionsMeanWhatTheSignMeans(Material.CANDLE);
+        assertEquals("[minecraft:candle]", advisor().advise(items(Material.CANDLE, 5)).suggestions().getFirst().label());
+    }
+
+    @Test
+    void anItemWithItsOwnNameKeepsThePlainLabel() {
+        assertSuggestionsMeanWhatTheSignMeans(Material.BIRCH_LOG);
+        assertSuggestionsMeanWhatTheSignMeans(Material.RED_CANDLE);
+    }
+
     @Test
     void severalKindsSuggestTheMostSpecificSharedGroup() {
         var advice = advisor().advise(items(Material.BIRCH_LOG, 20, Material.OAK_LOG, 5, Material.SPRUCE_LOG, 1));

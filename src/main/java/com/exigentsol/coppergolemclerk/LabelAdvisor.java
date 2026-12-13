@@ -61,9 +61,10 @@ final class LabelAdvisor {
         }
         int total = contents.values().stream().mapToInt(Integer::intValue).sum();
         if (contents.size() == 1) {
-            Material only = contents.keySet().iterator().next();
-            String label = "[" + name(only) + "]";
-            out.add(new Suggestion(label, "just " + name(only), ChestReports.fitsOnSign(label), 1));
+            Suggestion item = itemLabel(groups, contents.keySet().iterator().next());
+            if (item != null) {
+                out.add(item);
+            }
         }
         // Groups shared by every kind of item here, most specific (fewest items) first.
         BitSet shared = null;
@@ -118,8 +119,33 @@ final class LabelAdvisor {
         return new Advice(cap(out), strays, bestCovered * 100 / total);
     }
 
+    /**
+     * A label for just this one item, judged by what a sign with it would actually match: a plain
+     * name can mean a group ([stone], [book] = books) or an item with its dyed versions ([candle]),
+     * and then the namespaced name ([minecraft:stone]) is the one that means only the item.
+     * If neither does, the plain name with what it does mean, unless a group line will say that.
+     */
+    private static Suggestion itemLabel(ItemGroups groups, Material only) {
+        for (String text : List.of(name(only), only.getKey().toString())) {
+            ItemGroups.Rule rule = groups.signRule(text);
+            if (rule != null && rule.size() == 1 && rule.test().test(only)) {
+                String label = "[" + text + "]";
+                return new Suggestion(label, "just " + name(only), ChestReports.fitsOnSign(label), 1);
+            }
+        }
+        ItemGroups.Rule rule = groups.signRule(name(only));
+        if (rule == null || !rule.test().test(only) || rule.meaning().startsWith("group ")) {
+            return null; // a group line covers it
+        }
+        String label = "[" + name(only) + "]";
+        return new Suggestion(label, rule.meaning() + " (" + rule.size() + " items)", ChestReports.fitsOnSign(label), rule.size());
+    }
+
     private void addGroup(List<Suggestion> out, int index) {
         String label = plugin.groups().signLabel(index);
+        if (out.stream().anyMatch(s -> s.label().equalsIgnoreCase(label))) {
+            return; // never the same label twice
+        }
         out.add(new Suggestion(label, "group " + plugin.groups().groupName(index) + " ("
                 + plugin.groups().groupSize(index) + " items)", ChestReports.fitsOnSign(label), plugin.groups().groupSize(index)));
     }
