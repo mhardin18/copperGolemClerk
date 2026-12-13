@@ -8,6 +8,60 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (in progress)
 
+### Fixed
+- **Commands and reports**
+  - `/cgc golems all` (admins) no longer errors when a remembered golem's world isn't loaded.
+  - `/cgc route`, `/cgc overflow` and the "more specific chest" line in `/cgc check` no longer show chests in other players' claims, or locked ones, or their labels. They say "a chest you can't open (someone else's claim, or locked)". The console and `coppergolemclerk.allclaims` still see everything.
+  - `/cgc route` refuses air as an item.
+  - Distances read "1 block", "here" or "N blocks up/down". Before, they read "1 blocks" and "(1 blocks here)".
+  - Coordinates without a world, from a command block or an entity, mean the sender's own world. Before, they always meant the first world.
+  - A radius too big to be a whole number now means the largest radius. Before, it was refused with "must be a whole number of 1 or more". A player's `/cgc golems <big number>` no longer says only admins can give a position.
+  - A player's `/cgc find` with a mistyped item no longer starts the 2-second cooldown.
+  - A golem killed just before the server stops is no longer listed by `/cgc golems` as "last seen" for 30 days.
+- **Sorting and labels**
+  - Golems wait to tidy a double chest while a player has either half open, as they already did for single chests.
+  - A label made only of dashes or underscores (`[-]`, `[_]`, `[---]`) matches nothing and is listed as ignored. Before, it made the chest a home for every item.
+  - `/cgc label` and `/cgc check` no longer suggest "`[stone]` = just stone" when `[stone]` means the stone group. They suggest `[minecraft:stone]` for just that item, and never list the same label twice. The same applies to books, buckets, maps, rails, candles, shulker boxes and bundles.
+  - A datapack enchantment whose key has double, leading or trailing underscores no longer causes an error near `[Books: ...]` chests.
+  - A sign with several stars in a row (`[*******q]`) no longer stalls the server. It held the main thread for 20+ seconds, and any player who can place a sign could do it.
+- **Furnaces, fuel and carrying**
+  - A golem that can't reach a lava cauldron no longer fetches empty buckets for it over and over. Furnaces get fuel, items to cook and take-outs in the meantime. A golem already holding a bucket still waits and retries.
+  - A golem doesn't take fuel for a furnace it can't reach. Fuel it fails to deliver goes back to `[Fuel]` instead of slowly filling `[Overflow]`.
+  - Golems fetching from high or far copper chests take the sortable enchanted book, not a homeless one in front of it.
+  - Golems never carry more than one stack of an item whose stack size was changed (`max_stack_size` component).
+- **Reach**
+  - No more delivering to or taking from a high chest through a floor, ceiling or wall corner.
+  - A golem delivering to a high or far chest stops walking if it goes over `max-golems-per-claim`, or if its world is turned off.
+  - Chests and golems at the edge of the loaded area no longer load neighbouring chunks on the main thread.
+  - Hopper-fed `[Overflow]` chests at the same x, y, z in different worlds have separate waits. Long-unchecked waits are forgotten.
+- **Golems**
+  - A golem with no home no longer adopts, or walks to, a work place in another player's claim. It uses one only in the claim it stands in, or in unclaimed land if it's unclaimed.
+  - A golem is only reported stuck if it can reach neither its home nor the nearest copper chest. The alert names its home.
+  - A home that's broken or unlabelled mid-walk stops the walk quietly, with no false alert and no teleport.
+  - A home in a deleted world is forgotten without the "different world" alert every 5 minutes. A home in a world that's only unloaded is kept.
+  - With `lost-golem-teleport-home`, a golem that was leashed or put in a vehicle meanwhile isn't teleported. "Teleported" is only said when it worked, and a golem is never put into a block.
+  - A golem that unloads or teleports during a chest gesture no longer freezes for good. Golems left paused by a crash in chunks loaded at startup start moving again.
+  - A golem falling into a filled cauldron with nowhere to land drops in after a second (unharmed in lava), instead of hanging in the air. The move listener turns off again when a held golem dies or unloads.
+  - A golem walking back after a greeting stops if it's switched to vanilla, goes over the claim limit, or `greet-other-golems` is turned off.
+  - A golem the plugin sat on a cushion stands up when its chunk unloads and sits again later, so removing the plugin can't leave golems seated for good.
+- **Update checks and alerts**
+  - A failed update check (GitHub down or rate-limited) no longer forgets a newer release already found, so admins joining are still told. `/cgc version` says the last check failed and shows the one before.
+  - "Couldn't check for updates" always gives the real reason; it could say "null" when two checks overlapped.
+  - `/cgc version` followed by a stop or reload during the check no longer throws an error into the log.
+  - Alerts queued for an offline claim owner aren't lost if they log off within 2 seconds of joining. They come on their next join.
+- **Config**
+  - A list setting written as one value (`disabled-worlds: world_nether`, `furnace-fuel: coal`, `destination-containers: barrel`, or a group with one entry) counts as a list of one. Before, it was ignored.
+  - With a `config.yml` not saved as UTF-8, a deleted `groups.yml` is recreated again. `/cgc config`, the settings upgrade and the groups move leave the file alone and say how to fix it.
+  - A `config.yml` saved with a byte-order mark no longer gets its first setting added a second time on upgrade. The default then overrode the owner's value.
+  - `/cgc config greet-cooldown-minutes 0.5` (and `alert-cooldown-minutes`) accepts decimals.
+  - New warnings, shown in `/cgc settings` and refused by `/cgc config`: `homeless-retry-minutes` below 1, `overflow-alert-percent` outside 0-100, cooldowns below 0.1, and numbers too big for a whole number (4294967328 silently became 32).
+  - `/cgc config` refuses `null`, and quotes values YAML would misread. `#any` was written as a comment and reported as "Set to null".
+  - A huge `greet-cooldown-minutes` now means never greet again. It used to wrap around to no cooldown.
+  - A value `/cgc config` refuses no longer logs a "using N" warning to the console. One line says it was refused.
+- **Data files**
+  - `stats.yml`, `golems.yml` and `golem-sightings.yml` are written to a temporary file and then moved into place, so a crash or full disk can't leave them cut short.
+  - A file that can't be read is kept as `<file>.broken-<date-time>`, with one warning. Before, lifetime stats were silently overwritten.
+
 ## 3.4.0 (2026-12-12)
 
 ### New
