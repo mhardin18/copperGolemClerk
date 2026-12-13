@@ -106,6 +106,17 @@ final class Claims {
         return new ClaimInfo(key, owner, area);
     }
 
+    /**
+     * True if both spots are in the same top-level claim, or both unclaimed. Always true
+     * without GriefPrevention (or if it can't be read: every spot then reads as unclaimed).
+     */
+    boolean sameClaim(Location a, Location b) {
+        if (broken) {
+            return false; // GriefPrevention can't be read: fail closed, as claimed() and mayOpen() do
+        }
+        return java.util.Objects.equals(claimKeyAt(a), claimKeyAt(b));
+    }
+
     /** True if there's a claim here. */
     boolean claimed(Location place) {
         return broken || claimAt(place) != null;
@@ -187,6 +198,18 @@ final class Claims {
             return false;
         }
     }
+
+    /**
+     * True if a report for this sender may name this container (where it is, its labels): the
+     * console and players with coppergolemclerk.allclaims see every one, other players only those
+     * they could open themselves.
+     */
+    boolean seesInto(org.bukkit.command.CommandSender sender, Block block) {
+        return !(sender instanceof Player player) || player.hasPermission(ALL_CLAIMS) || mayOpen(player, block);
+    }
+
+    /** What a report says instead of naming a container the sender couldn't open. */
+    static final String HIDDEN = "a chest you can't open (someone else's claim, or locked)";
 
     /** mayOpen for a block (false if it isn't a container). */
     boolean mayOpen(Player player, Block block) {

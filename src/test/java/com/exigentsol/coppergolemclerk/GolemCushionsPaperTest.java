@@ -289,6 +289,24 @@ class GolemCushionsPaperTest extends PaperTest {
     }
 
     @Test
+    void aGolemItSatDownStandsUpWhenItsChunkUnloads() {
+        ScriptGolem ours = golemAt(0, 0);
+        CushionMock c = cushion(0, 0);
+        c.addPassenger(ours);
+        ours.getPersistentDataContainer().set(new org.bukkit.NamespacedKey(plugin, "seated"),
+                org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        ScriptGolem byPlayer = golemAt(1, 0);
+        cushion(1, 0).addPassenger(byPlayer);
+        // Saved seated, it would sit for good if the plugin were gone when the chunk loads again.
+        server.getPluginManager().callEvent(new org.bukkit.event.world.EntitiesUnloadEvent(
+                world.getChunkAt(0, 0), List.of(c, ours, byPlayer)));
+        assertFalse(ours.isInsideVehicle());
+        assertFalse(seatedByPlugin(ours));
+        assertTrue(byPlayer.isInsideVehicle(), "put there with /ride: left alone");
+        assertTrue(logged("got up from its cushion: its chunk is unloading"), log.toString());
+    }
+
+    @Test
     void aSeatedGolemKeepsItsFullReach() {
         ScriptGolem g = golemAt(0, 0);
         cushion(0, 0).addPassenger(g);

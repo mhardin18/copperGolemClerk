@@ -105,7 +105,14 @@ final class ReachDelivery {
             Job job = entry.getValue();
             Entity entity = plugin.getServer().getEntity(entry.getKey());
             if (!(entity instanceof CopperGolem golem) || !golem.isValid()
-                    || !golem.getWorld().getUID().equals(job.world()) || !plugin.manages(golem)) {
+                    || !golem.getWorld().getUID().equals(job.world())) {
+                it.remove();
+                continue;
+            }
+            if (!plugin.manages(golem)) {
+                // Over max-golems-per-claim, or its world turned off, mid-walk: nothing else stops the
+                // walk (a mode switch does), and vanilla can't open the chest it's heading for.
+                golem.getPathfinder().stopPathfinding();
                 it.remove();
                 continue;
             }
@@ -126,7 +133,10 @@ final class ReachDelivery {
                 it.remove();
                 continue;
             }
-            if (Reach.within(golem.getLocation(), golem.getWorld(), job.halves(),
+            // Reach.arrived, not Reach.within: past row 2 the golem must stand on one of the chest's
+            // spots, with open space up to it. Plain distance let it deliver through a floor or a
+            // wall corner, e.g. from under a chest on a mezzanine.
+            if (Reach.arrived(golem.getLocation(), golem.getWorld(), job.halves(),
                     Math.max(Reach.VANILLA, plugin.deliverReach()))) {
                 deliver(golem, job);
                 golem.getPathfinder().stopPathfinding();

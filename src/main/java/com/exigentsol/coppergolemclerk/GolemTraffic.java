@@ -120,10 +120,17 @@ final class GolemTraffic implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onAdd(EntityAddToWorldEvent event) {
-        // Unloaded or shut down mid-sidestep: the pause was saved with the golem.
-        if (event.getEntity() instanceof CopperGolem golem
-                && (golem.getPersistentDataContainer().has(pausedKey)
-                    || golem.getPersistentDataContainer().has(OLD_PAUSED_KEY))
+        if (event.getEntity() instanceof CopperGolem golem) {
+            releaseIfLeftPaused(golem);
+        }
+    }
+
+    /**
+     * Unloaded or shut down mid-sidestep: the pause was saved with the golem. Called when a golem
+     * is added to a world, and on enable for golems already loaded (they fire no add event then).
+     */
+    void releaseIfLeftPaused(CopperGolem golem) {
+        if ((golem.getPersistentDataContainer().has(pausedKey) || golem.getPersistentDataContainer().has(OLD_PAUSED_KEY))
                 && !yielding.containsKey(golem.getUniqueId())) {
             release(golem);
         }
@@ -392,16 +399,24 @@ final class GolemTraffic implements Listener {
     private static Location standable(Location from, Vector side) {
         Location target = from.clone().add(side.getX(), 0, side.getZ());
         Block feet = target.getBlock();
-        if (!canStandIn(feet)) {
+        if (!loadedAndStandable(feet)) {
             return null;
         }
         // The golem must not cut through a wall corner on its way.
         Block fromBlock = from.getBlock();
-        if (!canStandIn(fromBlock.getRelative(feet.getX() - fromBlock.getX(), 0, 0))
-                && !canStandIn(fromBlock.getRelative(0, 0, feet.getZ() - fromBlock.getZ()))) {
+        if (!loadedAndStandable(fromBlock.getRelative(feet.getX() - fromBlock.getX(), 0, 0))
+                && !loadedAndStandable(fromBlock.getRelative(0, 0, feet.getZ() - fromBlock.getZ()))) {
             return null;
         }
         return feet.getLocation().clone().add(0.5, 0, 0.5);
+    }
+
+    /**
+     * canStandIn, but false in an unloaded chunk: reading a block there would load the chunk on
+     * the main thread (a step aside, or backing up, can cross into one at the loaded area's edge).
+     */
+    private static boolean loadedAndStandable(Block feet) {
+        return feet.getWorld().isChunkLoaded(feet.getX() >> 4, feet.getZ() >> 4) && canStandIn(feet);
     }
 
     /** Whether a block can be walked through. Unit tests swap this out (the test server lacks Block.isPassable). */

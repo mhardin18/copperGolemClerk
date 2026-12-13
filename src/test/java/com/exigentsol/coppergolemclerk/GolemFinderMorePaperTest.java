@@ -187,6 +187,22 @@ class GolemFinderMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGarbageFileIsKeptAsABrokenCopyAndSavesGoThroughANewFile() throws IOException {
+        String garbage = "{{{ this: is: [not yaml\n\t- nope";
+        Files.writeString(file().toPath(), garbage);
+        GolemFinder f = new GolemFinder(plugin);
+        File[] broken = plugin.getDataFolder().listFiles((d, n) -> n.startsWith("golems.yml.broken-"));
+        assertEquals(1, broken.length);
+        assertEquals(garbage, Files.readString(broken[0].toPath()));
+        File link = new File(plugin.getDataFolder(), "golems-link.yml");
+        Files.createLink(link.toPath(), file().toPath());
+        golem(1, 1);
+        f.tick();
+        assertEquals(garbage, Files.readString(link.toPath()), "golems.yml was replaced, not rewritten in place");
+        assertEquals(1, YamlConfiguration.loadConfiguration(file()).getKeys(false).size());
+    }
+
+    @Test
     void anEntryMissingFieldsLoadsWithDefaults() throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set(UUID.randomUUID() + ".x", 5); // no world, no seen time
@@ -470,6 +486,49 @@ class GolemFinderMorePaperTest extends PaperTest {
         var click = (net.kyori.adventure.text.event.ClickEvent) firstClick(last);
         assertNotNull(click);
         assertEquals("/execute in minecraft:overworld run tp @s 60 " + (FLOOR + 1) + " 0", ((net.kyori.adventure.text.event.ClickEvent.Payload.Text) click.payload()).value());
+    }
+
+    @Test
+    void anAdminListingAllWithAGolemInAnUnloadedWorldGetsTheListWithoutALinkForIt() throws IOException {
+        long now = System.currentTimeMillis();
+        YamlConfiguration yaml = new YamlConfiguration();
+        entry(yaml, UUID.randomUUID().toString(), "deleted_world", 4, FLOOR, 4, now, "Gone world");
+        entry(yaml, UUID.randomUUID().toString(), "world", 8, FLOOR, 8, now, "Here");
+        GolemFinder f = finderWith(yaml);
+        PlayerMock op = admin();
+        f.report(op, true, null);
+        List<String> out = said(op);
+        assertEquals("Copper golems on the server: 0 loaded, 2 in unloaded chunks (last seen):", out.get(0));
+        assertEquals(3, out.size(), out.toString());
+        assertTrue(out.stream().anyMatch(l -> l.contains("\"Gone world\" 4 " + FLOOR + " 4 in deleted_world")), out.toString());
+    }
+
+    /** A golem in its death animation: dead, but still in the world until it's removed. */
+    private static final class DyingGolem extends org.mockbukkit.mockbukkit.entity.CopperGolemMock {
+        boolean dying;
+
+        DyingGolem(org.mockbukkit.mockbukkit.ServerMock server) {
+            super(server, UUID.randomUUID());
+        }
+
+        @Override
+        public boolean isDead() {
+            return dying || super.isDead();
+        }
+    }
+
+    @Test
+    void aGolemKilledJustBeforeTheServerStopsIsNotSavedAsLastSeen() {
+        DyingGolem g = new DyingGolem(server);
+        g.setLocation(new Location(world, 4.5, FLOOR, 4.5));
+        server.registerEntity(g);
+        GolemFinder f = fresh();
+        f.tick();
+        assertTrue(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
+        g.dying = true; // killed: no remove event until the animation ends, and the server stops first
+        f.tick();
+        f.save(); // what onDisable does
+        assertFalse(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
     }
 
     @Test

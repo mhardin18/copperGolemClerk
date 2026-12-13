@@ -14,7 +14,8 @@ Versions are the plugin release each change came out with.
 ### Fixed
 - `golems-radius` left its far golem behind after every run, because it stands outside the area `clear()` sweeps. The scenario now kills that golem by name afterwards.
 - `greet-no-way-back` no longer fails when the golem wanders off its ledge on its own later in the run (vanilla wandering). It now only checks the golem was on the ledge at the start, and that it never set off to greet from there.
-- itest: the `carry` suite counts how many items a golem holds only when the same amount is seen on two checks in a row. `carry-4` once failed by seeing vanilla's 8-item pickup in the one tick before the plugin trimmed it to 4.
+- The `carry` suite counts how many items a golem holds only when the same amount is seen on two readings at least half a second apart. `carry-4` once failed by seeing vanilla's 8-item pickup in the one tick before the plugin trimmed it to 4.
+- `run-tests.sh` always stops pluginDev when it ends, even if it was already running when the run started or the run fails. It used to leave pluginDev on whenever it had been running at the start.
 
 ## 3.4.0 (2026-12-12)
 

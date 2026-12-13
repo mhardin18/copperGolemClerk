@@ -1,8 +1,8 @@
 package com.exigentsol.coppergolemclerk;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -28,13 +28,16 @@ import org.bukkit.util.Vector;
  * golem stands still (AI paused) for the lid flash, as vanilla golems stand at a chest, then
  * goes back to IDLE and carries on. A golem already paused to give way is left as it is.
  * The pause is saved with the golem, so one unloaded or shut down mid-gesture is let go when
- * it loads again.
+ * it loads again. A golem that comes back as a new entity object while its gesture still runs
+ * (its chunk unloaded and loaded again, say) is let go at once, and the gesture's end looks
+ * the golem up again by UUID rather than trusting the object it started with.
  */
 final class GolemGestures implements Listener {
 
     private final Plugin plugin;
     private final NamespacedKey pausedKey;
-    private final Set<UUID> holding = new HashSet<>();
+    /** Golems this class paused, and the entity object each pause was put on. */
+    private final Map<UUID, CopperGolem> holding = new HashMap<>();
 
     GolemGestures(Plugin plugin) {
         this.plugin = plugin;
@@ -63,16 +66,18 @@ final class GolemGestures implements Listener {
         }
         golem.setGolemState(state);
         UUID id = golem.getUniqueId();
-        if (golem.isAware() && holding.add(id)) {
+        if (golem.isAware() && holding.putIfAbsent(id, golem) == null) {
             golem.setAware(false); // no AI, so no walking: its path just waits
             golem.getPersistentDataContainer().set(pausedKey, PersistentDataType.BYTE, (byte) 1);
         }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            if (holding.remove(id) && golem.isValid()) {
-                release(golem);
+            // The same golem may be a new object by now (unloaded and loaded again, teleported).
+            CopperGolem now = plugin.getServer().getEntity(id) instanceof CopperGolem g && g.isValid() ? g : null;
+            if (holding.remove(id) != null && now != null) {
+                release(now);
             }
-            if (golem.isValid() && golem.getGolemState() == state) {
-                golem.setGolemState(CopperGolem.State.IDLE);
+            if (now != null && now.getGolemState() == state) {
+                now.setGolemState(CopperGolem.State.IDLE);
             }
         }, ReachDelivery.LID_OPEN_TICKS);
     }
@@ -84,7 +89,7 @@ final class GolemGestures implements Listener {
 
     /** Let go of every golem still mid-gesture (the plugin is stopping). */
     void releaseAll() {
-        for (UUID id : holding) {
+        for (UUID id : holding.keySet()) {
             if (plugin.getServer().getEntity(id) instanceof CopperGolem golem) {
                 release(golem);
             }
@@ -94,9 +99,19 @@ final class GolemGestures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onAdd(EntityAddToWorldEvent event) {
-        // Unloaded or shut down mid-gesture: the pause was saved with the golem.
-        if (event.getEntity() instanceof CopperGolem golem && golem.getPersistentDataContainer().has(pausedKey)
-                && !holding.contains(golem.getUniqueId())) {
+        if (event.getEntity() instanceof CopperGolem golem) {
+            releaseIfLeftPaused(golem);
+        }
+    }
+
+    /**
+     * Unloaded or shut down mid-gesture: the pause was saved with the golem. Called when a golem
+     * is added to a world, and on enable for golems already loaded (they fire no add event then).
+     * Still held, but by an older object of the same golem: that hold can't reach this one, so let go now.
+     */
+    void releaseIfLeftPaused(CopperGolem golem) {
+        if (golem.getPersistentDataContainer().has(pausedKey) && holding.get(golem.getUniqueId()) != golem) {
+            holding.remove(golem.getUniqueId());
             release(golem);
         }
     }

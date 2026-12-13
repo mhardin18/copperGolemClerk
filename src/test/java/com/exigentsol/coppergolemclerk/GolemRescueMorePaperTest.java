@@ -255,6 +255,43 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(log.stream().noneMatch(l -> l.contains("lost")));
     }
 
+    private void claims(java.util.function.Function<Location, me.ryanhamshire.GriefPrevention.Claim> where) {
+        me.ryanhamshire.GriefPrevention.GriefPrevention gp = org.mockbukkit.mockbukkit.MockBukkit.loadWith(
+                me.ryanhamshire.GriefPrevention.GriefPrevention.class, new org.bukkit.plugin.PluginDescriptionFile(
+                        "GriefPrevention", "1", me.ryanhamshire.GriefPrevention.GriefPrevention.class.getName()));
+        gp.dataStore.claims = where;
+        plugin.claims().reset();
+    }
+
+    @Test
+    void aGolemWithNoHomeDoesNotAdoptAWorkPlaceInSomeoneElsesClaim() {
+        var theirs = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        claims(l -> l.getBlockX() < 20 ? theirs : null);
+        ScriptGolem far = golemAt(45, 0); // unclaimed; the copper chest is 35 away, in their claim
+        ScriptGolem near = golemAt(25, 5); // unclaimed; the copper chest is in range, in their claim
+        copperChest(10, 0);
+        tick();
+        assertNull(rescue.homeOf(far));
+        assertFalse(rescue.isRescuing(far.getUniqueId()));
+        assertTrue(far.moves.isEmpty());
+        assertNull(rescue.homeOf(near));
+    }
+
+    @Test
+    void aGolemWithNoHomeAdoptsAWorkPlaceInItsOwnClaimOrUnclaimedLikeItself() {
+        var a = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        var b = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        claims(l -> l.getBlockX() < 3 ? a : l.getBlockX() < 20 ? b : null);
+        ScriptGolem inB = golemAt(5, 0);
+        copperChest(1, 0); // nearer, but in claim a
+        copperChest(12, 0); // in b, like the golem
+        ScriptGolem unclaimed = golemAt(35, 10);
+        copperChest(28, 10); // unclaimed, like the golem
+        tick();
+        assertEquals(12, rescue.homeOf(inB).x());
+        assertEquals(28, rescue.homeOf(unclaimed).x());
+    }
+
     // ---- homes that stop being work places
 
     @Test
@@ -346,6 +383,45 @@ class GolemRescueMorePaperTest extends PaperTest {
         tick();
         assertEquals("", heard(admin));
         assertNull(rescue.note(g));
+    }
+
+    @Test
+    void aGolemThatCanReachItsOwnChestIsNotStuckWhenANearerChestIsWalledOff() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // a neighbour's, nearer, but behind a wall
+        g.pathTo = target -> target.getX() < 0 ? null : ScriptGolem.path(target, true, target);
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        assertEquals("", heard(admin));
+        assertNull(rescue.note(g));
+        assertEquals(10, rescue.homeOf(g).x());
+    }
+
+    @Test
+    void aStuckGolemIsReportedAgainstItsOwnChest() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // nearer, but not its chest
+        g.pathTo = target -> null;
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        String told = heard(admin);
+        assertTrue(told.contains("can't walk to the copper chest at 10, " + FLOOR + ", 0."), told);
+    }
+
+    @Test
+    void aGolemThatCanReachANearerCopperChestIsNotStuck() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // nearer and reachable: the golem isn't walled in
+        g.pathTo = target -> target.getX() < 0 ? ScriptGolem.path(target, true, target) : null;
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        assertEquals("", heard(admin));
     }
 
     @Test
@@ -461,22 +537,66 @@ class GolemRescueMorePaperTest extends PaperTest {
     }
 
     @Test
-    void aNamedGolemWhoseHomeWorldIsGoneIsReportedByName() {
+    void aNamedGolemInAnotherWorldIsReportedByName() {
         PlayerMock admin = admin();
-        ScriptGolem g = golemAt(0, 0);
+        WorldMock nether = server.addSimpleWorld("nether");
+        nether.loadChunk(0, 0);
+        ScriptGolem g = golemAt(nether, 0, 0);
         g.customName(net.kyori.adventure.text.Component.text("Rusty"));
-        setHome(g, "vanished", 5, FLOOR, 5);
+        setHome(g, "world", 5, FLOOR, 5);
+        copperChest(5, 5);
         map("lostSince").put(g.getUniqueId(), 1L);
         tick();
         String told = heard(admin);
-        assertTrue(told.contains("Copper golem \"Rusty\" is in world at 0, " + FLOOR + ", 0, in a different world from its copper chest."), told);
+        assertTrue(told.contains("Copper golem \"Rusty\" is in nether at 0, " + FLOOR + ", 0, in a different world from its copper chest."), told);
+    }
+
+    @Test
+    void aHomeInAWorldThatIsGoneIsForgottenWithoutAnAlert() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        setHome(g, "vanished", 5, FLOOR, 5);
+        map("lostSince").put(g.getUniqueId(), 1L);
+        map("trouble").put(g.getUniqueId(), "in world, in a different world");
+        tick();
+        assertEquals("", heard(admin));
+        assertNull(rescue.homeOf(g), "no work near: homeless");
+        assertNull(rescue.note(g));
+        assertFalse(map("retryAfter").containsKey(g.getUniqueId()));
+        // and, homeless, it looks for work like any other golem with no home
+        setHome(g, "vanished", 5, FLOOR, 5);
+        copperChest(6, 0);
+        tick();
+        assertEquals(new GolemRescue.Home("world", 6, FLOOR, 0), rescue.homeOf(g));
+        assertEquals("", heard(admin));
+    }
+
+    @Test
+    void aHomeInAWorldThatIsOnlyUnloadedIsKeptQuietly() {
+        PlayerMock admin = admin();
+        java.io.File folder = new java.io.File(plugin.getDataFolder().getAbsoluteFile().getParentFile().getParentFile(), "resting");
+        assertTrue(folder.mkdirs() || folder.isDirectory());
+        try {
+            ScriptGolem g = golemAt(0, 0);
+            setHome(g, "resting", 5, FLOOR, 5);
+            map("lostSince").put(g.getUniqueId(), 1L);
+            copperChest(6, 0);
+            tick();
+            assertEquals(new GolemRescue.Home("resting", 5, FLOOR, 5), rescue.homeOf(g), "kept for when the world loads again");
+            assertEquals("", heard(admin));
+        } finally {
+            folder.delete();
+        }
     }
 
     @Test
     void alertsAreNotRepeatedWithinTheCooldownButTheGolemIsRetriedLater() {
         PlayerMock admin = admin();
-        ScriptGolem g = golemAt(0, 0);
-        setHome(g, "vanished", 5, FLOOR, 5);
+        WorldMock nether = server.addSimpleWorld("nether");
+        nether.loadChunk(0, 0);
+        ScriptGolem g = golemAt(nether, 0, 0);
+        setHome(g, "world", 5, FLOOR, 5);
+        copperChest(5, 5);
         map("lostSince").put(g.getUniqueId(), 1L);
         tick();
         assertFalse(heard(admin).isEmpty());
@@ -569,6 +689,76 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(heard(admin).contains("in a different world"));
     }
 
+    @Test
+    void aGolemLeashedWhileTheOwnersPermissionIsLookedUpIsNotTeleported() {
+        UUID owner = UUID.randomUUID(); // offline: asked through LuckPerms
+        claims(l -> new me.ryanhamshire.GriefPrevention.Claim(owner));
+        org.mockbukkit.mockbukkit.MockBukkit.loadWith(ClaimsPaperTest.FakeLuckPerms.class,
+                new org.bukkit.plugin.PluginDescriptionFile("LuckPerms", "1", ClaimsPaperTest.FakeLuckPerms.class.getName()));
+        var pending = new java.util.concurrent.CompletableFuture<net.luckperms.api.model.user.User>();
+        net.luckperms.api.LuckPermsProvider.users = who -> pending;
+        try {
+            setting("lost-golem-teleport-home", "true");
+            WorldMock other = server.addSimpleWorld("other");
+            other.loadChunk(0, 0);
+            ScriptGolem g = golemAt(other, 0, 0);
+            rescue.noteHome(g, copperChest(70, 0));
+            map("lostSince").put(g.getUniqueId(), 1L);
+            tick();
+            assertFalse(logged("Alert"), "waiting for LuckPerms");
+            g.setLeashHolder(other.spawn(new Location(other, 1, FLOOR, 0), org.bukkit.entity.Cow.class));
+            pending.complete(new net.luckperms.api.model.user.User(java.util.Set.of(GolemRescue.TELEPORT_PERMISSION)));
+            server.getScheduler().performTicks(1);
+            assertEquals(other, g.getLocation().getWorld(), "not teleported");
+            // the owner is offline, so the alert waits for them; the log shows what it says
+            assertTrue(logged("in a different world from its copper chest."), log.toString());
+            assertFalse(logged("teleported"), log.toString());
+        } finally {
+            net.luckperms.api.LuckPermsProvider.users = id -> java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+    }
+
+    @Test
+    void aTeleportThatFailsIsNotReportedAsDone() throws Exception {
+        PlayerMock owner = server.addPlayer();
+        owner.addAttachment(plugin, GolemRescue.TELEPORT_PERMISSION, true);
+        PlayerMock admin = admin();
+        claimOwnedBy(owner.getUniqueId());
+        setting("lost-golem-teleport-home", "true");
+        WorldMock other = server.addSimpleWorld("other");
+        other.loadChunk(0, 0);
+        ScriptGolem g = golemAt(other, 0, 0);
+        g.refuseTeleport = true;
+        rescue.noteHome(g, copperChest(70, 0));
+        map("lostSince").put(g.getUniqueId(), 1L);
+        tick();
+        String told = heard(admin);
+        assertTrue(told.contains("in a different world from its copper chest."), told);
+        assertFalse(told.contains("teleported"), told);
+        assertTrue(rescue.note(g).startsWith("in other at 0,"), rescue.note(g));
+    }
+
+    @Test
+    void aGolemIsNotTeleportedIntoABlockAboveItsHome() throws Exception {
+        PlayerMock owner = server.addPlayer();
+        owner.addAttachment(plugin, GolemRescue.TELEPORT_PERMISSION, true);
+        PlayerMock admin = admin();
+        claimOwnedBy(owner.getUniqueId());
+        setting("lost-golem-teleport-home", "true");
+        WorldMock other = server.addSimpleWorld("other");
+        other.loadChunk(0, 0);
+        ScriptGolem g = golemAt(other, 0, 0);
+        // out past the test floor, so no spot beside the chest; and a hopper on top of it
+        rescue.noteHome(g, copperChest(70, 0));
+        world.getBlockAt(70, FLOOR + 1, 0).setType(Material.HOPPER);
+        map("lostSince").put(g.getUniqueId(), 1L);
+        tick();
+        assertEquals(other, g.getLocation().getWorld(), "not teleported");
+        String told = heard(admin);
+        assertTrue(told.contains("in a different world from its copper chest."), told);
+        assertFalse(told.contains("teleported"), told);
+    }
+
     // ---- walking home
 
     private ScriptGolem walker(double x, GolemRescue.Home home, long started, double best, long bestAt) {
@@ -592,6 +782,7 @@ class GolemRescueMorePaperTest extends PaperTest {
 
     @Test
     void aGolemGettingCloserKeepsWalkingAndIsAimedAgain() {
+        copperChest(70, 0);
         long now = System.currentTimeMillis();
         ScriptGolem g = walker(-30, new GolemRescue.Home("world", 70, FLOOR, 0), now - 30_000, 120, now - 25_000);
         rescue.tick();
@@ -616,6 +807,34 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(told.contains("is lost at -30, " + FLOOR + ", 0, 100 blocks from its copper chest at 70, " + FLOOR
                 + ", 0, and can't find a way back."), told);
         assertTrue(rescue.note(g).startsWith("lost at -30"), rescue.note(g));
+    }
+
+    @Test
+    void aWalkWhoseHomeStopsBeingAWorkPlaceEndsAndTheHomeIsForgotten() {
+        PlayerMock admin = admin();
+        Block home = copperChest(70, 0);
+        long now = System.currentTimeMillis();
+        // no progress for 21 s: with the home still there, it would give up with an alert
+        ScriptGolem g = walker(-30, new GolemRescue.Home("world", 70, FLOOR, 0), now - 40_000, 100, now - 21_000);
+        setHome(g, "world", 70, FLOOR, 0);
+        home.setType(Material.AIR);
+        rescue.tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()));
+        assertEquals(1, g.stops);
+        assertNull(rescue.homeOf(g));
+        assertEquals("", heard(admin));
+        assertNull(rescue.note(g));
+
+        // the same for an [Overflow] chest whose sign is taken down mid-walk
+        Block overflow = chest(30, 0);
+        Block label = sign(overflow, "[Overflow]");
+        ScriptGolem h = walker(-30, new GolemRescue.Home("world", 30, FLOOR, 0), now - 40_000, 100, now - 21_000);
+        setHome(h, "world", 30, FLOOR, 0);
+        label.setType(Material.AIR);
+        rescue.tick();
+        assertFalse(rescue.isRescuing(h.getUniqueId()));
+        assertNull(rescue.homeOf(h));
+        assertEquals("", heard(admin));
     }
 
     @Test

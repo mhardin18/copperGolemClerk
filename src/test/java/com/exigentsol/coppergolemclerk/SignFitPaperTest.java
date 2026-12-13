@@ -129,4 +129,13 @@ class SignFitPaperTest extends PaperTest {
         assertTrue(ChestReports.ignoredLabel("[Only light").contains("no closing ]"));
         assertTrue(ChestReports.ignoredLabel("[frobnitz]").contains("matches no group"));
     }
+
+    @Test
+    void aLabelOfOnlySeparatorsMatchesNothing() {
+        // [-] has no words; it used to match every item by name and beat every unlabelled home.
+        ItemGroups groups = plugin.groups();
+        for (String label : List.of("-", "_", " - ", "---", "_-_")) {
+            assertNull(groups.signRule(label), "[" + label + "]");
+        }
+    }
 }
