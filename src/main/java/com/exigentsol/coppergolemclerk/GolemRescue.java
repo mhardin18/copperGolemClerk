@@ -270,11 +270,18 @@ final class GolemRescue {
                 noteHome(golem, nearest); // moved somewhere with its own copper chest: that's home now
                 home = homeOf(golem);
             }
-            if (now - anchor.since() >= STUCK_MILLIS && distance(at, nearest) > 4) {
+            // Judge it by its own home if that's in range (the nearest copper chest may be a
+            // neighbour's behind a wall), else by the nearest copper chest.
+            Block own = inRange(at, home) && homeWorld.equals(at.getWorld())
+                    ? homeWorld.getBlockAt(home.x(), home.y(), home.z()) : null;
+            Block chest = own != null && isWorkPlace(own) ? own : nearest;
+            if (now - anchor.since() >= STUCK_MILLIS && distance(at, chest) > 4) {
                 anchors.put(id, new Anchor(at, now)); // next path check in another two minutes
-                if (!canReach(golem, nearest)) {
-                    gaveUp(golem, home, "is stuck at " + Alerts.at(at) + " and can't walk to the copper chest at "
-                            + Alerts.at(nearest.getLocation()), now);
+                // Stuck only if it can reach neither its home nor the nearest copper chest: one it
+                // can walk to means it isn't walled in.
+                if (!canReach(golem, chest) && (chest.equals(nearest) || !canReach(golem, nearest))) {
+                    gaveUp(golem, home, "is stuck at " + Alerts.at(at) + " and can't walk to the "
+                            + (chest == own ? kindOf(home) : "copper chest") + " at " + Alerts.at(chest.getLocation()), now);
                 }
             }
             return;

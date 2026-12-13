@@ -349,6 +349,45 @@ class GolemRescueMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGolemThatCanReachItsOwnChestIsNotStuckWhenANearerChestIsWalledOff() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // a neighbour's, nearer, but behind a wall
+        g.pathTo = target -> target.getX() < 0 ? null : ScriptGolem.path(target, true, target);
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        assertEquals("", heard(admin));
+        assertNull(rescue.note(g));
+        assertEquals(10, rescue.homeOf(g).x());
+    }
+
+    @Test
+    void aStuckGolemIsReportedAgainstItsOwnChest() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // nearer, but not its chest
+        g.pathTo = target -> null;
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        String told = heard(admin);
+        assertTrue(told.contains("can't walk to the copper chest at 10, " + FLOOR + ", 0."), told);
+    }
+
+    @Test
+    void aGolemThatCanReachANearerCopperChestIsNotStuck() {
+        PlayerMock admin = admin();
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(10, 0));
+        copperChest(-6, 0); // nearer and reachable: the golem isn't walled in
+        g.pathTo = target -> target.getX() < 0 ? ScriptGolem.path(target, true, target) : null;
+        stuckSetup(g, 3 * 60_000);
+        tick();
+        assertEquals("", heard(admin));
+    }
+
+    @Test
     void aGolemStandingStillNextToItsChestIsNotStuck() {
         PlayerMock admin = admin();
         ScriptGolem g = golemAt(0, 0);
