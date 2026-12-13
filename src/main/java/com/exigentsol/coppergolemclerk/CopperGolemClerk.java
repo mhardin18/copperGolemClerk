@@ -759,7 +759,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         findMaxRadius = rangeSetting(config, "find-max-radius", 64, 1, 128);
         findHighlightSeconds = rangeSetting(config, "find-highlight-seconds", 10, 0, 120);
         findHighlightCount = rangeSetting(config, "find-highlight-count", 5, 0, 30);
-        homelessRetryMillis = Math.max(1, config.getInt("homeless-retry-minutes", 5)) * 60_000L;
+        int homelessRetry = config.getInt("homeless-retry-minutes", 5);
+        if (homelessRetry < 1) {
+            getLogger().warning("homeless-retry-minutes must be 1 or more (it's " + homelessRetry + "); using 1.");
+            homelessRetry = 1;
+        }
+        homelessRetryMillis = homelessRetry * 60_000L;
         if (listener != null) {
             listener.clearHomeless();
         }
@@ -801,19 +806,19 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         statusLabels = config.getBoolean("status-labels", true);
         statusLabelsEverywhere = config.getBoolean("status-labels-everywhere", false); // not in config.yml: for tests
         greetOtherGolems = config.getBoolean("greet-other-golems", true);
-        greetCooldownMillis = (long) (Math.max(0.1, config.getDouble("greet-cooldown-minutes", 5)) * 60_000L);
+        greetCooldownMillis = minutesSetting(config, "greet-cooldown-minutes", 5);
         sitOnCushions = config.getBoolean("sit-on-cushions", true);
         rescueLostGolems = config.getBoolean("rescue-lost-golems", true);
         lostGolemTeleportHome = config.getBoolean("lost-golem-teleport-home", false);
         fullChestAlerts = config.getBoolean("full-chest-alerts", true);
         joinSummary = config.getBoolean("join-summary", true);
-        overflowAlertPercent = Math.clamp(config.getInt("overflow-alert-percent", 90), 0, 100);
+        overflowAlertPercent = rangeSetting(config, "overflow-alert-percent", 90, 0, 100);
         farDeliveryAlerts = config.getInt("far-delivery-alerts", 24);
         if (farDeliveryAlerts < 0) {
             getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farDeliveryAlerts + "); using 24.");
             farDeliveryAlerts = 24;
         }
-        alertCooldownMillis = (long) (Math.max(0.1, config.getDouble("alert-cooldown-minutes", 30)) * 60_000L);
+        alertCooldownMillis = minutesSetting(config, "alert-cooldown-minutes", 30);
         if (alerts != null) {
             alerts.clearCooldowns();
         }
@@ -1109,6 +1114,21 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             return used;
         }
         return value;
+    }
+
+    /** A cooldown in minutes, 0.1 or more (decimals allowed), in milliseconds; less is warned about. */
+    private long minutesSetting(YamlConfiguration config, String key, double def) {
+        double minutes = config.getDouble(key, def);
+        if (!(minutes >= 0.1)) {
+            getLogger().warning(key + " must be 0.1 or more (it's " + plain(minutes) + "); using 0.1.");
+            minutes = 0.1;
+        }
+        return (long) (minutes * 60_000L);
+    }
+
+    /** A number as typed: 0, 0.05, 1000 (not 0.0 or 1.0E3). */
+    static String plain(double d) {
+        return Double.isFinite(d) ? java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString() : String.valueOf(d);
     }
 
     /** destination-containers: chest, trapped_chest, barrel, shulker_box (every colour). */

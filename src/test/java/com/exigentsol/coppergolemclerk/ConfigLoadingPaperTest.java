@@ -139,6 +139,31 @@ class ConfigLoadingPaperTest extends PaperTest {
     }
 
     @Test
+    void valuesThatWereQuietlyCorrectedAreWarnedAbout() {
+        assertNull(setting("homeless-retry-minutes", "0"));
+        assertEquals(60_000L, plugin.homelessRetryMillis());
+        assertTrue(plugin.settingWarnings().contains("homeless-retry-minutes must be 1 or more (it's 0); using 1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("overflow-alert-percent", "150"));
+        assertEquals(100, plugin.overflowAlertPercent());
+        assertTrue(plugin.settingWarnings().contains("overflow-alert-percent must be 0 to 100 (it's 150); using 100."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("alert-cooldown-minutes", "0"));
+        assertEquals(6_000L, plugin.alertCooldownMillis());
+        assertTrue(plugin.settingWarnings().contains("alert-cooldown-minutes must be 0.1 or more (it's 0); using 0.1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("greet-cooldown-minutes", "0.05"));
+        assertEquals(6_000L, plugin.greetCooldownMillis());
+        assertTrue(plugin.settingWarnings().contains("greet-cooldown-minutes must be 0.1 or more (it's 0.05); using 0.1."),
+                plugin.settingWarnings().toString());
+        assertNull(setting("greet-cooldown-minutes", "0.1"));
+        assertNull(setting("alert-cooldown-minutes", "30"));
+        assertNull(setting("overflow-alert-percent", "0"));
+        assertNull(setting("homeless-retry-minutes", "1"));
+        assertTrue(plugin.settingWarnings().isEmpty(), plugin.settingWarnings().toString());
+    }
+
+    @Test
     void reachSettingsAreKeptBetweenVanillaAndTheMaximum() {
         assertNull(setting("deliver-reach", "99"));
         assertEquals(Reach.MAX, plugin.deliverReach());

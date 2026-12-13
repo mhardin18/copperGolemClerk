@@ -177,7 +177,7 @@ final class ConfigCommand {
             try {
                 double d = Double.parseDouble(raw);
                 if (Double.isFinite(d)) {
-                    return java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString(); // 0.5, 1000; never 1.0E3
+                    return CopperGolemClerk.plain(d); // 0.5, 1000; never 1.0E3
                 }
             } catch (NumberFormatException e) {
                 // said below
@@ -199,6 +199,10 @@ final class ConfigCommand {
     }
 
     private static String word(String s) {
+        if (s.equals("null") || s.equals("Null") || s.equals("NULL")) {
+            throw new IllegalArgumentException("'" + s + "' would be read as no value at all; use default to put the"
+                    + " default back.");
+        }
         if (!WORD.matcher(s).matches()) {
             throw new IllegalArgumentException("'" + s + "' can't be set from here (only letters, digits and _ : # * . - /);"
                     + " edit config.yml instead, then /cgc reload.");

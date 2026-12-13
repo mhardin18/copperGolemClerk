@@ -133,6 +133,19 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void valuesThePluginWouldCorrectAreRefused() throws Exception {
+        String before = text();
+        assertTrue(run(console(), "cgc config homeless-retry-minutes 0").contains("It must be 1 or more."));
+        assertTrue(run(console(), "cgc config overflow-alert-percent 150").contains("It must be 0 to 100."));
+        assertTrue(run(console(), "cgc config alert-cooldown-minutes 0").contains("It must be 0.1 or more."));
+        String out = run(console(), "cgc config golem-toggle-item null");
+        assertTrue(out.contains("'null'"), out);
+        assertFalse(out.contains("Set golem-toggle-item"), out);
+        assertTrue(run(console(), "cgc config disabled-worlds null").contains("'null'"));
+        assertEquals(before, text());
+    }
+
+    @Test
     void theSameValueAgainChangesNothing() throws Exception {
         String before = text();
         assertTrue(run(console(), "cgc config tidy-chests on").contains("already true"));
