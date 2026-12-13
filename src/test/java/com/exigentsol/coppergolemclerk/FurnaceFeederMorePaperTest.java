@@ -1211,7 +1211,9 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         inv(fuel).addItem(item(Material.BUCKET, 1));
         inv(fuel).addItem(item(Material.COAL, 30));
         needFuel();
-        assertEquals(FurnaceFeeder.Refill.SORT, feeder.refillPlan(golem, 1), "not off to that cauldron again");
+        // A golem already holding a bucket still plans to fill it there (it waits and walks again:
+        // a path is often blocked only for a moment); only fetching one for it is skipped.
+        assertEquals(FurnaceFeeder.Refill.FILL, feeder.refillPlan(golem, 1));
         feeder.findUpkeep(golem);
         assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind(), "the cauldron is skipped for a while: fuel comes first");
     }

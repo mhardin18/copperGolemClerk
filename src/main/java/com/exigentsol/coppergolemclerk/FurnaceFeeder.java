@@ -440,7 +440,7 @@ final class FurnaceFeeder {
         if (!plugin.furnaceFeeding() || fuelStore(golem, new ItemStack(Material.LAVA_BUCKET)) == null) {
             return Refill.SORT;
         }
-        Block full = lavaCauldron(golem, System.currentTimeMillis());
+        Block full = lavaCauldron(golem);
         boolean fullUsable = full != null && claimAllows(golem, full)
                 && !takenByOther(golem.getUniqueId(), HomeFinder.Pos.of(full), Kind.BUCKET_FETCH, Kind.BUCKET_FILL);
         if (fullUsable && amount == 1) {
@@ -455,7 +455,7 @@ final class FurnaceFeeder {
 
     private boolean offerBucket(CopperGolem golem, ItemStack held, long now) {
         return switch (refillPlan(golem, held.getAmount())) {
-            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem, now), null, Material.BUCKET, null, now);
+            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now);
             case WAIT_IN_FUEL -> start(golem, Kind.FUEL_STORE, fuelStore(golem, held), null, Material.BUCKET, null, now);
             default -> false; // sorted like anything else
         };
@@ -931,13 +931,23 @@ final class FurnaceFeeder {
 
     /**
      * The nearest lava cauldron around the golem that it hasn't just failed to reach (noPath,
-     * giveUp), or null. Skipping those matters: otherwise a golem fetched an empty bucket from
+     * giveUp), or null: for fetching an empty bucket to fill there (upkeep steps 2 and 2b).
+     * Skipping those matters: otherwise a golem fetched an empty bucket from
      * [Fuel], failed to reach the cauldron, put the bucket back and did it all again every few
      * seconds, and upkeep never got past step 2b to fuel, supply or take-out.
      */
     private Block lavaCauldron(CopperGolem golem, long now) {
         UUID id = golem.getUniqueId();
         return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON && !gaveUpOn(id, HomeFinder.Pos.of(b), now));
+    }
+
+    /**
+     * The nearest lava cauldron around the golem, or null, whether or not it just failed to reach
+     * it: for a golem already holding an empty bucket, which waits and tries the walk again (its
+     * path is often only blocked for a moment). Only fetching a bucket (above) skips those.
+     */
+    private static Block lavaCauldron(Entity golem) {
+        return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON);
     }
 
     /** The nearest cauldron around the golem that dripping lava fills (see isLavaDripCauldron), full or not; or null. */
@@ -1453,7 +1463,7 @@ final class FurnaceFeeder {
 
     /** A golem holding an empty bucket: off to a full lava cauldron, or to a [Fuel] container to wait (bucketPlan). */
     private boolean refillOrStore(CopperGolem golem, ItemStack bucket, long now) {
-        Block full = lavaCauldron(golem, now);
+        Block full = lavaCauldron(golem);
         boolean canFill = full != null && claimAllows(golem, full)
                 && !takenByOther(golem.getUniqueId(), HomeFinder.Pos.of(full), Kind.BUCKET_FETCH, Kind.BUCKET_FILL);
         if (canFill && start(golem, Kind.BUCKET_FILL, full, null, Material.BUCKET, null, now)) {
