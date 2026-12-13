@@ -671,6 +671,76 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(heard(admin).contains("in a different world"));
     }
 
+    @Test
+    void aGolemLeashedWhileTheOwnersPermissionIsLookedUpIsNotTeleported() {
+        UUID owner = UUID.randomUUID(); // offline: asked through LuckPerms
+        claims(l -> new me.ryanhamshire.GriefPrevention.Claim(owner));
+        org.mockbukkit.mockbukkit.MockBukkit.loadWith(ClaimsPaperTest.FakeLuckPerms.class,
+                new org.bukkit.plugin.PluginDescriptionFile("LuckPerms", "1", ClaimsPaperTest.FakeLuckPerms.class.getName()));
+        var pending = new java.util.concurrent.CompletableFuture<net.luckperms.api.model.user.User>();
+        net.luckperms.api.LuckPermsProvider.users = who -> pending;
+        try {
+            setting("lost-golem-teleport-home", "true");
+            WorldMock other = server.addSimpleWorld("other");
+            other.loadChunk(0, 0);
+            ScriptGolem g = golemAt(other, 0, 0);
+            rescue.noteHome(g, copperChest(70, 0));
+            map("lostSince").put(g.getUniqueId(), 1L);
+            tick();
+            assertFalse(logged("Alert"), "waiting for LuckPerms");
+            g.setLeashHolder(other.spawn(new Location(other, 1, FLOOR, 0), org.bukkit.entity.Cow.class));
+            pending.complete(new net.luckperms.api.model.user.User(java.util.Set.of(GolemRescue.TELEPORT_PERMISSION)));
+            server.getScheduler().performTicks(1);
+            assertEquals(other, g.getLocation().getWorld(), "not teleported");
+            // the owner is offline, so the alert waits for them; the log shows what it says
+            assertTrue(logged("in a different world from its copper chest."), log.toString());
+            assertFalse(logged("teleported"), log.toString());
+        } finally {
+            net.luckperms.api.LuckPermsProvider.users = id -> java.util.concurrent.CompletableFuture.completedFuture(null);
+        }
+    }
+
+    @Test
+    void aTeleportThatFailsIsNotReportedAsDone() throws Exception {
+        PlayerMock owner = server.addPlayer();
+        owner.addAttachment(plugin, GolemRescue.TELEPORT_PERMISSION, true);
+        PlayerMock admin = admin();
+        claimOwnedBy(owner.getUniqueId());
+        setting("lost-golem-teleport-home", "true");
+        WorldMock other = server.addSimpleWorld("other");
+        other.loadChunk(0, 0);
+        ScriptGolem g = golemAt(other, 0, 0);
+        g.refuseTeleport = true;
+        rescue.noteHome(g, copperChest(70, 0));
+        map("lostSince").put(g.getUniqueId(), 1L);
+        tick();
+        String told = heard(admin);
+        assertTrue(told.contains("in a different world from its copper chest."), told);
+        assertFalse(told.contains("teleported"), told);
+        assertTrue(rescue.note(g).startsWith("in other at 0,"), rescue.note(g));
+    }
+
+    @Test
+    void aGolemIsNotTeleportedIntoABlockAboveItsHome() throws Exception {
+        PlayerMock owner = server.addPlayer();
+        owner.addAttachment(plugin, GolemRescue.TELEPORT_PERMISSION, true);
+        PlayerMock admin = admin();
+        claimOwnedBy(owner.getUniqueId());
+        setting("lost-golem-teleport-home", "true");
+        WorldMock other = server.addSimpleWorld("other");
+        other.loadChunk(0, 0);
+        ScriptGolem g = golemAt(other, 0, 0);
+        // out past the test floor, so no spot beside the chest; and a hopper on top of it
+        rescue.noteHome(g, copperChest(70, 0));
+        world.getBlockAt(70, FLOOR + 1, 0).setType(Material.HOPPER);
+        map("lostSince").put(g.getUniqueId(), 1L);
+        tick();
+        assertEquals(other, g.getLocation().getWorld(), "not teleported");
+        String told = heard(admin);
+        assertTrue(told.contains("in a different world from its copper chest."), told);
+        assertFalse(told.contains("teleported"), told);
+    }
+
     // ---- walking home
 
     private ScriptGolem walker(double x, GolemRescue.Home home, long started, double best, long bestAt) {
