@@ -43,6 +43,12 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A golem that unloads or teleports during a chest gesture no longer freezes for good. Golems left paused by a crash in chunks loaded at startup start moving again.
   - A golem falling into a filled cauldron with nowhere to land drops in after a second (unharmed in lava), instead of hanging in the air. The move listener turns off again when a held golem dies or unloads.
   - A golem walking back after a greeting stops if it's switched to vanilla, goes over the claim limit, or `greet-other-golems` is turned off.
+  - A golem the plugin sat on a cushion stands up when its chunk unloads and sits again later, so removing the plugin can't leave golems seated for good.
+- **Update checks and alerts**
+  - A failed update check (GitHub down or rate-limited) no longer forgets a newer release already found, so admins joining are still told. `/cgc version` says the last check failed and shows the one before.
+  - "Couldn't check for updates" always gives the real reason; it could say "null" when two checks overlapped.
+  - `/cgc version` followed by a stop or reload during the check no longer throws an error into the log.
+  - Alerts queued for an offline claim owner aren't lost if they log off within 2 seconds of joining. They come on their next join.
 - **Config**
   - A list setting written as one value (`disabled-worlds: world_nether`, `furnace-fuel: coal`, `destination-containers: barrel`, or a group with one entry) counts as a list of one. Before, it was ignored.
   - With a `config.yml` not saved as UTF-8, a deleted `groups.yml` is recreated again. `/cgc config`, the settings upgrade and the groups move leave the file alone and say how to fix it.
