@@ -637,6 +637,28 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         assertFalse(fetcher().isFetching(g.getUniqueId()));
     }
 
+    static org.bukkit.inventory.ItemStack book(org.bukkit.enchantments.Enchantment e) {
+        org.bukkit.inventory.ItemStack book = item(Material.ENCHANTED_BOOK, 1);
+        book.editMeta(org.bukkit.inventory.meta.EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, 1, true));
+        return book;
+    }
+
+    @Test
+    void highCopperChestFetchTakesTheBookItChoseNotAHomelessOne() {
+        assertNull(setting("take-reach", "4"));
+        Block c = highCopper(2, 0, FLOOR + 3, book(org.bukkit.enchantments.Enchantment.SMITE),
+                book(org.bukkit.enchantments.Enchantment.MENDING));
+        plugin.sortListener().returns().markHomeless(inv(c), book(org.bukkit.enchantments.Enchantment.SMITE));
+        PathGolem g = pg(0, 0);
+        check();
+        assertEquals(Material.ENCHANTED_BOOK, fetcher().fetchingType(g.getUniqueId()));
+        g.teleport(new Location(world, 1.5, FLOOR, 0.5));
+        check();
+        assertEquals(org.bukkit.enchantments.Enchantment.MENDING,
+                EnchantmentLabels.first(g.getEquipment().getItemInMainHand()), "not the homeless Smite book");
+        assertEquals(org.bukkit.enchantments.Enchantment.SMITE, EnchantmentLabels.first(inv(c).getItem(0)));
+    }
+
     @Test
     void highCopperChestWithNoGolemsSign() {
         assertNull(setting("take-reach", "4"));

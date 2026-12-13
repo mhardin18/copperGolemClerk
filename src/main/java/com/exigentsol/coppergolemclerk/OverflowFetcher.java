@@ -407,7 +407,7 @@ final class OverflowFetcher {
         if (golem.getLocation().clone().add(0, golem.getHeight() / 2, 0).distance(center) <= REACH + 0.5
                 || (plugin.takeReach() > Reach.VANILLA
                     && Reach.within(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
-            takeItem(golem, block, inventory, fetch.type(), fetch.copper() ? "copper chest" : "overflow chest");
+            takeItem(golem, block, inventory, fetch.type(), fetch.copper(), fetch.copper() ? "copper chest" : "overflow chest");
             Map<Material, Long> since = waitingSince.get(fetch.halves());
             if (since != null) {
                 // The wait starts again now, for what's left and for what the hopper brings next (else an
@@ -446,8 +446,13 @@ final class OverflowFetcher {
         return false;
     }
 
-    /** Take up to carry-amount of the item, from as many stacks of it as that needs (only ones that stack together). */
-    private void takeItem(CopperGolem golem, Block block, Inventory inventory, Material type, String what) {
+    /**
+     * Take up to carry-amount of the item, from as many stacks of it as that needs (only ones that
+     * stack together). From a copper chest, the first stack must be one a golem may take
+     * (Returns.mayTake, as startCopperFetch chose it): enchanted books are told apart by
+     * enchantment, and taking a homeless book first meant carrying it back and never sorting the other.
+     */
+    private void takeItem(CopperGolem golem, Block block, Inventory inventory, Material type, boolean copper, String what) {
         ItemStack[] contents = inventory.getStorageContents();
         int want = GolemCarry.amountFor(type, plugin.carryAmount());
         if (type == Material.BUCKET && furnaces != null && furnaces.refillPlan(golem, 1) == FurnaceFeeder.Refill.FILL) {
@@ -456,7 +461,8 @@ final class OverflowFetcher {
         ItemStack taken = null;
         for (int slot = 0; slot < contents.length && (taken == null || taken.getAmount() < want); slot++) {
             ItemStack stack = contents[slot];
-            if (stack == null || stack.getType() != type || (taken != null && !stack.isSimilar(taken))) {
+            if (stack == null || stack.getType() != type || (taken != null && !stack.isSimilar(taken))
+                    || (copper && taken == null && !returns.mayTake(inventory, stack))) {
                 continue;
             }
             int got = taken == null ? 0 : taken.getAmount();
