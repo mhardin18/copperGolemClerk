@@ -64,6 +64,14 @@ final class ScriptGolem extends CopperGolemMock {
         swings++;
     }
 
+    /** True: teleport(Location) refuses, as Paper's does for a golem it can't move. */
+    boolean refuseTeleport;
+
+    @Override
+    public boolean teleport(org.bukkit.Location location) {
+        return !refuseTeleport && super.teleport(location);
+    }
+
     /** An iron golem that can be told to look at something. */
     static final class Iron extends org.mockbukkit.mockbukkit.entity.IronGolemMock {
         final List<Entity> lookedAt = new ArrayList<>();
