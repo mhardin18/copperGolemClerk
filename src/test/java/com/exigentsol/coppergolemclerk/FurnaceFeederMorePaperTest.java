@@ -1161,6 +1161,30 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void unreachableLavaCauldronIsSkippedSoFuelStillComes() {
+        inv(supply).clear();
+        Block cauldron = world.getBlockAt(8, FLOOR, 8);
+        cauldron.setType(Material.LAVA_CAULDRON);
+        inv(fuel).addItem(item(Material.BUCKET, 1));
+        CauldronIndex.clear();
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.BUCKET_FETCH, kind());
+        step();
+        assertEquals(FurnaceFeeder.Kind.BUCKET_FILL, kind());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertNull(kind(), "couldn't get to the cauldron");
+        // The bucket goes back into [Fuel] (sorted to where it came from); the furnace now needs fuel.
+        golem.getEquipment().setItemInMainHand(null);
+        inv(fuel).addItem(item(Material.BUCKET, 1));
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        assertEquals(FurnaceFeeder.Refill.SORT, feeder.refillPlan(golem, 1), "not off to that cauldron again");
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind(), "the cauldron is skipped for a while: fuel comes first");
+    }
+
+    @Test
     void bucketsOfSeveralAreNotFilledAtTheCauldron() {
         Block cauldron = world.getBlockAt(8, FLOOR, 8);
         cauldron.setType(Material.LAVA_CAULDRON);

@@ -440,7 +440,7 @@ final class FurnaceFeeder {
         if (!plugin.furnaceFeeding() || fuelStore(golem, new ItemStack(Material.LAVA_BUCKET)) == null) {
             return Refill.SORT;
         }
-        Block full = lavaCauldron(golem);
+        Block full = lavaCauldron(golem, System.currentTimeMillis());
         boolean fullUsable = full != null && claimAllows(golem, full)
                 && !takenByOther(golem.getUniqueId(), HomeFinder.Pos.of(full), Kind.BUCKET_FETCH, Kind.BUCKET_FILL);
         if (fullUsable && amount == 1) {
@@ -455,7 +455,7 @@ final class FurnaceFeeder {
 
     private boolean offerBucket(CopperGolem golem, ItemStack held, long now) {
         return switch (refillPlan(golem, held.getAmount())) {
-            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now);
+            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem, now), null, Material.BUCKET, null, now);
             case WAIT_IN_FUEL -> start(golem, Kind.FUEL_STORE, fuelStore(golem, held), null, Material.BUCKET, null, now);
             default -> false; // sorted like anything else
         };
@@ -605,7 +605,7 @@ final class FurnaceFeeder {
         for (Furnace furnace : furnaces) {
             ItemStack fuel = furnace.getInventory().getFuel();
             if (!isEmpty(fuel) && fuel.getType() == Material.BUCKET
-                    && (lavaCauldron(golem) != null || hasHome(golem, fuel)
+                    && (lavaCauldron(golem, now) != null || hasHome(golem, fuel)
                         || (dripCauldron(golem) != null && fuelStore(golem, fuel) != null))
                     && !takenByOther(id, HomeFinder.Pos.of(furnace.getBlock()), Kind.BUCKET_TAKE)
                     && start(golem, Kind.BUCKET_TAKE, furnace.getBlock(), null, Material.BUCKET, null, now)) {
@@ -614,7 +614,7 @@ final class FurnaceFeeder {
         }
         // 2b. An empty bucket waiting in a [Fuel] container and a lava cauldron full again: go and fill it.
         // The cauldron first: looking for the bucket reads every container in range.
-        Block full = lavaCauldron(golem);
+        Block full = lavaCauldron(golem, now);
         if (full != null) {
             Block bucketSource = fuelSource(golem, golem.getLocation(), Seats.riding(golem), Material.BUCKET);
             if (bucketSource != null && claimAllows(golem, full)
@@ -929,9 +929,15 @@ final class FurnaceFeeder {
         return null;
     }
 
-    /** The nearest lava cauldron around the golem, or null. */
-    private static Block lavaCauldron(Entity golem) {
-        return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON);
+    /**
+     * The nearest lava cauldron around the golem that it hasn't just failed to reach (noPath,
+     * giveUp), or null. Skipping those matters: otherwise a golem fetched an empty bucket from
+     * [Fuel], failed to reach the cauldron, put the bucket back and did it all again every few
+     * seconds, and upkeep never got past step 2b to fuel, supply or take-out.
+     */
+    private Block lavaCauldron(CopperGolem golem, long now) {
+        UUID id = golem.getUniqueId();
+        return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON && !gaveUpOn(id, HomeFinder.Pos.of(b), now));
     }
 
     /** The nearest cauldron around the golem that dripping lava fills (see isLavaDripCauldron), full or not; or null. */
@@ -1431,7 +1437,7 @@ final class FurnaceFeeder {
 
     /** A golem holding an empty bucket: off to a full lava cauldron, or to a [Fuel] container to wait (bucketPlan). */
     private boolean refillOrStore(CopperGolem golem, ItemStack bucket, long now) {
-        Block full = lavaCauldron(golem);
+        Block full = lavaCauldron(golem, now);
         boolean canFill = full != null && claimAllows(golem, full)
                 && !takenByOther(golem.getUniqueId(), HomeFinder.Pos.of(full), Kind.BUCKET_FETCH, Kind.BUCKET_FILL);
         if (canFill && start(golem, Kind.BUCKET_FILL, full, null, Material.BUCKET, null, now)) {
