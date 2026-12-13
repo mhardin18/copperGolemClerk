@@ -10,6 +10,27 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
+## Fixed in 3.4.1
+
+- **A sign with many stars could stall the server.** A sign like `[*******q]` (several stars in
+  a row) held the server for 20+ seconds, and any player who can place a sign could do it.
+  Fixed.
+- **Other players' chests stay private.** `/cgc route`, `/cgc overflow` and `/cgc check` could
+  show where chests in other players' claims, or locked chests, were, and their labels. They no
+  longer do. The console and `coppergolemclerk.allclaims` still see everything.
+- **Safer data and config.** Data files are saved safely, and a damaged one is kept as
+  `.broken-<date-time>`. A list setting written as one value (`furnace-fuel: coal`) now works,
+  cooldowns accept decimals, and `config.yml` files with a byte-order mark or not saved as UTF-8
+  are handled.
+- **Golems no longer get stuck.** A golem is no longer frozen after a chest gesture, and one
+  that falls into a filled cauldron no longer hangs in the air.
+- **Furnaces and fuel.** Golems stop fetching empty buckets for a lava cauldron they can't
+  reach, and fuel for a furnace they can't reach goes back to `[Fuel]`.
+- **Reach.** No more delivering to or taking from a high chest through a floor, ceiling or
+  wall corner.
+
+The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+
 ## New in 3.4.0
 
 - **Hopper-fed chests need a label.** A chest that a hopper fills, like a sugar cane farm's
