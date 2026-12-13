@@ -90,7 +90,7 @@ pkill -TERM -f 'tools/itest/run.py'
 ```
 
 The run then restores pluginDev's `config.yml` and `groups.yml` and saves the results of every scenario that
-finished. The rest are `NOT RUN`. The script stops pluginDev if it had started it.
+finished. The rest are `NOT RUN`. The script always stops pluginDev when it ends, even if it was already running at the start.
 Don't use `kill -9`, which skips all of this.
 
 ## Results

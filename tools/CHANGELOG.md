@@ -8,6 +8,9 @@ Versions are the plugin release each change came out with.
 
 ## 3.5.0 (in progress)
 
+### Fixed
+- `run-tests.sh` always stops pluginDev when it ends, even if it was already running when the run started or the run fails. It used to leave pluginDev on whenever it had been running at the start.
+
 ## 3.4.0 (2026-12-12)
 
 ### New
