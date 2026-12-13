@@ -70,7 +70,7 @@ def _(c):
 def _(c):
     named(c, 12, 10, "itest-gr-near", ",NoAI:1b")
     named(c, 54, 10, "itest-gr-far", ",NoAI:1b")
-    # 54 east is outside the platform clear() sweeps for golems: until 3.5.0 every run left this one behind.
+    # 54 east is outside the platform clear() sweeps for golems: until 3.4.1 every run left this one behind.
     c.cleanup.append('kill @e[type=minecraft:copper_golem,name="itest-gr-far"]')
     x, y, z = c.abs(10, 10)
 
