@@ -249,7 +249,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             if (!GroupsFile.hasGroups(current)) {
                 java.nio.file.Files.createDirectories(getDataFolder().toPath());
-                writeAtomically(file, shippedGroupsText());
+                DataFiles.writeAtomically(file, shippedGroupsText());
                 return;
             }
             try {
@@ -266,7 +266,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             backup = backupFile("config");
             java.nio.file.Files.copy(config.toPath(), backup.toPath());
             // groups.yml first: if config.yml can't be written after it, the groups are in both, never in neither.
-            writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
+            DataFiles.writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
             File written = backup;
             backup = null; // groups.yml has them now: keep the backup
             // config.yml in place, as the settings upgrade does: that keeps its owner (the rename above
@@ -284,55 +284,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     + " (" + e.getClass().getSimpleName() + ": " + e.getMessage() + "); "
                     + (moved ? GROUPS_FILE + " has them, and the copy left in config.yml is ignored."
                        : "the groups in config.yml, or the built-in ones, are used."));
-        }
-    }
-
-    /**
-     * Write a file through a temporary one renamed over it, so a crash never leaves it cut short.
-     * The temporary file is made the ordinary way (the server's umask, not createTempFile's
-     * owner-only 600), and an existing file's permissions and group are copied onto it first, so
-     * a config.yml an admin's account can edit (664, say) stays that way. A new file (groups.yml
-     * on its first start) gets config.yml's permissions and group, so the same account can edit it.
-     */
-    private void writeAtomically(File target, String text) throws IOException {
-        java.nio.file.Path dest = target.toPath();
-        java.nio.file.Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
-        try {
-            java.nio.file.Files.writeString(tmp, text, java.nio.file.StandardOpenOption.CREATE_NEW);
-            java.nio.file.Path config = dest.resolveSibling("config.yml");
-            if (java.nio.file.Files.exists(dest)) {
-                keepAttributes(dest, tmp);
-            } else if (java.nio.file.Files.isRegularFile(config)) {
-                keepAttributes(config, tmp); // a new groups.yml can be edited by whoever edits config.yml
-            }
-            try {
-                java.nio.file.Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                java.nio.file.Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            java.nio.file.Files.deleteIfExists(tmp);
-        }
-    }
-
-    /** Copy a file's POSIX permissions and group (where the system has them and allows it). */
-    static void keepAttributes(java.nio.file.Path from, java.nio.file.Path to) {
-        try {
-            var view = java.nio.file.Files.getFileAttributeView(from, java.nio.file.attribute.PosixFileAttributeView.class);
-            if (view == null) {
-                return; // not a POSIX file system (Windows): nothing to keep
-            }
-            var attrs = view.readAttributes();
-            java.nio.file.Files.setPosixFilePermissions(to, attrs.permissions());
-            try {
-                java.nio.file.Files.getFileAttributeView(to, java.nio.file.attribute.PosixFileAttributeView.class)
-                        .setGroup(attrs.group());
-            } catch (IOException | SecurityException e) {
-                // only a member of the group may give a file to it: the permissions still hold
-            }
-        } catch (IOException | UnsupportedOperationException | SecurityException e) {
-            // keep going with the defaults rather than not saving at all
         }
     }
 

@@ -318,7 +318,7 @@ final class GolemStats implements Listener {
         if (!file.isFile()) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = DataFiles.load(file, plugin.getLogger()); // an unreadable file is copied aside first
         ConfigurationSection o = yaml.getConfigurationSection("owners");
         if (o != null) {
             for (String owner : o.getKeys(false)) {
@@ -384,7 +384,7 @@ final class GolemStats implements Listener {
             yaml.set("left-totals." + id + ".all", t[1]);
         });
         try {
-            yaml.save(file);
+            DataFiles.writeAtomically(file, yaml.saveToString()); // never left cut short
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Couldn't save stats.yml: " + e.getMessage());

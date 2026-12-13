@@ -283,6 +283,22 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aCorruptFileIsKeptAsABrokenCopyBeforeItIsOverwritten() throws IOException {
+        String garbage = "owners: [unclosed\n  : : :\n\t\tbad";
+        write(garbage);
+        GolemStats stats = new GolemStats(plugin);
+        File[] broken = plugin.getDataFolder().listFiles((d, n) -> n.startsWith("stats.yml.broken-"));
+        assertEquals(1, broken.length, "a copy of the unreadable file is kept");
+        assertEquals(garbage, Files.readString(broken[0].toPath()));
+        assertTrue(log.stream().anyMatch(l -> l.startsWith("WARNING Couldn't read stats.yml")
+                && l.contains(broken[0].getName())), log.toString());
+        stats.delivered(golem, chest, Material.DIRT, 1, false);
+        stats.save();
+        assertEquals(garbage, Files.readString(broken[0].toPath()), "saving leaves the copy alone");
+        assertEquals(1, YamlConfiguration.loadConfiguration(file).getLong("owners.unclaimed.total"));
+    }
+
+    @Test
     void aMissingOrEmptyFileIsFine() throws IOException {
         assertFalse(file.exists());
         assertTrue(report(new GolemStats(plugin)).contains("all time 0"));
@@ -343,6 +359,23 @@ class GolemStatsMorePaperTest extends PaperTest {
         String out = report(new GolemStats(plugin));
         assertTrue(out.contains("all time 12"), out);
         assertTrue(out.contains("Most sorted: 12 oak log"), out);
+    }
+
+    @Test
+    void savingWritesANewFileAndMovesItIntoPlace() throws IOException {
+        GolemStats stats = new GolemStats(plugin);
+        stats.delivered(golem, chest, Material.DIRT, 1, false);
+        stats.save();
+        String before = Files.readString(file.toPath());
+        // A second name for the same file: writing stats.yml in place would change what it shows too.
+        File link = new File(plugin.getDataFolder(), "stats-link.yml");
+        Files.createLink(link.toPath(), file.toPath());
+        stats.delivered(golem, chest, Material.DIRT, 2, false);
+        stats.save();
+        assertEquals(before, Files.readString(link.toPath()), "the old file was never emptied or rewritten");
+        assertEquals(3, YamlConfiguration.loadConfiguration(file).getLong("owners.unclaimed.total"));
+        assertFalse(java.util.Arrays.stream(plugin.getDataFolder().list()).anyMatch(n -> n.endsWith(".tmp")),
+                "no temporary file left behind");
     }
 
     @Test

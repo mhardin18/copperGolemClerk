@@ -64,7 +64,7 @@ final class GolemFinder implements Listener {
         if (!file.isFile()) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = DataFiles.load(file, plugin.getLogger()); // an unreadable file is copied aside first
         for (String key : yaml.getKeys(false)) {
             try {
                 var s = yaml.getConfigurationSection(key);
@@ -96,7 +96,7 @@ final class GolemFinder implements Listener {
             }
         });
         try {
-            yaml.save(file);
+            DataFiles.writeAtomically(file, yaml.saveToString()); // never left cut short
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Couldn't save golems.yml: " + e.getMessage());
