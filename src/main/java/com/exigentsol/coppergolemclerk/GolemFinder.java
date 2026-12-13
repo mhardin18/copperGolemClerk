@@ -80,6 +80,13 @@ final class GolemFinder implements Listener {
 
     /** Write golems.yml if anything changed. */
     void save() {
+        // A golem killed in the last second is still in its world (the death animation) and only
+        // removed after it: when the server stops then, this plugin is already off and never hears of
+        // it, and the golem stayed in /cgc golems as "last seen" for 30 days. Drop those now.
+        if (seen.keySet().removeIf(id -> plugin.getServer().getEntity(id) instanceof CopperGolem golem
+                && (golem.isDead() || golem.getHealth() <= 0))) {
+            dirty = true;
+        }
         if (!dirty) {
             return;
         }
@@ -104,6 +111,9 @@ final class GolemFinder implements Listener {
     }
 
     private void note(CopperGolem golem) {
+        if (golem.isDead() || golem.getHealth() <= 0) {
+            return; // dying: it's forgotten when it's removed, so don't remember it again in between
+        }
         Location l = golem.getLocation();
         Seen before = seen.get(golem.getUniqueId());
         Seen now = new Seen(l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(),

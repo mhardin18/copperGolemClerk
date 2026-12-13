@@ -487,6 +487,34 @@ class GolemFinderMorePaperTest extends PaperTest {
         assertTrue(out.stream().anyMatch(l -> l.contains("\"Gone world\" 4 " + FLOOR + " 4 in deleted_world")), out.toString());
     }
 
+    /** A golem in its death animation: dead, but still in the world until it's removed. */
+    private static final class DyingGolem extends org.mockbukkit.mockbukkit.entity.CopperGolemMock {
+        boolean dying;
+
+        DyingGolem(org.mockbukkit.mockbukkit.ServerMock server) {
+            super(server, UUID.randomUUID());
+        }
+
+        @Override
+        public boolean isDead() {
+            return dying || super.isDead();
+        }
+    }
+
+    @Test
+    void aGolemKilledJustBeforeTheServerStopsIsNotSavedAsLastSeen() {
+        DyingGolem g = new DyingGolem(server);
+        g.setLocation(new Location(world, 4.5, FLOOR, 4.5));
+        server.registerEntity(g);
+        GolemFinder f = fresh();
+        f.tick();
+        assertTrue(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
+        g.dying = true; // killed: no remove event until the animation ends, and the server stops first
+        f.tick();
+        f.save(); // what onDisable does
+        assertFalse(YamlConfiguration.loadConfiguration(file()).contains(g.getUniqueId().toString()));
+    }
+
     @Test
     void moreThanTenNearbyGolemsAreCappedWithAHint() {
         for (int i = 0; i < 12; i++) {
