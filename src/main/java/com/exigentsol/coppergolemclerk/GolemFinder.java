@@ -305,8 +305,9 @@ final class GolemFinder implements Listener {
             out = out.append(Component.text("\"" + name + "\" ", NamedTextColor.WHITE));
         }
         Component where = Component.text(x + " " + y + " " + z + (showWorld ? " in " + world : ""), NamedTextColor.AQUA);
-        if (player != null && player.hasPermission("coppergolemclerk.admin")) { // the click runs /tp: admins only
-            String tp = "/execute in " + plugin.getServer().getWorld(world).getKey() + " run tp @s "
+        World tpWorld = plugin.getServer().getWorld(world); // null: a remembered golem's world isn't loaded
+        if (tpWorld != null && player != null && player.hasPermission("coppergolemclerk.admin")) { // the click runs /tp: admins only
+            String tp = "/execute in " + tpWorld.getKey() + " run tp @s "
                     + x + " " + (y + 1) + " " + z;
             where = where.clickEvent(ClickEvent.runCommand(tp))
                     .hoverEvent(HoverEvent.showText(Component.text("Click to teleport there")));

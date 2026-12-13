@@ -473,6 +473,21 @@ class GolemFinderMorePaperTest extends PaperTest {
     }
 
     @Test
+    void anAdminListingAllWithAGolemInAnUnloadedWorldGetsTheListWithoutALinkForIt() throws IOException {
+        long now = System.currentTimeMillis();
+        YamlConfiguration yaml = new YamlConfiguration();
+        entry(yaml, UUID.randomUUID().toString(), "deleted_world", 4, FLOOR, 4, now, "Gone world");
+        entry(yaml, UUID.randomUUID().toString(), "world", 8, FLOOR, 8, now, "Here");
+        GolemFinder f = finderWith(yaml);
+        PlayerMock op = admin();
+        f.report(op, true, null);
+        List<String> out = said(op);
+        assertEquals("Copper golems on the server: 0 loaded, 2 in unloaded chunks (last seen):", out.get(0));
+        assertEquals(3, out.size(), out.toString());
+        assertTrue(out.stream().anyMatch(l -> l.contains("\"Gone world\" 4 " + FLOOR + " 4 in deleted_world")), out.toString());
+    }
+
+    @Test
     void moreThanTenNearbyGolemsAreCappedWithAHint() {
         for (int i = 0; i < 12; i++) {
             golem(i, 0);
