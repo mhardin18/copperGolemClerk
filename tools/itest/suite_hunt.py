@@ -22,13 +22,16 @@ def _(c):
     c.chest("sink", 13, 10, dy=-1)
     c.golem(4, 10)
     c.golem(4, 12)
-    worst = []
+    worst, last = [], [None]
 
     def check():
-        cob, st = c.total("cobblestone"), c.total("stone")
-        if cob != 129 or st != 21:
-            worst.append((cob, st))
-        return [(not worst, f"cobblestone/stone always 129/21 (saw {worst[:3]})"),
+        # The chests are read one after another, so an item the hopper moves between two reads
+        # can be counted twice (or not at all) once: only a count off two polls running is real.
+        now = (c.total("cobblestone"), c.total("stone"))
+        if now != (129, 21) and last[0] == now:
+            worst.append(now)
+        last[0] = now
+        return [(not worst, f"cobblestone/stone stay 129/21 (saw {worst[:3]} two polls running)"),
                 expect(c, "copper", "*", 0), no_errors(c)]
     return check
 
