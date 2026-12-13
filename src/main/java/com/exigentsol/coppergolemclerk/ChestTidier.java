@@ -13,6 +13,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
@@ -90,13 +91,31 @@ final class ChestTidier {
             return; // gone or unloaded: nothing to tidy
         }
         Inventory inventory = c.getInventory();
-        if (!inventory.getViewers().isEmpty()) {
+        if (beingViewed(c.getBlock(), inventory)) {
             waiting.add(key); // a player is looking: tidy after they close it
             return;
         }
         if (plugin.tidyChests() && plugin.enabledIn(world)) {
             tidy(inventory);
         }
+    }
+
+    /**
+     * Whether a player has this chest open. A double chest's getInventory() is a new
+     * CompoundContainer on every call, so its own viewers list is always empty: the
+     * viewers are only recorded on each half's block inventory, so both halves are checked.
+     */
+    private static boolean beingViewed(Block block, Inventory inventory) {
+        if (!inventory.getViewers().isEmpty()) {
+            return true;
+        }
+        for (Block half : new Block[] {block, ChestLabels.connectedHalf(block)}) {
+            if (half != null && half.getState(false) instanceof Chest chest
+                    && !chest.getBlockInventory().getViewers().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Merges partial stacks and puts like items together. Returns true if anything moved. */

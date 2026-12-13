@@ -90,7 +90,7 @@ pkill -TERM -f 'tools/itest/run.py'
 ```
 
 The run then restores pluginDev's `config.yml` and `groups.yml` and saves the results of every scenario that
-finished. The rest are `NOT RUN`. The script stops pluginDev if it had started it.
+finished. The rest are `NOT RUN`. The script always stops pluginDev when it ends, even if it was already running at the start.
 Don't use `kill -9`, which skips all of this.
 
 ## Results
@@ -221,6 +221,7 @@ error or exception in the server log during a scenario fails it.
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
+| hunt | edge cases from the 2026-12-13 bug hunt: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, and fuel for a furnace no golem can reach |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
 time after the others. The runner restores `config.yml` and `groups.yml` after each.

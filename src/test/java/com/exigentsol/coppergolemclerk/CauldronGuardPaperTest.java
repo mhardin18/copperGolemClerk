@@ -161,14 +161,14 @@ class CauldronGuardPaperTest extends PaperTest {
     void touchingALavaCauldronDoesNotHurt() {
         Block cauldron = sunken(0, Material.LAVA_CAULDRON);
         CopperGolem golem = golem(5, 5);
-        org.bukkit.event.entity.EntityDamageEvent away = new org.bukkit.event.entity.EntityDamageEvent(golem,
-                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, 4);
+        org.bukkit.event.entity.EntityDamageEvent away = damage(golem,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, org.bukkit.damage.DamageType.LAVA, 4);
         server.getPluginManager().callEvent(away);
         assertFalse(away.isCancelled(), "lava elsewhere hurts as usual");
         golem.teleport(cauldron.getLocation().add(0.5, 0.3, 0.5));
         golem.setFireTicks(100);
-        org.bukkit.event.entity.EntityDamageEvent in = new org.bukkit.event.entity.EntityDamageEvent(golem,
-                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, 4);
+        org.bukkit.event.entity.EntityDamageEvent in = damage(golem,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, org.bukkit.damage.DamageType.LAVA, 4);
         server.getPluginManager().callEvent(in);
         assertTrue(in.isCancelled(), "a lava cauldron doesn't hurt a plugin golem");
         assertTrue(golem.getFireTicks() <= 0, "and it's put out");
@@ -176,8 +176,8 @@ class CauldronGuardPaperTest extends PaperTest {
         server.getPluginManager().callEvent(fire);
         assertTrue(fire.isCancelled(), "nor sets it alight");
         setVanilla(golem, true);
-        org.bukkit.event.entity.EntityDamageEvent vanilla = new org.bukkit.event.entity.EntityDamageEvent(golem,
-                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, 4);
+        org.bukkit.event.entity.EntityDamageEvent vanilla = damage(golem,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA, org.bukkit.damage.DamageType.LAVA, 4);
         server.getPluginManager().callEvent(vanilla);
         assertFalse(vanilla.isCancelled(), "a vanilla-mode golem isn't protected");
     }

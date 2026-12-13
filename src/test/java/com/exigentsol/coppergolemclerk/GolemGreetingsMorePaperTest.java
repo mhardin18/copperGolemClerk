@@ -2,6 +2,7 @@ package com.exigentsol.coppergolemclerk;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -284,6 +285,20 @@ class GolemGreetingsMorePaperTest extends PaperTest {
     // ---- going on
 
     @Test
+    void aHugeCooldownMeansNeverAgainNotNoCooldown() {
+        assertNull(setting("greet-cooldown-minutes", "1e15")); // in milliseconds, more than a long holds
+        assertTrue(plugin.greetCooldownMillis() > 1e18, "read as a number: " + plugin.greetCooldownMillis());
+        ScriptGolem g = golemAt(0, 0);
+        ScriptGolem.Iron other = iron(2, 0);
+        visit(g, other, 3000, 8, 3000, 0, 0);
+        tick();
+        assertEquals(1, g.swings);
+        Long until = (Long) map("cooldownUntil").get(g.getUniqueId());
+        assertTrue(until != null && until > System.currentTimeMillis(), "the cooldown didn't wrap around into the past: "
+                + until);
+    }
+
+    @Test
     void closeEnoughSaysHelloAndStartsTheCooldown() {
         ScriptGolem g = golemAt(0, 0);
         ScriptGolem.Iron other = iron(2, 0);
@@ -486,6 +501,28 @@ class GolemGreetingsMorePaperTest extends PaperTest {
         tick();
         assertFalse(map("returning").containsKey(busy.getUniqueId()));
         assertEquals(0, busy.stops, "work is its own business: not told to stop");
+    }
+
+    @Test
+    void aGolemWalkingBackThatIsNoLongerManagedStopsAndIsForgotten() {
+        ScriptGolem g = golemAt(20, 0);
+        returning(g, 0, 1000);
+        setVanilla(g, true);
+        tick();
+        assertFalse(map("returning").containsKey(g.getUniqueId()), "not busy with a walk back it no longer makes");
+        assertFalse(greetings.isBusy(g.getUniqueId()));
+        assertEquals(1, g.stops, "its walk back is stopped");
+        assertTrue(g.moves.isEmpty());
+    }
+
+    @Test
+    void settingOffStopsAGolemWalkingBack() {
+        ScriptGolem g = golemAt(20, 0);
+        returning(g, 0, 1000);
+        setting("greet-other-golems", "false");
+        tick();
+        assertTrue(map("returning").isEmpty());
+        assertEquals(1, g.stops, "its walk back is stopped");
     }
 
     @Test

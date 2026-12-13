@@ -283,6 +283,22 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aCorruptFileIsKeptAsABrokenCopyBeforeItIsOverwritten() throws IOException {
+        String garbage = "owners: [unclosed\n  : : :\n\t\tbad";
+        write(garbage);
+        GolemStats stats = new GolemStats(plugin);
+        File[] broken = plugin.getDataFolder().listFiles((d, n) -> n.startsWith("stats.yml.broken-"));
+        assertEquals(1, broken.length, "a copy of the unreadable file is kept");
+        assertEquals(garbage, Files.readString(broken[0].toPath()));
+        assertTrue(log.stream().anyMatch(l -> l.startsWith("WARNING Couldn't read stats.yml")
+                && l.contains(broken[0].getName())), log.toString());
+        stats.delivered(golem, chest, Material.DIRT, 1, false);
+        stats.save();
+        assertEquals(garbage, Files.readString(broken[0].toPath()), "saving leaves the copy alone");
+        assertEquals(1, YamlConfiguration.loadConfiguration(file).getLong("owners.unclaimed.total"));
+    }
+
+    @Test
     void aMissingOrEmptyFileIsFine() throws IOException {
         assertFalse(file.exists());
         assertTrue(report(new GolemStats(plugin)).contains("all time 0"));
@@ -343,6 +359,48 @@ class GolemStatsMorePaperTest extends PaperTest {
         String out = report(new GolemStats(plugin));
         assertTrue(out.contains("all time 12"), out);
         assertTrue(out.contains("Most sorted: 12 oak log"), out);
+    }
+
+    @Test
+    void savingWritesANewFileAndMovesItIntoPlace() throws IOException {
+        GolemStats stats = new GolemStats(plugin);
+        stats.delivered(golem, chest, Material.DIRT, 1, false);
+        stats.save();
+        String before = Files.readString(file.toPath());
+        // A second name for the same file: writing stats.yml in place would change what it shows too.
+        File link = new File(plugin.getDataFolder(), "stats-link.yml");
+        Files.createLink(link.toPath(), file.toPath());
+        stats.delivered(golem, chest, Material.DIRT, 2, false);
+        stats.save();
+        assertEquals(before, Files.readString(link.toPath()), "the old file was never emptied or rewritten");
+        assertEquals(3, YamlConfiguration.loadConfiguration(file).getLong("owners.unclaimed.total"));
+        assertFalse(java.util.Arrays.stream(plugin.getDataFolder().list()).anyMatch(n -> n.endsWith(".tmp")),
+                "no temporary file left behind");
+    }
+
+    @Test
+    void savingForgetsDedupeEntriesAndFullChestAlertsTooOldToMatter() throws Exception {
+        GolemStats stats = new GolemStats(plugin);
+        org.bukkit.entity.Entity other = world.spawn(new Location(world, 2.5, FLOOR, 0.5), org.bukkit.entity.Zombie.class);
+        stats.delivered(golem, chest, Material.DIRT, 1, true);
+        stats.delivered(other, chest, Material.DIRT, 1, true);
+        Field f = GolemStats.class.getDeclaredField("lastDelivery");
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, Object> last = (Map<UUID, Object>) f.get(stats);
+        var make = Class.forName(GolemStats.class.getName() + "$Last").getDeclaredConstructor(Location.class, long.class);
+        make.setAccessible(true);
+        // Only used to ignore Paper's second report of a delivery, within 10 seconds.
+        last.put(other.getUniqueId(), make.newInstance(chest, System.currentTimeMillis() - 11_000));
+        stats.noteFull(null, "full:old");
+        stats.noteFull(null, "full:new");
+        // Only counted in join summaries for the last 24 hours.
+        fullChests(stats).get(GolemStats.UNCLAIMED).put("full:old", System.currentTimeMillis() - 25 * HOUR);
+        stats.save();
+        assertEquals(java.util.Set.of(golem.getUniqueId()), last.keySet());
+        assertEquals(java.util.Set.of("full:new"), fullChests(stats).get(GolemStats.UNCLAIMED).keySet());
+        stats.save(); // nothing new to write: still pruned
+        assertTrue(fullChests(stats).containsKey(GolemStats.UNCLAIMED), "the owner stays known for join summaries");
     }
 
     @Test

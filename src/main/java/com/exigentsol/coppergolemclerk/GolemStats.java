@@ -318,7 +318,7 @@ final class GolemStats implements Listener {
         if (!file.isFile()) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = DataFiles.load(file, plugin.getLogger()); // an unreadable file is copied aside first
         ConfigurationSection o = yaml.getConfigurationSection("owners");
         if (o != null) {
             for (String owner : o.getKeys(false)) {
@@ -365,6 +365,13 @@ final class GolemStats implements Listener {
 
     /** Write stats.yml if anything changed (old hourly buckets are dropped). */
     void save() {
+        // Neither map is saved, but both grow with every golem and every chest alerted about:
+        // drop what can no longer matter. A delivery is only compared with the golem's last one
+        // within DEDUPE_MILLIS, and a full-chest alert only counts for FULL_WINDOW_MILLIS
+        // (fullFor). An owner's empty map is kept: its key says the owner has had alerts (onJoin).
+        long now = System.currentTimeMillis();
+        lastDelivery.values().removeIf(last -> now - last.millis() >= DEDUPE_MILLIS);
+        fullChests.values().forEach(keys -> keys.values().removeIf(t -> t < now - FULL_WINDOW_MILLIS));
         if (!dirty) {
             return;
         }
@@ -384,7 +391,7 @@ final class GolemStats implements Listener {
             yaml.set("left-totals." + id + ".all", t[1]);
         });
         try {
-            yaml.save(file);
+            DataFiles.writeAtomically(file, yaml.saveToString()); // never left cut short
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Couldn't save stats.yml: " + e.getMessage());

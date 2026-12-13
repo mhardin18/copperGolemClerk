@@ -3,8 +3,10 @@ package com.exigentsol.coppergolemclerk;
 import com.destroystokyo.paper.entity.Pathfinder;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -112,6 +114,10 @@ final class GolemGreetings {
                 if (!plugin.manages(golem)) {
                     if (visit != null) {
                         end(golem, now, false);
+                    } else if (returning.remove(id) != null) {
+                        // Switched to vanilla (or over a claim's limit) on its way back: stop the walk
+                        // the plugin sent it on, and don't leave it marked busy.
+                        golem.getPathfinder().stopPathfinding();
                     }
                     continue;
                 }
@@ -132,7 +138,10 @@ final class GolemGreetings {
     }
 
     private void stopAll() {
-        for (UUID id : visits.keySet()) {
+        // Golems walking back were sent there by the plugin too: stop them as well.
+        Set<UUID> walking = new HashSet<>(visits.keySet());
+        walking.addAll(returning.keySet());
+        for (UUID id : walking) {
             if (plugin.getServer().getEntity(id) instanceof CopperGolem golem) {
                 golem.getPathfinder().stopPathfinding();
             }
@@ -435,7 +444,8 @@ final class GolemGreetings {
         visits.remove(golem.getUniqueId());
         golem.getPathfinder().stopPathfinding();
         if (cooldown) {
-            cooldownUntil.put(golem.getUniqueId(), now + plugin.greetCooldownMillis());
+            long until = now + plugin.greetCooldownMillis();
+            cooldownUntil.put(golem.getUniqueId(), until < now ? Long.MAX_VALUE : until); // a huge cooldown: never again
         } else {
             nextCheck.put(golem.getUniqueId(), now + CHECK_EVERY_MILLIS);
         }

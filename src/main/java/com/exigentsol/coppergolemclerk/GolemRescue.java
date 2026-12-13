@@ -21,19 +21,23 @@ import org.bukkit.persistence.PersistentDataType;
  * A golem's home is the last place it got work from (kept on the golem): the copper chest it
  * took items from, the [Overflow] chest it fetched from, the [Furnace Supply] or [Fuel]
  * container it took from, or the furnace it took finished items out of. If that place stops
- * being one (broken, sign removed), the home is forgotten until the golem works somewhere else.
+ * being one (broken, sign removed), or its world is gone, the home is forgotten until the golem
+ * works somewhere else.
  * Every five seconds each golem is checked:
  * - lost: no work place (copper chest, furnace, [Overflow], [Fuel] or [Furnace Supply]
  *   container) within its range, and its home more than 40 blocks away (or 12 up or down),
  *   for 10 seconds. It walks home (Paper's pathfinder, re-aimed every second) until a work
  *   place is in range again. If it gets no closer for 20 seconds, it gives up.
  * - stuck: a copper chest is in range, but the golem has stood in one spot for two minutes
- *   more than 4 blocks from it and there's no path there (fell into a pit, walled in).
- * A golem that gives up (or is stuck) is reported with an alert (once per alert cooldown)
- * and checked again five minutes later. A golem moved to a new place with its own copper
- * chest just adopts that chest as its home. A golem with no home takes the nearest work place
- * in its range as home; with none in range it walks to the nearest one within 64 blocks (12 up
- * or down), and with none that close it's left alone. Golems on a lead or riding are left alone.
+ *   more than 4 blocks from its home and there's no path there, nor to the nearest copper
+ *   chest (fell into a pit, walled in).
+ * A golem that gives up (or is stuck) is reported with an alert (once per alert cooldown), or
+ * teleported home if allowed and there's an open spot there, and checked again five minutes
+ * later. A golem moved to a new place with its own copper chest just adopts that chest as its
+ * home. A golem with no home takes the nearest work place
+ * in its range (in the claim it stands in, or unclaimed if it is) as home; with none in range
+ * it walks to the nearest such one within 64 blocks (12 up or down), and with none that close
+ * it's left alone. Golems on a lead or riding are left alone.
  */
 final class GolemRescue {
 
@@ -247,7 +251,18 @@ final class GolemRescue {
             return;
         }
         World homeWorld = plugin.getServer().getWorld(home.world());
-        if (homeWorld != null && homeWorld.isChunkLoaded(home.x() >> 4, home.z() >> 4)
+        if (homeWorld == null) {
+            if (worldFolderExists(home.world())) {
+                return; // only unloaded for now (Multiverse, say): keep the home for when it's back
+            }
+            // Its home's world was deleted: there's no way back to it, so forget it and treat the
+            // golem as homeless rather than alerting about it forever.
+            clearHome(golem);
+            trouble.remove(id);
+            seekWork(golem, at, now);
+            return;
+        }
+        if (homeWorld.isChunkLoaded(home.x() >> 4, home.z() >> 4)
                 && !isWorkPlace(homeWorld.getBlockAt(home.x(), home.y(), home.z()))) {
             clearHome(golem); // its work place is gone: nothing to go back to
             trouble.remove(id);
@@ -257,20 +272,27 @@ final class GolemRescue {
         if (!copper.isEmpty()) {
             lostSince.remove(id);
             Block nearest = copper.getFirst().getBlock();
-            if (homeWorld == null || !homeWorld.equals(at.getWorld()) || !inRange(at, home)) {
+            if (!homeWorld.equals(at.getWorld()) || !inRange(at, home)) {
                 noteHome(golem, nearest); // moved somewhere with its own copper chest: that's home now
                 home = homeOf(golem);
             }
-            if (now - anchor.since() >= STUCK_MILLIS && distance(at, nearest) > 4) {
+            // Judge it by its own home if that's in range (the nearest copper chest may be a
+            // neighbour's behind a wall), else by the nearest copper chest.
+            Block own = inRange(at, home) && homeWorld.equals(at.getWorld())
+                    ? homeWorld.getBlockAt(home.x(), home.y(), home.z()) : null;
+            Block chest = own != null && isWorkPlace(own) ? own : nearest;
+            if (now - anchor.since() >= STUCK_MILLIS && distance(at, chest) > 4) {
                 anchors.put(id, new Anchor(at, now)); // next path check in another two minutes
-                if (!canReach(golem, nearest)) {
-                    gaveUp(golem, home, "is stuck at " + Alerts.at(at) + " and can't walk to the copper chest at "
-                            + Alerts.at(nearest.getLocation()), now);
+                // Stuck only if it can reach neither its home nor the nearest copper chest: one it
+                // can walk to means it isn't walled in.
+                if (!canReach(golem, chest) && (chest.equals(nearest) || !canReach(golem, nearest))) {
+                    gaveUp(golem, home, "is stuck at " + Alerts.at(at) + " and can't walk to the "
+                            + (chest == own ? kindOf(home) : "copper chest") + " at " + Alerts.at(chest.getLocation()), now);
                 }
             }
             return;
         }
-        if (homeWorld != null && homeWorld.equals(at.getWorld()) && !far(at, home)) {
+        if (homeWorld.equals(at.getWorld()) && !far(at, home)) {
             lostSince.remove(id);
             return; // near home; its copper chest just isn't in vanilla's view from here
         }
@@ -283,7 +305,7 @@ final class GolemRescue {
             return;
         }
         lostSince.remove(id);
-        if (homeWorld == null || !homeWorld.equals(at.getWorld())) {
+        if (!homeWorld.equals(at.getWorld())) {
             gaveUp(golem, home, "is in " + at.getWorld().getName() + " at " + Alerts.at(at)
                     + ", in a different world from its " + kindOf(home), now);
             return;
@@ -296,10 +318,22 @@ final class GolemRescue {
     }
 
     /**
-     * A golem with no home: the nearest work place in its range becomes its home. With none in
-     * range, it looks up to SEEK_SIDEWAYS blocks away (SEEK_UP_DOWN up or down) and walks there.
+     * A golem with no home: the nearest work place in its range (and in its claim, or unclaimed
+     * like it) becomes its home. With none in range, it looks up to SEEK_SIDEWAYS blocks away
+     * (SEEK_UP_DOWN up or down) and walks there.
      * With nothing that close either, it's left alone until there is.
      */
+/** True if a world of this name is on disk, though not loaded now. */
+    private boolean worldFolderExists(String name) {
+        java.io.File container;
+        try {
+            container = plugin.getServer().getWorldContainer();
+        } catch (RuntimeException e) { // a server that can't say (a test server)
+            container = plugin.getDataFolder().getAbsoluteFile().getParentFile().getParentFile(); // plugins/<us> -> the server folder
+        }
+        return new java.io.File(container, name).isDirectory();
+    }
+
     private void seekWork(CopperGolem golem, Location at, long now) {
         Block near = nearestWorkPlace(at, HomeFinder.searchDistance(), 8);
         if (near != null) {
@@ -322,11 +356,16 @@ final class GolemRescue {
                 + " away at %d, %d, %d", Alerts.at(at), kindOf(home), Math.round(d), home.x(), home.y(), home.z()));
     }
 
-    /** The nearest work place (see isWorkPlace) within h blocks sideways and v up or down, or null. */
+    /**
+     * The nearest work place (see isWorkPlace) within h blocks sideways and v up or down, in the
+     * same claim as the spot (or unclaimed, like it), or null. A homeless golem mustn't adopt a
+     * work place in another player's claim: that owner would get its alerts, and with
+     * lost-golem-teleport-home it could be teleported into their claim.
+     */
     private Block nearestWorkPlace(Location at, int h, int v) {
         for (BlockState state : HomeFinder.containersWithin(at, h, v,
                 t -> Returns.isCopperChest(t) || FurnaceFeeder.isFurnace(t) || HomeFinder.isDestination(t))) {
-            if (isWorkPlace(state.getBlock())) {
+            if (isWorkPlace(state.getBlock()) && plugin.claims().sameClaim(at, state.getLocation())) {
                 return state.getBlock();
             }
         }
@@ -339,6 +378,17 @@ final class GolemRescue {
         World world = plugin.getServer().getWorld(walk.home().world());
         if (world == null || !world.equals(at.getWorld())) {
             golem.getPathfinder().stopPathfinding();
+            return true;
+        }
+        Home home = walk.home();
+        if (world.isChunkLoaded(home.x() >> 4, home.z() >> 4)
+                && !isWorkPlace(world.getBlockAt(home.x(), home.y(), home.z()))) {
+            // Its home was broken (or its sign taken down) mid-walk: nothing to walk back to, and
+            // carrying on would end in a false "can't find a way back". Forget it, as check() does;
+            // the next check looks for work again.
+            golem.getPathfinder().stopPathfinding();
+            clearHome(golem);
+            trouble.remove(golem.getUniqueId());
             return true;
         }
         if (inRange(at, walk.home()) && workPlaceInRange(golem)) {
@@ -376,14 +426,17 @@ final class GolemRescue {
         if (plugin.lostGolemTeleportHome() && owner != null) {
             // Only for owners allowed to have their golems teleported (LuckPerms for offline owners).
             plugin.claims().hasPermission(owner, TELEPORT_PERMISSION, allowed -> {
-                if (allowed && golem.isValid() && plugin.manages(golem)) {
-                    Location from = golem.getLocation();
-                    PluginPaths.teleport(golem, target(world, home));
+                // The answer may come ticks later (LuckPerms), so look at the golem again: one put on
+                // a lead or in a boat meanwhile is left where it is, as check() would.
+                Location to = allowed ? teleportTarget(world, home) : null;
+                Location from = golem.getLocation();
+                if (to != null && golem.isValid() && plugin.manages(golem) && !golem.isLeashed()
+                        && !golem.isInsideVehicle() && PluginPaths.teleport(golem, to)) {
                     trouble.remove(id);
                     plugin.alerts().send("lost:" + id, homeAt, name + " " + what + "; teleported it back (from "
                             + Alerts.at(from) + ").");
                 } else {
-                    alertOnly(golem, id, homeAt, name, what);
+                    alertOnly(golem, id, homeAt, name, what); // not teleported (or it failed): just tell
                 }
             });
             return;
@@ -399,10 +452,23 @@ final class GolemRescue {
     /** Lost golems in this player's claims may be teleported home (with lost-golem-teleport-home on). */
     static final String TELEPORT_PERMISSION = "coppergolemclerk.teleport";
 
-    /** Where to stand at home: beside the chest if there's room, else on it. */
+    /** Where to walk to at home: beside the chest if there's room, else on it (the pathfinder gets close). */
     private static Location target(World world, Home home) {
         Reach.Spot spot = Reach.spotFor(world, Set.of(new HomeFinder.Pos(home.x(), home.y(), home.z())));
         return spot != null ? spot.target() : new Location(world, home.x() + 0.5, home.y() + 1, home.z() + 0.5);
+    }
+
+    /**
+     * Where to teleport a golem home to: beside the chest if there's room, else on top of it if
+     * that's open (not into, say, a hopper on a furnace), else null: no teleport.
+     */
+    private static Location teleportTarget(World world, Home home) {
+        Reach.Spot spot = Reach.spotFor(world, Set.of(new HomeFinder.Pos(home.x(), home.y(), home.z())));
+        if (spot != null) {
+            return spot.target();
+        }
+        Block above = world.getBlockAt(home.x(), home.y() + 1, home.z());
+        return GolemTraffic.canStandIn(above) ? new Location(world, home.x() + 0.5, home.y() + 1, home.z() + 0.5) : null;
     }
 
     private static boolean canReach(CopperGolem golem, Block chest) {

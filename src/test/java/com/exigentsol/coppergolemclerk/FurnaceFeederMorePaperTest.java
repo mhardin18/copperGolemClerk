@@ -740,6 +740,38 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void fuelIsNotTakenWhenTheFurnaceCantBeReached() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        golem.reachable = false; // no path from the [Fuel] chest to the furnace
+        step();
+        assertNull(kind());
+        assertTrue(hand().isEmpty(), "nothing taken: it would only end up in [Overflow]");
+        assertEquals(30, count(inv(fuel), Material.COAL));
+    }
+
+    @Test
+    void fuelPutThatTimesOutGoesBackToTheFuelChest() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        step();
+        assertEquals(FurnaceFeeder.Kind.FUEL_PUT, kind());
+        assertEquals(4, hand().getAmount());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind(), "back to [Fuel], not sorted into [Overflow]");
+        step();
+        assertTrue(hand().isEmpty());
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertEquals(0, count(inv(overflow), Material.COAL));
+    }
+
+    @Test
     void fuelPutWithNoFuelChestRoomLeavesItToSorting() {
         inv(supply).clear();
         inv(fuel).addItem(item(Material.COAL, 30));
@@ -1158,6 +1190,32 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         step();
         assertEquals(Material.CAULDRON, at(12, 8).getType());
         assertEquals(Material.LAVA_BUCKET, hand().getType());
+    }
+
+    @Test
+    void unreachableLavaCauldronIsSkippedSoFuelStillComes() {
+        inv(supply).clear();
+        Block cauldron = world.getBlockAt(8, FLOOR, 8);
+        cauldron.setType(Material.LAVA_CAULDRON);
+        inv(fuel).addItem(item(Material.BUCKET, 1));
+        CauldronIndex.clear();
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.BUCKET_FETCH, kind());
+        step();
+        assertEquals(FurnaceFeeder.Kind.BUCKET_FILL, kind());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertNull(kind(), "couldn't get to the cauldron");
+        // The bucket goes back into [Fuel] (sorted to where it came from); the furnace now needs fuel.
+        golem.getEquipment().setItemInMainHand(null);
+        inv(fuel).addItem(item(Material.BUCKET, 1));
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        // A golem already holding a bucket still plans to fill it there (it waits and walks again:
+        // a path is often blocked only for a moment); only fetching one for it is skipped.
+        assertEquals(FurnaceFeeder.Refill.FILL, feeder.refillPlan(golem, 1));
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind(), "the cauldron is skipped for a while: fuel comes first");
     }
 
     @Test

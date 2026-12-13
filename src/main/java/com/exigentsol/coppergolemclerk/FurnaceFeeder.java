@@ -605,7 +605,7 @@ final class FurnaceFeeder {
         for (Furnace furnace : furnaces) {
             ItemStack fuel = furnace.getInventory().getFuel();
             if (!isEmpty(fuel) && fuel.getType() == Material.BUCKET
-                    && (lavaCauldron(golem) != null || hasHome(golem, fuel)
+                    && (lavaCauldron(golem, now) != null || hasHome(golem, fuel)
                         || (dripCauldron(golem) != null && fuelStore(golem, fuel) != null))
                     && !takenByOther(id, HomeFinder.Pos.of(furnace.getBlock()), Kind.BUCKET_TAKE)
                     && start(golem, Kind.BUCKET_TAKE, furnace.getBlock(), null, Material.BUCKET, null, now)) {
@@ -614,7 +614,7 @@ final class FurnaceFeeder {
         }
         // 2b. An empty bucket waiting in a [Fuel] container and a lava cauldron full again: go and fill it.
         // The cauldron first: looking for the bucket reads every container in range.
-        Block full = lavaCauldron(golem);
+        Block full = lavaCauldron(golem, now);
         if (full != null) {
             Block bucketSource = fuelSource(golem, golem.getLocation(), Seats.riding(golem), Material.BUCKET);
             if (bucketSource != null && claimAllows(golem, full)
@@ -929,7 +929,23 @@ final class FurnaceFeeder {
         return null;
     }
 
-    /** The nearest lava cauldron around the golem, or null. */
+    /**
+     * The nearest lava cauldron around the golem that it hasn't just failed to reach (noPath,
+     * giveUp), or null: for fetching an empty bucket to fill there (upkeep steps 2 and 2b).
+     * Skipping those matters: otherwise a golem fetched an empty bucket from
+     * [Fuel], failed to reach the cauldron, put the bucket back and did it all again every few
+     * seconds, and upkeep never got past step 2b to fuel, supply or take-out.
+     */
+    private Block lavaCauldron(CopperGolem golem, long now) {
+        UUID id = golem.getUniqueId();
+        return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON && !gaveUpOn(id, HomeFinder.Pos.of(b), now));
+    }
+
+    /**
+     * The nearest lava cauldron around the golem, or null, whether or not it just failed to reach
+     * it: for a golem already holding an empty bucket, which waits and tries the walk again (its
+     * path is often only blocked for a moment). Only fetching a bucket (above) skips those.
+     */
     private static Block lavaCauldron(Entity golem) {
         return nearestCauldron(golem, b -> b.getType() == Material.LAVA_CAULDRON);
     }
@@ -1116,6 +1132,9 @@ final class FurnaceFeeder {
             if (job.kind() == Kind.FEED && job.stops().size() > 1) {
                 return startFeed(golem, job.type(), job.stops().subList(1, job.stops().size()), now);
             }
+            if (job.kind() == Kind.FUEL_PUT) {
+                return returnFuel(golem, held, now); // back to [Fuel], not sorted into [Overflow]
+            }
             return false;
         }
         PluginPaths.moveTo(golem, job.walk()); // vanilla AI may have redirected it
@@ -1291,9 +1310,16 @@ final class FurnaceFeeder {
             homes.forget(golem);
             return false;
         }
-        // Fuel is never sorted into a [Fuel] container, so without this it would end up in [Overflow].
-        Block store = fuelStore(golem, left);
-        return store != null && start(golem, Kind.FUEL_STORE, store, null, left.getType(), null, now);
+        return returnFuel(golem, left, now);
+    }
+
+    /**
+     * Take fuel the golem couldn't put in a furnace back to a [Fuel] container. Fuel is never
+     * sorted into a [Fuel] container, so without this it would end up in [Overflow].
+     */
+    private boolean returnFuel(CopperGolem golem, ItemStack held, long now) {
+        Block store = fuelStore(golem, held);
+        return store != null && start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now);
     }
 
     /** Take what the furnace made (up to carry-amount); the golem then sorts it like any pickup. */
@@ -1303,7 +1329,7 @@ final class FurnaceFeeder {
         if (isEmpty(result) || collectedByHopper(furnace.getBlock())) {
             return; // a hopper may have been put under it while the golem was on its way
         }
-        int take = Math.min(result.getAmount(), GolemCarry.amountFor(result.getType(), plugin.carryAmount()));
+        int take = Math.min(result.getAmount(), GolemCarry.amountFor(result, plugin.carryAmount()));
         plugin.rescue().noteHome(golem, furnace.getBlock()); // the furnace it works from is its home now
         ItemStack taken = result.clone();
         taken.setAmount(take);
@@ -1339,6 +1365,11 @@ final class FurnaceFeeder {
         if (want <= 0) {
             return false; // enough fuel there now
         }
+        if (spotFor(golem, dest) == null) {
+            // No way from here to the furnace: taking the fuel would only send it to [Overflow].
+            noPath(golem, dest, now);
+            return false;
+        }
         ItemStack taken = takeOut(container.getInventory(), job.type(), want);
         if (taken == null) {
             return false;
@@ -1349,7 +1380,8 @@ final class FurnaceFeeder {
         hand(golem, taken);
         // If it can't be delivered after all, it's sorted like any pickup and returns here.
         homes.startSearch(golem, taken.getType(), sourceBlock);
-        return start(golem, Kind.FUEL_PUT, dest, job.furnace(), job.type(), null, now);
+        return start(golem, Kind.FUEL_PUT, dest, job.furnace(), job.type(), null, now)
+                || returnFuel(golem, taken, now);
     }
 
     /** At a [Furnace Supply]: take up to a load of the item, then take it to the furnaces that want it. */
@@ -1370,7 +1402,7 @@ final class FurnaceFeeder {
         sample.setAmount(1);
         List<HomeFinder.Pos> stops = feedStops(golem, sample, now);
         int room = roomIn(golem.getWorld(), stops, sample);
-        int want = Math.min(room, GolemCarry.amountFor(job.type(), plugin.carryAmount()));
+        int want = Math.min(room, GolemCarry.amountFor(sample, plugin.carryAmount()));
         if (want <= 0) {
             return false; // no furnace has room now: leave it in the supply
         }

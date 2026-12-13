@@ -175,10 +175,20 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getPluginManager().registerEvents(chestVisits, this);
         gestures = new GolemGestures(this);
         getServer().getPluginManager().registerEvents(gestures, this);
+        // The plugin enables after the worlds load, so golems already loaded (forceloaded chunks,
+        // or after /reload) fired their add event before the listeners above existed: one left
+        // paused mid-sidestep or mid-gesture by a crash would stay frozen. Release those now.
+        for (World world : getServer().getWorlds()) {
+            for (org.bukkit.entity.CopperGolem golem : world.getEntitiesByClass(org.bukkit.entity.CopperGolem.class)) {
+                traffic.releaseIfLeftPaused(golem);
+                gestures.releaseIfLeftPaused(golem);
+            }
+        }
         greetings = new GolemGreetings(this, listener.fetcher(), listener.returns(), traffic, chestVisits);
         getServer().getScheduler().runTaskTimer(this, greetings::tick, 10, 10);
         cushions = new GolemCushions(this, greetings);
         getServer().getScheduler().runTaskTimer(this, cushions::tick, 10, 10); // after greetings: they come first
+        getServer().getPluginManager().registerEvents(cushions, this);
         paths = new GolemPaths(this);
         getServer().getPluginManager().registerEvents(paths, this);
         paths.setSearchDistance(searchDistance);
@@ -244,12 +254,19 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         File config = new File(getDataFolder(), "config.yml");
         File backup = null;
         try {
-            String raw = config.isFile() ? java.nio.file.Files.readString(config.toPath()) : "";
+            Text read = config.isFile() ? readText(config.toPath()) : new Text("", true);
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             if (!GroupsFile.hasGroups(current)) {
                 java.nio.file.Files.createDirectories(getDataFolder().toPath());
-                writeAtomically(file, shippedGroupsText());
+                DataFiles.writeAtomically(file, shippedGroupsText());
+                return;
+            }
+            if (!read.utf8()) {
+                getLogger().warning(notUtf8("config.yml") + ", so its item groups weren't moved to " + GROUPS_FILE
+                        + ": rewriting it could garble those characters. Save it as UTF-8, then /cgc reload."
+                        + " The groups in config.yml are used.");
                 return;
             }
             try {
@@ -266,7 +283,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             backup = backupFile("config");
             java.nio.file.Files.copy(config.toPath(), backup.toPath());
             // groups.yml first: if config.yml can't be written after it, the groups are in both, never in neither.
-            writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
+            DataFiles.writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
             File written = backup;
             backup = null; // groups.yml has them now: keep the backup
             // config.yml in place, as the settings upgrade does: that keeps its owner (the rename above
@@ -284,55 +301,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     + " (" + e.getClass().getSimpleName() + ": " + e.getMessage() + "); "
                     + (moved ? GROUPS_FILE + " has them, and the copy left in config.yml is ignored."
                        : "the groups in config.yml, or the built-in ones, are used."));
-        }
-    }
-
-    /**
-     * Write a file through a temporary one renamed over it, so a crash never leaves it cut short.
-     * The temporary file is made the ordinary way (the server's umask, not createTempFile's
-     * owner-only 600), and an existing file's permissions and group are copied onto it first, so
-     * a config.yml an admin's account can edit (664, say) stays that way. A new file (groups.yml
-     * on its first start) gets config.yml's permissions and group, so the same account can edit it.
-     */
-    private void writeAtomically(File target, String text) throws IOException {
-        java.nio.file.Path dest = target.toPath();
-        java.nio.file.Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
-        try {
-            java.nio.file.Files.writeString(tmp, text, java.nio.file.StandardOpenOption.CREATE_NEW);
-            java.nio.file.Path config = dest.resolveSibling("config.yml");
-            if (java.nio.file.Files.exists(dest)) {
-                keepAttributes(dest, tmp);
-            } else if (java.nio.file.Files.isRegularFile(config)) {
-                keepAttributes(config, tmp); // a new groups.yml can be edited by whoever edits config.yml
-            }
-            try {
-                java.nio.file.Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                java.nio.file.Files.move(tmp, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            java.nio.file.Files.deleteIfExists(tmp);
-        }
-    }
-
-    /** Copy a file's POSIX permissions and group (where the system has them and allows it). */
-    static void keepAttributes(java.nio.file.Path from, java.nio.file.Path to) {
-        try {
-            var view = java.nio.file.Files.getFileAttributeView(from, java.nio.file.attribute.PosixFileAttributeView.class);
-            if (view == null) {
-                return; // not a POSIX file system (Windows): nothing to keep
-            }
-            var attrs = view.readAttributes();
-            java.nio.file.Files.setPosixFilePermissions(to, attrs.permissions());
-            try {
-                java.nio.file.Files.getFileAttributeView(to, java.nio.file.attribute.PosixFileAttributeView.class)
-                        .setGroup(attrs.group());
-            } catch (IOException | SecurityException e) {
-                // only a member of the group may give a file to it: the permissions still hold
-            }
-        } catch (IOException | UnsupportedOperationException | SecurityException e) {
-            // keep going with the defaults rather than not saving at all
         }
     }
 
@@ -357,7 +325,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             return;
         }
         try {
-            String raw = java.nio.file.Files.readString(file.toPath());
+            Text read = readText(file.toPath());
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             try {
@@ -367,6 +336,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             ConfigUpgrade.Result result = ConfigUpgrade.explainOnly(current, shippedGroupsText().replace("\r\n", "\n"));
             if (!result.changed() || !java.nio.file.Files.isWritable(file.toPath())) {
+                return;
+            }
+            if (!read.utf8()) {
+                getLogger().warning(notUtf8(GROUPS_FILE) + ", so the explanation above " + String.join(" and ",
+                        result.explained()) + " wasn't brought up to date: rewriting it could garble those characters."
+                        + " Your groups are unchanged.");
                 return;
             }
             File backup = backupFile("groups");
@@ -392,7 +367,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 return;
             }
             String shipped = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
-            String raw = java.nio.file.Files.readString(config.toPath());
+            Text read = readText(config.toPath());
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             try {
@@ -404,8 +380,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             if (!result.changed()) {
                 return;
             }
-            if (!java.nio.file.Files.isWritable(config.toPath())) {
-                getLogger().warning("config.yml can't be written (check its permissions), so it wasn't brought up to date: "
+            boolean writable = java.nio.file.Files.isWritable(config.toPath());
+            if (!writable || !read.utf8()) {
+                getLogger().warning((writable ? notUtf8("config.yml") + " and rewriting it could garble those characters"
+                        : "config.yml can't be written (check its permissions)")
+                        + ", so it wasn't brought up to date: "
                         + (result.added().isEmpty() ? "" : "new settings " + String.join(", ", result.added())
                         + " use their defaults; ") + (result.removed().isEmpty() ? "" : String.join(", ", result.removed())
                         + " are no longer used; ") + "see " + configUrl() + " for what each setting does.");
@@ -435,6 +414,31 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             getLogger().warning("Couldn't bring config.yml up to date (" + e.getClass().getSimpleName() + ": " + e.getMessage()
                     + "); new settings use their defaults. See " + configUrl() + " for what they do.");
         }
+    }
+
+    /** A file's text, and whether it's valid UTF-8 (so it can be written back as it was). */
+    record Text(String text, boolean utf8) {
+    }
+
+    /**
+     * A file's text as YamlConfiguration reads it: UTF-8, with a byte that isn't (an é saved by
+     * an editor using Windows-1252, say) read as \uFFFD instead of failing.
+     */
+    static Text readText(java.nio.file.Path path) throws IOException {
+        byte[] bytes = java.nio.file.Files.readAllBytes(path);
+        try {
+            return new Text(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString(), true);
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return new Text(new String(bytes, StandardCharsets.UTF_8), false);
+        }
+    }
+
+    /**
+     * Why a file that isn't valid UTF-8 isn't rewritten: its odd characters would be saved as
+     * \uFFFD, garbling them for good. The settings in it are still read, as Bukkit reads them.
+     */
+    static String notUtf8(String file) {
+        return file + " isn't saved as UTF-8 (an accented letter saved by an editor using another encoding, say)";
     }
 
     /** This plugin's name before 2.0; its settings lived in plugins/SmartCopperGolems/. */
@@ -514,6 +518,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
      * @return null on success, otherwise a short description of the problem
      */
     String loadSettings() { // package-private: unit tests reload settings
+        return loadSettings(null);
+    }
+
+    /**
+     * loadSettings, held back from the log when held isn't null: what it would log goes into
+     * held instead, for the caller to log (pass each to getLogger().log) or drop. /cgc config
+     * tries a value this way, so a value it puts back never shows in the console as used.
+     */
+    String loadSettings(List<java.util.logging.LogRecord> held) {
         List<String> warnings = new ArrayList<>();
         java.util.logging.Handler catcher = new java.util.logging.Handler() {
             @Override
@@ -532,6 +545,18 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
         };
         getLogger().addHandler(catcher);
+        java.util.logging.Filter filter = getLogger().getFilter();
+        if (held != null) {
+            Thread reloading = Thread.currentThread();
+            getLogger().setFilter(record -> { // before any handler: the console's and the catcher alike
+                if (Thread.currentThread() != reloading) {
+                    return filter == null || filter.isLoggable(record); // another thread's line (an update check, say): not ours to hold
+                }
+                held.add(record);
+                catcher.publish(record);
+                return false;
+            });
+        }
         try {
             String problem = readSettings();
             if (problem == null) {
@@ -539,6 +564,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             return problem;
         } finally {
+            if (held != null) {
+                getLogger().setFilter(filter);
+            }
             getLogger().removeHandler(catcher);
         }
     }
@@ -689,20 +717,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         overflowBeforeEmpty = config.getBoolean("overflow-before-empty", true);
         returnUnsortableItems = config.getBoolean("return-unsortable-items", true);
         fetchFromOverflow = config.getBoolean("fetch-from-overflow", true);
-        int fetchers = config.getInt("fetchers-per-overflow-chest", 4);
+        long fetchers = wholeSetting(config, "fetchers-per-overflow-chest", 4);
         if (fetchers < 0) {
             getLogger().warning("fetchers-per-overflow-chest must be 0 (no limit) or more (it's " + fetchers + "); using 4.");
             fetchers = 4;
         }
-        fetchersPerOverflowChest = fetchers == 0 ? Integer.MAX_VALUE : fetchers; // 0 = no limit
+        fetchersPerOverflowChest = fetchers == 0 ? Integer.MAX_VALUE : atMostInt(fetchers); // 0 = no limit
         overflowFetchMin = rangeSetting(config, "overflow-fetch-min", 8, 1, 64);
         overflowFetchWaitSeconds = rangeSetting(config, "overflow-fetch-wait-seconds", 120, 0, 3600);
-        carryAmount = config.getInt("carry-amount", GolemCarry.VANILLA);
-        if (carryAmount < 1 || carryAmount > 64) {
-            getLogger().warning("carry-amount must be 1 to 64 (it's " + carryAmount + "); using "
-                    + Math.max(1, Math.min(64, carryAmount)) + ".");
-            carryAmount = Math.max(1, Math.min(64, carryAmount));
-        }
+        carryAmount = rangeSetting(config, "carry-amount", GolemCarry.VANILLA, 1, 64);
         findEnabled = config.getBoolean("find-enabled", true);
         maxGolemsPerClaim = rangeSetting(config, "max-golems-per-claim", 0, 0, 100_000);
         claimBlocksPerExtraGolem = rangeSetting(config, "claim-blocks-per-extra-golem", 0, 0, 10_000_000);
@@ -716,7 +739,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         findMaxRadius = rangeSetting(config, "find-max-radius", 64, 1, 128);
         findHighlightSeconds = rangeSetting(config, "find-highlight-seconds", 10, 0, 120);
         findHighlightCount = rangeSetting(config, "find-highlight-count", 5, 0, 30);
-        homelessRetryMillis = Math.max(1, config.getInt("homeless-retry-minutes", 5)) * 60_000L;
+        long homelessRetry = wholeSetting(config, "homeless-retry-minutes", 5);
+        if (homelessRetry < 1) {
+            getLogger().warning("homeless-retry-minutes must be 1 or more (it's " + homelessRetry + "); using 1.");
+            homelessRetry = 1;
+        }
+        homelessRetryMillis = atMostInt(homelessRetry) * 60_000L;
         if (listener != null) {
             listener.clearHomeless();
         }
@@ -758,19 +786,20 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         statusLabels = config.getBoolean("status-labels", true);
         statusLabelsEverywhere = config.getBoolean("status-labels-everywhere", false); // not in config.yml: for tests
         greetOtherGolems = config.getBoolean("greet-other-golems", true);
-        greetCooldownMillis = (long) (Math.max(0.1, config.getDouble("greet-cooldown-minutes", 5)) * 60_000L);
+        greetCooldownMillis = minutesSetting(config, "greet-cooldown-minutes", 5);
         sitOnCushions = config.getBoolean("sit-on-cushions", true);
         rescueLostGolems = config.getBoolean("rescue-lost-golems", true);
         lostGolemTeleportHome = config.getBoolean("lost-golem-teleport-home", false);
         fullChestAlerts = config.getBoolean("full-chest-alerts", true);
         joinSummary = config.getBoolean("join-summary", true);
-        overflowAlertPercent = Math.clamp(config.getInt("overflow-alert-percent", 90), 0, 100);
-        farDeliveryAlerts = config.getInt("far-delivery-alerts", 24);
-        if (farDeliveryAlerts < 0) {
-            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farDeliveryAlerts + "); using 24.");
-            farDeliveryAlerts = 24;
+        overflowAlertPercent = rangeSetting(config, "overflow-alert-percent", 90, 0, 100);
+        long farAlerts = wholeSetting(config, "far-delivery-alerts", 24);
+        if (farAlerts < 0) {
+            getLogger().warning("far-delivery-alerts must be 0 or more (it's " + farAlerts + "); using 24.");
+            farAlerts = 24;
         }
-        alertCooldownMillis = (long) (Math.max(0.1, config.getDouble("alert-cooldown-minutes", 30)) * 60_000L);
+        farDeliveryAlerts = atMostInt(farAlerts);
+        alertCooldownMillis = minutesSetting(config, "alert-cooldown-minutes", 30);
         if (alerts != null) {
             alerts.clearCooldowns();
         }
@@ -781,7 +810,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             updates.configure(updateCheck, updateCheckUrl);
         }
         Set<String> off = new HashSet<>();
-        for (String name : config.getStringList("disabled-worlds")) {
+        for (String name : stringList(config, "disabled-worlds")) {
             off.add(name.trim().toLowerCase(Locale.ROOT));
             if (getServer().getWorld(name.trim()) == null) {
                 getLogger().warning("disabled-worlds: no world named '" + name.trim() + "' (yet); check the spelling.");
@@ -985,6 +1014,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     }
 
     /** GriefPrevention claims and LuckPerms permissions. */
+    RouteReport routeReport() {
+        return routeReport;
+    }
+
     Claims claims() {
         return claims;
     }
@@ -1035,11 +1068,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     /** furnace-fuel: fuels in order of preference (unknown names and non-fuels are warned about). */
     private List<Material> fuelSetting(YamlConfiguration config) {
-        if (!config.isList("furnace-fuel")) {
+        if (!config.isList("furnace-fuel") && !config.isString("furnace-fuel")) {
             return FurnaceFeeder.defaultFuel();
         }
         java.util.LinkedHashSet<Material> fuel = new java.util.LinkedHashSet<>();
-        for (String raw : config.getStringList("furnace-fuel")) {
+        for (String raw : stringList(config, "furnace-fuel")) {
             Material m = Material.matchMaterial(raw.trim().replace(' ', '_'));
             if (m == null || !m.isItem()) {
                 getLogger().warning("furnace-fuel: '" + raw + "' isn't an item; ignored.");
@@ -1052,21 +1085,62 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return List.copyOf(fuel);
     }
 
+    /** A list setting; one value without brackets (disabled-worlds: world_nether) is a list of one. */
+    static List<String> stringList(ConfigurationSection config, String key) {
+        return config.isString(key) ? List.of(config.getString(key)) : config.getStringList(key);
+    }
+
+    /**
+     * A whole-number setting as written. getInt would cut a number too big for an int down to its
+     * last 32 bits (4294967328 becomes 32), so a big number stays big here; one too big even for a
+     * long counts as the biggest long.
+     */
+    static long wholeSetting(ConfigurationSection config, String key, int def) {
+        Object value = config.get(key);
+        if (value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
+            return ((Number) value).longValue();
+        }
+        if (value instanceof Number n) {
+            return (long) n.doubleValue(); // BigInteger or a decimal: saturates instead of wrapping around
+        }
+        return config.getInt(key, def);
+    }
+
+    /** A count with no upper limit, as an int: past the biggest int, nothing changes anyway. */
+    private static int atMostInt(long value) {
+        return (int) Math.min(value, Integer.MAX_VALUE);
+    }
+
     /** A whole-number setting kept within min..max; out-of-range values are warned about and clamped. */
     private int rangeSetting(YamlConfiguration config, String key, int def, int min, int max) {
-        int value = config.getInt(key, def);
+        long value = wholeSetting(config, key, def);
         if (value < min || value > max) {
             int used = Math.clamp(value, min, max);
             getLogger().warning(key + " must be " + min + " to " + max + " (it's " + value + "); using " + used + ".");
             return used;
         }
-        return value;
+        return (int) value;
+    }
+
+    /** A cooldown in minutes, 0.1 or more (decimals allowed), in milliseconds; less is warned about. */
+    private long minutesSetting(YamlConfiguration config, String key, double def) {
+        double minutes = config.getDouble(key, def);
+        if (!(minutes >= 0.1)) {
+            getLogger().warning(key + " must be 0.1 or more (it's " + plain(minutes) + "); using 0.1.");
+            minutes = 0.1;
+        }
+        return (long) (minutes * 60_000L);
+    }
+
+    /** A number as typed: 0, 0.05, 1000 (not 0.0 or 1.0E3). */
+    static String plain(double d) {
+        return Double.isFinite(d) ? java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString() : String.valueOf(d);
     }
 
     /** destination-containers: chest, trapped_chest, barrel, shulker_box (every colour). */
     private Set<Material> destinationSetting(YamlConfiguration config) {
-        List<String> names = config.isList("destination-containers") ? config.getStringList("destination-containers")
-                : List.of("chest", "trapped_chest");
+        List<String> names = config.isList("destination-containers") || config.isString("destination-containers")
+                ? stringList(config, "destination-containers") : List.of("chest", "trapped_chest");
         Set<Material> types = java.util.EnumSet.noneOf(Material.class);
         for (String raw : names) {
             String name = raw.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "").replace(' ', '_');
@@ -1087,7 +1161,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     /** A reach setting in chest rows, kept within what golems can do (2, vanilla, up to Reach.MAX). */
     private int reachSetting(YamlConfiguration config, String key) {
-        int value = config.getInt(key, Reach.VANILLA);
+        long value = wholeSetting(config, key, Reach.VANILLA);
         if (value < Reach.VANILLA || value > Reach.MAX) {
             getLogger().warning(key + " must be " + Reach.VANILLA + " to " + Reach.MAX + " (chest rows); using "
                     + Math.clamp(value, Reach.VANILLA, Reach.MAX) + ".");
@@ -1251,6 +1325,20 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return debug;
     }
 
+    /**
+     * The world a sender is in, for coordinates given without one: a player's or entity's own
+     * world, a command block's world, else the first world (the console).
+     */
+    static World worldOf(CommandSender sender, org.bukkit.Server server) {
+        if (sender instanceof org.bukkit.entity.Entity e) {
+            return e.getWorld();
+        }
+        if (sender instanceof org.bukkit.command.BlockCommandSender b) {
+            return b.getBlock().getWorld();
+        }
+        return server.getWorlds().getFirst();
+    }
+
     /** The permission a player needs for a subcommand (admins may use them all); null = anyone who can use /cgc. */
     private static String permissionFor(String sub) {
         return switch (sub) {
@@ -1309,7 +1397,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             if (!admin && args.length > 2 && !sub.equals("find") && !sub.equals("help")) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
-            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && RadiusArgs.isInt(args[1]))) {
+            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && args[1].matches("-?\\d+"))) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
             switch (sub) {
@@ -1397,7 +1485,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                         sender.sendMessage(Component.text("Hold an item, or name one: /cgc route <item>.", NamedTextColor.YELLOW));
                         return;
                     }
-                    routeReport.report(player, target, item);
+                    routeReport.report(player, target, item, b -> claims.seesInto(player, b));
                 }
                 case "label" -> {
                     Block at = blockArg(sender, args);
@@ -1453,7 +1541,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     org.bukkit.Location spot = null;
                     if (parsed.hasPosition()) {
                         World world = parsed.world() != null ? getServer().getWorld(parsed.world())
-                                : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                                : senderWorld(sender);
                         if (world == null) {
                             throw new IllegalArgumentException("No world named '" + parsed.world() + "'.");
                         }
@@ -1486,7 +1574,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             org.bukkit.Location around = null;
             if (parsed.hasPosition()) {
                 World world = parsed.world() != null ? getServer().getWorld(parsed.world())
-                        : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                        : senderWorld(sender);
                 if (world == null) {
                     throw new IllegalArgumentException("No world named '" + parsed.world() + "'.");
                 }
@@ -1519,10 +1607,14 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         /** An item named on the command line (case doesn't matter), or an error saying so. */
         private Material routeItem(String name) {
             Material m = Material.matchMaterial(name);
-            if (m == null || m.isLegacy() || !m.isItem()) {
+            if (m == null || m.isLegacy() || !m.isItem() || m.isAir()) {
                 throw new IllegalArgumentException("No item named '" + name + "'.");
             }
             return m;
+        }
+
+        private World senderWorld(CommandSender sender) {
+            return worldOf(sender, getServer());
         }
 
         private Block blockArg(CommandSender sender, String[] args) {
@@ -1538,7 +1630,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 throw new IllegalArgumentException("Give whole-number coordinates: <x> <y> <z> [world]");
             }
             World world = args.length > 4 ? getServer().getWorld(args[4])
-                    : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                    : senderWorld(sender);
             if (world == null) {
                 throw new IllegalArgumentException("No world named '" + args[4] + "'.");
             }

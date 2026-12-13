@@ -172,8 +172,7 @@ class HomeFinderMorePaperTest extends PaperTest {
         Block locked = chest(4, 0);
         sign(locked, "[logs]");
         org.bukkit.block.BlockState state = locked.getState();
-        ((org.bukkit.block.Lockable) state).setLock("key");
-        state.update(true);
+        lock(state);
         ScriptGolem g = golemAt(0, 0, item(LOG, 4));
         assertTrue(HomeFinder.isLocked(locked.getState(false)));
         assertTrue(homes().homesFor(g, item(LOG, 4)).matching().isEmpty());

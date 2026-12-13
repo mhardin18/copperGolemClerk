@@ -106,7 +106,6 @@ class RadiusArgsMoreTest {
     void aBadRadiusAfterAWorldIsAnError() {
         assertThrows(IllegalArgumentException.class, () -> find("torch 1 2 3 world -4"));
         assertThrows(IllegalArgumentException.class, () -> find("torch 1 2 3 world 0"));
-        assertThrows(IllegalArgumentException.class, () -> find("torch 1 2 3 world 99999999999"));
     }
 
     @Test
@@ -129,6 +128,9 @@ class RadiusArgsMoreTest {
     void aHugeFindRadiusIsCappedAfterAWorld() {
         assertEquals(RadiusArgs.MAX_RADIUS, find("torch 1 2 3 world 2147483647").radius());
         assertEquals(RadiusArgs.MAX_RADIUS, find("torch 1 2 3 2147483647").radius());
+        // too big even for an int: the same as any radius over the cap, not "must be a whole number"
+        assertEquals(RadiusArgs.MAX_RADIUS, find("torch 1 2 3 world 99999999999").radius());
+        assertEquals(RadiusArgs.MAX_RADIUS, golems("1 2 3 world 99999999999").radius());
     }
 
     @Test

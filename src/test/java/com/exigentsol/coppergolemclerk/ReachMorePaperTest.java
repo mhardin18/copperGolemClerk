@@ -85,6 +85,16 @@ class ReachMorePaperTest extends PaperTest {
         g.getEquipment().setItemInMainHand(item(type, amount));
     }
 
+    @Test
+    void spotsInAnUnloadedChunkAreNotReadOrCounted() {
+        Block c = container(-1, FLOOR + 3, 0, Material.CHEST); // on the west edge of chunk 0,0's neighbour
+        world.unloadChunk(0, 0, false);
+        List<Reach.Spot> spots = Reach.spotsFor(world, halves(c));
+        assertFalse(world.isChunkLoaded(0, 0), "reading the spot east of the chest would load its chunk");
+        assertFalse(spots.isEmpty(), "the other sides still count");
+        assertTrue(spots.stream().allMatch(s -> s.feet().getX() < 0), spots.toString());
+    }
+
     // ---- ReachDelivery.start
 
     @Test
@@ -168,6 +178,24 @@ class ReachMorePaperTest extends PaperTest {
         assertTrue(g.getEquipment().getItemInMainHand().isEmpty());
         assertEquals(5, inv(c).getItem(0).getAmount());
         assertTrue(logged("put 5 DIRT into CHEST at 3,67,0 (above vanilla's reach)"), log.toString());
+    }
+
+    @Test
+    void noDeliveryThroughTheBlockUnderTheChest() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        c.getRelative(0, -1, 0).setType(Material.STONE); // the chest sits on a block, open below that
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 5);
+        reach().start(g, halves(c), Material.DIRT);
+        g.teleport(new Location(world, 3.5, FLOOR, 0.5)); // right under it: close, but a block in the way
+        reach().tick();
+        assertTrue(reach().isDelivering(g.getUniqueId()), "not at the chest from under its floor");
+        assertEquals(5, g.getEquipment().getItemInMainHand().getAmount());
+        g.teleport(spotBeside(c));
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(5, inv(c).getItem(0).getAmount());
     }
 
     @Test
@@ -358,6 +386,20 @@ class ReachMorePaperTest extends PaperTest {
         reach().tick();
         assertFalse(reach().isDelivering(g.getUniqueId()));
         assertEquals(3, g.getEquipment().getItemInMainHand().getAmount());
+    }
+
+    @Test
+    void noLongerManagedGolemStopsWalking() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        int stops = g.stops;
+        setVanilla(g, true); // as for a golem over max-golems-per-claim: no modeChanged call stops it
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(stops + 1, g.stops, "not left walking to a chest vanilla can't open");
     }
 
     @Test

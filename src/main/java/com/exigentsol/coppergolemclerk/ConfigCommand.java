@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.LogRecord;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -27,6 +28,8 @@ final class ConfigCommand {
 
     /** Settings whose warning doesn't mean the value was refused (a world that doesn't exist yet). */
     private static final Set<String> KEPT_WITH_WARNING = Set.of("disabled-worlds");
+    /** Settings read as decimals (getDouble), though their defaults are whole numbers. */
+    static final Set<String> DECIMAL = Set.of("greet-cooldown-minutes", "alert-cooldown-minutes");
     /** What a value may contain: enough for every setting, and nothing YAML would read differently. */
     private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_:#*.\\-/]+");
     private static final Pattern TRAILING_COMMENT = Pattern.compile("^(.*?)(\\s+#.*)?$");
@@ -60,7 +63,9 @@ final class ConfigCommand {
                     + (near == null ? "." : "; did you mean " + near + "?"));
         }
         String raw = String.join(" ", List.of(args).subList(2, args.length)).trim();
-        String value = raw.equalsIgnoreCase("default") ? yaml(shipped.get(key)) : yamlValue(shipped.get(key), raw);
+        Object def = shipped.get(key);
+        Object type = DECIMAL.contains(key) && def instanceof Number n ? (Object) n.doubleValue() : def;
+        String value = raw.equalsIgnoreCase("default") ? yaml(def) : yamlValue(type, raw);
         set(sender, key, value);
     }
 
@@ -68,7 +73,13 @@ final class ConfigCommand {
         File file = new File(plugin.getDataFolder(), "config.yml");
         String before;
         try {
-            before = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            CopperGolemClerk.Text read = CopperGolemClerk.readText(file.toPath());
+            if (!read.utf8()) {
+                throw new IllegalArgumentException(CopperGolemClerk.notUtf8("config.yml") + ", so it was left alone:"
+                        + " rewriting it could garble those characters. Save it as UTF-8, or change " + key
+                        + " there by hand and /cgc reload.");
+            }
+            before = read.text();
             new YamlConfiguration().loadFromString(before);
         } catch (IOException e) {
             throw new IllegalArgumentException("config.yml couldn't be read (" + e.getMessage() + ").");
@@ -88,17 +99,25 @@ final class ConfigCommand {
                     + " wasn't changed.");
         }
         write(file, after);
-        String problem = plugin.loadSettings();
+        List<LogRecord> held = new ArrayList<>(); // logged only if the value is kept
+        String problem = plugin.loadSettings(held);
         List<String> warnings = problem != null ? List.of(problem) : warningsFor(key);
         if (problem != null || (!warnings.isEmpty() && !KEPT_WITH_WARNING.contains(key))) {
             write(file, before);
-            plugin.loadSettings();
+            plugin.loadSettings(new ArrayList<>()); // back as it was: nothing new to log
             String stays = old != null ? old : SettingsReport.text(plugin.shippedConfig().get(key));
             sender.sendMessage(Component.text(key + " wasn't changed (it's still " + stays + "):", NamedTextColor.RED));
+            List<String> reasons = new ArrayList<>();
             for (String w : warnings) {
+                reasons.add(refused(key, w));
                 sender.sendMessage(Component.text("  " + refused(key, w), NamedTextColor.RED));
             }
+            plugin.getLogger().info(sender.getName() + " tried to set " + key + " to " + value + " with /cgc config; "
+                    + key + " wasn't changed (it's still " + stays + "): " + String.join(" ", reasons));
             return;
+        }
+        for (LogRecord r : held) {
+            plugin.getLogger().log(r);
         }
         String was = old == null ? "not in config.yml" : "was " + old;
         sender.sendMessage(Component.text("Set " + key + " to " + SettingsReport.text(parse(value)) + " (" + was
@@ -165,10 +184,14 @@ final class ConfigCommand {
         }
         if (def instanceof Number) {
             try {
-                return Double.toString(Double.parseDouble(raw));
+                double d = Double.parseDouble(raw);
+                if (Double.isFinite(d)) {
+                    return CopperGolemClerk.plain(d); // 0.5, 1000; never 1.0E3
+                }
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Use a number, not '" + raw + "'.");
+                // said below
             }
+            throw new IllegalArgumentException("Use a number, not '" + raw + "'.");
         }
         if (def instanceof List<?>) {
             String inner = raw.startsWith("[") && raw.endsWith("]") ? raw.substring(1, raw.length() - 1) : raw;
@@ -185,11 +208,19 @@ final class ConfigCommand {
     }
 
     private static String word(String s) {
+        if (s.equals("null") || s.equals("Null") || s.equals("NULL")) {
+            throw new IllegalArgumentException("'" + s + "' would be read as no value at all; use default to put the"
+                    + " default back.");
+        }
         if (!WORD.matcher(s).matches()) {
             throw new IllegalArgumentException("'" + s + "' can't be set from here (only letters, digits and _ : # * . - /);"
                     + " edit config.yml instead, then /cgc reload.");
         }
-        return s;
+        // YAML would read some of these as something else: #... as a comment (so no value at all),
+        // *... as an alias, - and : as syntax, yes/no/on/off as true/false. Quoted, they stay text.
+        boolean special = "#*-:".indexOf(s.charAt(0)) >= 0 || s.endsWith(":")
+                || s.matches("(?i)true|false|yes|no|on|off|y|n|~");
+        return special ? "'" + s + "'" : s; // WORD allows no quote marks, so none to escape
     }
 
     /** A default as YAML text. */

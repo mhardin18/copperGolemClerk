@@ -57,7 +57,7 @@ final class GolemSightings {
         if (!file.isFile()) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = DataFiles.load(file, plugin.getLogger()); // an unreadable file is copied aside first
         for (String key : yaml.getKeys(false)) {
             try {
                 long t = yaml.getLong(key);
@@ -79,7 +79,7 @@ final class GolemSightings {
         YamlConfiguration yaml = new YamlConfiguration();
         lastSeen.forEach((id, t) -> yaml.set(id.toString(), t));
         try {
-            yaml.save(file);
+            DataFiles.writeAtomically(file, yaml.saveToString()); // never left cut short
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Couldn't save " + FILE + ": " + e.getMessage());
