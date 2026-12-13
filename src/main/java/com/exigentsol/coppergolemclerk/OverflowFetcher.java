@@ -466,6 +466,10 @@ final class OverflowFetcher {
                 continue;
             }
             int got = taken == null ? 0 : taken.getAmount();
+            if (taken == null) {
+                // Never more than this stack's own maximum, which honours a max_stack_size component (see GolemCarry.amountFor).
+                want = Math.max(1, Math.min(want, stack.getMaxStackSize()));
+            }
             int take = Math.min(stack.getAmount(), want - got);
             if (taken == null) {
                 taken = stack.clone();

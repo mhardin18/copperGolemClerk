@@ -1319,7 +1319,7 @@ final class FurnaceFeeder {
         if (isEmpty(result) || collectedByHopper(furnace.getBlock())) {
             return; // a hopper may have been put under it while the golem was on its way
         }
-        int take = Math.min(result.getAmount(), GolemCarry.amountFor(result.getType(), plugin.carryAmount()));
+        int take = Math.min(result.getAmount(), GolemCarry.amountFor(result, plugin.carryAmount()));
         plugin.rescue().noteHome(golem, furnace.getBlock()); // the furnace it works from is its home now
         ItemStack taken = result.clone();
         taken.setAmount(take);
@@ -1392,7 +1392,7 @@ final class FurnaceFeeder {
         sample.setAmount(1);
         List<HomeFinder.Pos> stops = feedStops(golem, sample, now);
         int room = roomIn(golem.getWorld(), stops, sample);
-        int want = Math.min(room, GolemCarry.amountFor(job.type(), plugin.carryAmount()));
+        int want = Math.min(room, GolemCarry.amountFor(sample, plugin.carryAmount()));
         if (want <= 0) {
             return false; // no furnace has room now: leave it in the supply
         }

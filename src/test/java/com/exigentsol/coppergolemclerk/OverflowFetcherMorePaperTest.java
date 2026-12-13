@@ -506,6 +506,21 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     }
 
     @Test
+    void takeKeepsToTheStacksOwnMaxStackSize() {
+        org.bukkit.inventory.ItemStack logs = item(Material.OAK_LOG, 6);
+        logs.editMeta(m -> m.setMaxStackSize(6));
+        Block of = overflow(3, 0, logs.clone(), logs.clone(), logs.clone());
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        check();
+        g.teleport(new Location(world, 2.5, FLOOR, 0.5));
+        check();
+        assertEquals(6, g.getEquipment().getItemInMainHand().getAmount(), "one stack of these holds 6, not 16");
+        assertEquals(12, java.util.Arrays.stream(inv(of).getContents())
+                .filter(java.util.Objects::nonNull).mapToInt(org.bukkit.inventory.ItemStack::getAmount).sum());
+    }
+
+    @Test
     void carryAmountSettingLimitsTheTake() {
         Block of = overflow(3, 0, item(Material.OAK_LOG, 40));
         home(-3, 0, "[logs]");
