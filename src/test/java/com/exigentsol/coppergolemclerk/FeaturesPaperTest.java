@@ -80,6 +80,24 @@ class FeaturesPaperTest extends PaperTest {
         assertEquals(1, GolemCarry.amountFor(Material.DIAMOND_PICKAXE, 64));
     }
 
+    static ItemStack maxStack(Material type, int amount, int max) {
+        ItemStack stack = item(type, amount);
+        stack.editMeta(m -> m.setMaxStackSize(max));
+        return stack;
+    }
+
+    @Test
+    void carryAmountKeepsToTheStacksOwnMaxStackSize() {
+        setting("carry-amount", "64");
+        assertEquals(8, GolemCarry.amountFor(maxStack(Material.DIRT, 1, 8), 64), "max_stack_size component");
+        Block copper = copperChest(0, 0, maxStack(Material.DIRT, 8, 8), maxStack(Material.DIRT, 8, 8),
+                maxStack(Material.DIRT, 8, 8));
+        CopperGolem golem = golem(1, 0);
+        inv(copper).removeItem(maxStack(Material.DIRT, 4, 8));
+        pickUp(golem, maxStack(Material.DIRT, 4, 8));
+        assertEquals(8, golem.getEquipment().getItemInMainHand().getAmount(), "a stack of these holds 8, not dirt's 64");
+    }
+
     @Test
     void carryAmountLeavesVanillaGolemsAndTheDefaultAlone() {
         Block copper = copperChest(0, 0, item(Material.BIRCH_LOG, 64));
