@@ -25,7 +25,6 @@ import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -148,12 +147,7 @@ class ParserFuzzPaperTest extends PaperTest {
      * Failures already written up as a @Disabled bug test below: the fuzz test passes with them,
      * and fails on anything new. Remove a key here when its bug is fixed.
      */
-    private static final Set<String> KNOWN = Set.of(
-            "signRule: label matches every item", // bugSeparatorOnlyLabelMatchesEveryItem
-            "ChestLabels.of: label matches every item", // same bug, through a sign
-            "yamlValue(String): YAML reads it back as null", // bugConfigValueStartingWithHashBecomesComment
-            "yamlValue(String): result isn't valid YAML", // bugConfigValueIsNotValidYaml
-            "yamlValue(List12): result isn't valid YAML"); // bugConfigValueIsNotValidYaml
+    private static final Set<String> KNOWN = Set.of(); // all found so far are fixed: their tests are below // bugConfigValueIsNotValidYaml
 
     private void assertNoFailures() {
         StringBuilder msg = new StringBuilder();
@@ -183,12 +177,23 @@ class ParserFuzzPaperTest extends PaperTest {
 
     // ---- 1. ItemGroups.signRule ------------------------------------------------------------------
 
+    /**
+     * True if a label is [*] (every item, as documented), maybe after a namespace the plugin drops
+     * ("x:*", as for "minecraft:*").
+     */
+    private static boolean everything(String text) {
+        String t = text.trim();
+        int colon = t.indexOf(':');
+        String item = (colon >= 0 ? t.substring(colon + 1) : t).trim();
+        return !item.isEmpty() && item.chars().allMatch(c -> c == '*');
+    }
+
     @Test
     void signRuleFuzz() {
         int all = itemCount();
         fuzz("signRule", 1, CASES, this::labelish, text -> {
             ItemGroups.Rule rule = plugin.groups().signRule(text);
-            if (rule != null && !rule.byEnchantment() && rule.size() >= all) {
+            if (rule != null && !rule.byEnchantment() && rule.size() >= all && !everything(text)) {
                 record("signRule: label matches every item", text);
             }
         });
@@ -204,8 +209,7 @@ class ParserFuzzPaperTest extends PaperTest {
             for (int i = 2 + random.nextInt(60); i > 0; i--) {
                 out.append(random.nextInt(3) == 0 ? '*' : letters.charAt(random.nextInt(letters.length())));
             }
-            // Runs of stars are bugStarRunBacktracksForever: collapsed here so the fuzz looks for anything else.
-            return out.toString().replaceAll("\\*{2,}", "*");
+            return out.toString(); // runs of stars included: they used to backtrack for seconds (bugStarRunBacktracksForever)
         }, text -> plugin.groups().signRule(text));
         assertNoFailures();
     }
@@ -263,7 +267,7 @@ class ParserFuzzPaperTest extends PaperTest {
                 }
             }
             for (ItemGroups.Rule r : labels.rules()) {
-                if (!r.byEnchantment() && r.size() >= all) {
+                if (!r.byEnchantment() && r.size() >= all && !String.join("\n", lines).matches("(?s).*[\\[:]\\s*\\*+\\s*\\].*")) {
                     record("ChestLabels.of: label matches every item", lines);
                 }
             }
@@ -470,7 +474,6 @@ class ParserFuzzPaperTest extends PaperTest {
      * parseSignRule, containsWords(name, words), is true for every item when there are no words
      * (ItemGroups.java:319, the containsWords loop at :535). Same through a sign ("[" / "_]" joins to "[ _]").
      */
-    @Disabled("bug: a label of only separators ([-], [_]) matches every item")
     @Test
     void bugSeparatorOnlyLabelMatchesEveryItem() {
         for (String label : List.of("-", "_", "- _ -")) {
@@ -489,7 +492,6 @@ class ParserFuzzPaperTest extends PaperTest {
      * and the reply says "Set match-mode to null ... and applied it." A later /cgc config of the same
      * key keeps "#any" as a trailing comment and reports the old value as "not in config.yml".
      */
-    @Disabled("bug: /cgc config value starting with # is written as a YAML comment (value becomes null)")
     @Test
     void bugConfigValueStartingWithHashBecomesComment() throws Exception {
         String raw = "#any";
@@ -516,7 +518,6 @@ class ParserFuzzPaperTest extends PaperTest {
      * "java.lang.ClassCastException: CommentEvent cannot be cast to NodeEvent" from SnakeYAML.
      * yamlValue should refuse these (IllegalArgumentException) or quote them.
      */
-    @Disabled("bug: yamlValue produces invalid YAML for ':', '-', '*x', and '#x' in a list")
     @Test
     void bugConfigValueIsNotValidYaml() {
         Object[][] cases = {{"bamboo", ":"}, {"bamboo", "-"}, {"bamboo", "*stick"},
@@ -543,7 +544,6 @@ class ParserFuzzPaperTest extends PaperTest {
      * The fuzz hit "*****st*ir" (0.9 s) and "******b****e***t***al  n* b-***lrol-*a" (over 2 s).
      * Collapsing runs of * before compiling (or matching without a regex) would fix it.
      */
-    @Disabled("bug: a run of stars in a pattern ([*******q]) backtracks for seconds per item")
     @Test
     void bugStarRunBacktracksForever() {
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> plugin.groups().signRule("*******q"),
