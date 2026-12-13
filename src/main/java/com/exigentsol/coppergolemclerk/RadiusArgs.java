@@ -39,6 +39,9 @@ final class RadiusArgs {
     static final int MAX_RADIUS = 30_000_000;
 
     private static int radius(String s) {
+        if (s.matches("\\d{10,}") && !isInt(s)) {
+            return MAX_RADIUS; // a whole number too big for an int still means "everywhere", like any radius over the cap
+        }
         if (!isInt(s) || Integer.parseInt(s) < 1) {
             throw new IllegalArgumentException("The radius must be a whole number of 1 or more.");
         }

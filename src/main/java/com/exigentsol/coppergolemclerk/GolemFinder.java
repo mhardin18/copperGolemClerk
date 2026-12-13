@@ -80,6 +80,13 @@ final class GolemFinder implements Listener {
 
     /** Write golems.yml if anything changed. */
     void save() {
+        // A golem killed in the last second is still in its world (the death animation) and only
+        // removed after it: when the server stops then, this plugin is already off and never hears of
+        // it, and the golem stayed in /cgc golems as "last seen" for 30 days. Drop those now.
+        if (seen.keySet().removeIf(id -> plugin.getServer().getEntity(id) instanceof CopperGolem golem
+                && (golem.isDead() || golem.getHealth() <= 0))) {
+            dirty = true;
+        }
         if (!dirty) {
             return;
         }
@@ -104,6 +111,9 @@ final class GolemFinder implements Listener {
     }
 
     private void note(CopperGolem golem) {
+        if (golem.isDead() || golem.getHealth() <= 0) {
+            return; // dying: it's forgotten when it's removed, so don't remember it again in between
+        }
         Location l = golem.getLocation();
         Seen before = seen.get(golem.getUniqueId());
         Seen now = new Seen(l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(),
@@ -305,16 +315,16 @@ final class GolemFinder implements Listener {
             out = out.append(Component.text("\"" + name + "\" ", NamedTextColor.WHITE));
         }
         Component where = Component.text(x + " " + y + " " + z + (showWorld ? " in " + world : ""), NamedTextColor.AQUA);
-        if (player != null && player.hasPermission("coppergolemclerk.admin")) { // the click runs /tp: admins only
-            String tp = "/execute in " + plugin.getServer().getWorld(world).getKey() + " run tp @s "
+        World tpWorld = plugin.getServer().getWorld(world); // null: a remembered golem's world isn't loaded
+        if (tpWorld != null && player != null && player.hasPermission("coppergolemclerk.admin")) { // the click runs /tp: admins only
+            String tp = "/execute in " + tpWorld.getKey() + " run tp @s "
                     + x + " " + (y + 1) + " " + z;
             where = where.clickEvent(ClickEvent.runCommand(tp))
                     .hoverEvent(HoverEvent.showText(Component.text("Click to teleport there")));
         }
         out = out.append(where);
         if (row.distance() != Double.MAX_VALUE && here != null && here.getWorld().getName().equals(world)) {
-            out = out.append(Component.text(String.format(" (%d blocks %s)", Math.round(row.distance()),
-                    direction(here, x, z)), NamedTextColor.GRAY));
+            out = out.append(Component.text(" (" + away(Math.round(row.distance()), here, x, y, z) + ")", NamedTextColor.GRAY));
         }
         List<String> notes = row.live() != null ? describe(row.live()) : List.of("not loaded, last seen " + ago(s.millis()));
         if (!notes.isEmpty()) {
@@ -363,6 +373,21 @@ final class GolemFinder implements Listener {
     }
 
     /** Compass direction from a spot to a block, e.g. "NE". */
+    /** "1 block", "12 blocks". */
+    static String blocks(long n) {
+        return n + (n == 1 ? " block" : " blocks");
+    }
+
+    /** "12 blocks NE"; "here" for a spot within a block or so, and "N blocks up/down" straight above or below. */
+    static String away(long distance, Location from, int x, int y, int z) {
+        String dir = direction(from, x, z);
+        if (!dir.equals("here")) {
+            return blocks(distance) + " " + dir;
+        }
+        int dy = y - from.getBlockY();
+        return Math.abs(dy) <= 1 ? "here" : blocks(Math.abs(dy)) + (dy > 0 ? " up" : " down");
+    }
+
     static String direction(Location from, int x, int z) {
         double dx = x + 0.5 - from.getX();
         double dz = z + 0.5 - from.getZ();

@@ -985,6 +985,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     }
 
     /** GriefPrevention claims and LuckPerms permissions. */
+    RouteReport routeReport() {
+        return routeReport;
+    }
+
     Claims claims() {
         return claims;
     }
@@ -1251,6 +1255,20 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         return debug;
     }
 
+    /**
+     * The world a sender is in, for coordinates given without one: a player's or entity's own
+     * world, a command block's world, else the first world (the console).
+     */
+    static World worldOf(CommandSender sender, org.bukkit.Server server) {
+        if (sender instanceof org.bukkit.entity.Entity e) {
+            return e.getWorld();
+        }
+        if (sender instanceof org.bukkit.command.BlockCommandSender b) {
+            return b.getBlock().getWorld();
+        }
+        return server.getWorlds().getFirst();
+    }
+
     /** The permission a player needs for a subcommand (admins may use them all); null = anyone who can use /cgc. */
     private static String permissionFor(String sub) {
         return switch (sub) {
@@ -1309,7 +1327,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             if (!admin && args.length > 2 && !sub.equals("find") && !sub.equals("help")) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
-            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && RadiusArgs.isInt(args[1]))) {
+            if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && args[1].matches("-?\\d+"))) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
             switch (sub) {
@@ -1397,7 +1415,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                         sender.sendMessage(Component.text("Hold an item, or name one: /cgc route <item>.", NamedTextColor.YELLOW));
                         return;
                     }
-                    routeReport.report(player, target, item);
+                    routeReport.report(player, target, item, b -> claims.seesInto(player, b));
                 }
                 case "label" -> {
                     Block at = blockArg(sender, args);
@@ -1453,7 +1471,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     org.bukkit.Location spot = null;
                     if (parsed.hasPosition()) {
                         World world = parsed.world() != null ? getServer().getWorld(parsed.world())
-                                : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                                : senderWorld(sender);
                         if (world == null) {
                             throw new IllegalArgumentException("No world named '" + parsed.world() + "'.");
                         }
@@ -1486,7 +1504,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             org.bukkit.Location around = null;
             if (parsed.hasPosition()) {
                 World world = parsed.world() != null ? getServer().getWorld(parsed.world())
-                        : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                        : senderWorld(sender);
                 if (world == null) {
                     throw new IllegalArgumentException("No world named '" + parsed.world() + "'.");
                 }
@@ -1519,10 +1537,14 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         /** An item named on the command line (case doesn't matter), or an error saying so. */
         private Material routeItem(String name) {
             Material m = Material.matchMaterial(name);
-            if (m == null || m.isLegacy() || !m.isItem()) {
+            if (m == null || m.isLegacy() || !m.isItem() || m.isAir()) {
                 throw new IllegalArgumentException("No item named '" + name + "'.");
             }
             return m;
+        }
+
+        private World senderWorld(CommandSender sender) {
+            return worldOf(sender, getServer());
         }
 
         private Block blockArg(CommandSender sender, String[] args) {
@@ -1538,7 +1560,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 throw new IllegalArgumentException("Give whole-number coordinates: <x> <y> <z> [world]");
             }
             World world = args.length > 4 ? getServer().getWorld(args[4])
-                    : sender instanceof Player p ? p.getWorld() : getServer().getWorlds().getFirst();
+                    : senderWorld(sender);
             if (world == null) {
                 throw new IllegalArgumentException("No world named '" + args[4] + "'.");
             }
