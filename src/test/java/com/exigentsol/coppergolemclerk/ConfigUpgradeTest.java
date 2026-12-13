@@ -207,4 +207,16 @@ class ConfigUpgradeTest {
         ConfigUpgrade.Result result = ConfigUpgrade.explainOnly(old, shippedGroups());
         assertTrue(!yaml(result.text()).contains("groups"), "an owner who removed the groups doesn't get them back");
     }
+
+    @Test
+    void aFileSavedWithAByteOrderMarkDoesNotGetItsFirstSettingAgain() throws IOException {
+        String shipped = shipped();
+        // An editor that saves "UTF-8 with BOM" puts U+FEFF before the first line; when that line
+        // is a setting, it must still count as present.
+        String first = shipped.lines().filter(l -> l.matches("^[a-z][a-z0-9-]*:.*")).findFirst().orElseThrow();
+        String key = first.substring(0, first.indexOf(':'));
+        String current = "\uFEFF" + first + "\n" + without(shipped, key);
+        String text = ConfigUpgrade.addMissing(current, shipped).text();
+        assertEquals(1, text.lines().filter(l -> l.replace("\uFEFF", "").startsWith(key + ":")).count(), text.substring(0, 300));
+    }
 }
