@@ -255,6 +255,43 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(log.stream().noneMatch(l -> l.contains("lost")));
     }
 
+    private void claims(java.util.function.Function<Location, me.ryanhamshire.GriefPrevention.Claim> where) {
+        me.ryanhamshire.GriefPrevention.GriefPrevention gp = org.mockbukkit.mockbukkit.MockBukkit.loadWith(
+                me.ryanhamshire.GriefPrevention.GriefPrevention.class, new org.bukkit.plugin.PluginDescriptionFile(
+                        "GriefPrevention", "1", me.ryanhamshire.GriefPrevention.GriefPrevention.class.getName()));
+        gp.dataStore.claims = where;
+        plugin.claims().reset();
+    }
+
+    @Test
+    void aGolemWithNoHomeDoesNotAdoptAWorkPlaceInSomeoneElsesClaim() {
+        var theirs = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        claims(l -> l.getBlockX() < 20 ? theirs : null);
+        ScriptGolem far = golemAt(45, 0); // unclaimed; the copper chest is 35 away, in their claim
+        ScriptGolem near = golemAt(25, 5); // unclaimed; the copper chest is in range, in their claim
+        copperChest(10, 0);
+        tick();
+        assertNull(rescue.homeOf(far));
+        assertFalse(rescue.isRescuing(far.getUniqueId()));
+        assertTrue(far.moves.isEmpty());
+        assertNull(rescue.homeOf(near));
+    }
+
+    @Test
+    void aGolemWithNoHomeAdoptsAWorkPlaceInItsOwnClaimOrUnclaimedLikeItself() {
+        var a = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        var b = new me.ryanhamshire.GriefPrevention.Claim(UUID.randomUUID());
+        claims(l -> l.getBlockX() < 3 ? a : l.getBlockX() < 20 ? b : null);
+        ScriptGolem inB = golemAt(5, 0);
+        copperChest(1, 0); // nearer, but in claim a
+        copperChest(12, 0); // in b, like the golem
+        ScriptGolem unclaimed = golemAt(35, 10);
+        copperChest(28, 10); // unclaimed, like the golem
+        tick();
+        assertEquals(12, rescue.homeOf(inB).x());
+        assertEquals(28, rescue.homeOf(unclaimed).x());
+    }
+
     // ---- homes that stop being work places
 
     @Test

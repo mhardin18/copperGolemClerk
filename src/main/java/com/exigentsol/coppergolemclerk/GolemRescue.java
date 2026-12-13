@@ -33,8 +33,9 @@ import org.bukkit.persistence.PersistentDataType;
  * A golem that gives up (or is stuck) is reported with an alert (once per alert cooldown)
  * and checked again five minutes later. A golem moved to a new place with its own copper
  * chest just adopts that chest as its home. A golem with no home takes the nearest work place
- * in its range as home; with none in range it walks to the nearest one within 64 blocks (12 up
- * or down), and with none that close it's left alone. Golems on a lead or riding are left alone.
+ * in its range (in the claim it stands in, or unclaimed if it is) as home; with none in range
+ * it walks to the nearest such one within 64 blocks (12 up or down), and with none that close
+ * it's left alone. Golems on a lead or riding are left alone.
  */
 final class GolemRescue {
 
@@ -312,8 +313,9 @@ final class GolemRescue {
     }
 
     /**
-     * A golem with no home: the nearest work place in its range becomes its home. With none in
-     * range, it looks up to SEEK_SIDEWAYS blocks away (SEEK_UP_DOWN up or down) and walks there.
+     * A golem with no home: the nearest work place in its range (and in its claim, or unclaimed
+     * like it) becomes its home. With none in range, it looks up to SEEK_SIDEWAYS blocks away
+     * (SEEK_UP_DOWN up or down) and walks there.
      * With nothing that close either, it's left alone until there is.
      */
     private void seekWork(CopperGolem golem, Location at, long now) {
@@ -338,11 +340,16 @@ final class GolemRescue {
                 + " away at %d, %d, %d", Alerts.at(at), kindOf(home), Math.round(d), home.x(), home.y(), home.z()));
     }
 
-    /** The nearest work place (see isWorkPlace) within h blocks sideways and v up or down, or null. */
+    /**
+     * The nearest work place (see isWorkPlace) within h blocks sideways and v up or down, in the
+     * same claim as the spot (or unclaimed, like it), or null. A homeless golem mustn't adopt a
+     * work place in another player's claim: that owner would get its alerts, and with
+     * lost-golem-teleport-home it could be teleported into their claim.
+     */
     private Block nearestWorkPlace(Location at, int h, int v) {
         for (BlockState state : HomeFinder.containersWithin(at, h, v,
                 t -> Returns.isCopperChest(t) || FurnaceFeeder.isFurnace(t) || HomeFinder.isDestination(t))) {
-            if (isWorkPlace(state.getBlock())) {
+            if (isWorkPlace(state.getBlock()) && plugin.claims().sameClaim(at, state.getLocation())) {
                 return state.getBlock();
             }
         }
