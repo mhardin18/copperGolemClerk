@@ -738,11 +738,11 @@ class CauldronDetourPaperTest extends PaperTest {
         Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
         CopperGolem golem = golem(0, 0);
         golem.teleport(at(cauldron, 0.5, 0.3, 0.5));
-        var fall = new EntityDamageEvent(golem, EntityDamageEvent.DamageCause.FALL, 3);
+        var fall = damage(golem, EntityDamageEvent.DamageCause.FALL, org.bukkit.damage.DamageType.FALL, 3);
         server.getPluginManager().callEvent(fall);
         assertFalse(fall.isCancelled());
         org.bukkit.entity.Cow cow = world.spawn(at(cauldron, 0.5, 0.3, 0.5), org.bukkit.entity.Cow.class);
-        var cowLava = new EntityDamageEvent(cow, EntityDamageEvent.DamageCause.LAVA, 4);
+        var cowLava = damage(cow, EntityDamageEvent.DamageCause.LAVA, org.bukkit.damage.DamageType.LAVA, 4);
         server.getPluginManager().callEvent(cowLava);
         assertFalse(cowLava.isCancelled());
         var cowFire = new EntityCombustByBlockEvent(cauldron, cow, 8f);

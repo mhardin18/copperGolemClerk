@@ -332,8 +332,7 @@ class ClaimsPaperTest extends PaperTest {
         assertTrue(claims.mayOpen(player, free));
         assertTrue(claims.mayOpen(player, free.getState(false)));
         Chest state = (Chest) free.getState();
-        state.setLock("secret");
-        state.update();
+        lock(state);
         assertTrue(state.isLocked(), "the test server keeps the lock");
         assertFalse(claims.mayOpen(player, state), "locked containers are never theirs to open");
     }

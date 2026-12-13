@@ -421,9 +421,7 @@ class ChestReportsMorePaperTest extends PaperTest {
 
         Block locked = container(8, FLOOR, 0, Material.SMOKER);
         sign(locked, "[raw iron]");
-        org.bukkit.block.Lockable lock = (org.bukkit.block.Lockable) locked.getState();
-        lock.setLock("key");
-        ((org.bukkit.block.BlockState) lock).update(true);
+        lock(locked.getState());
         // MockBukkit may not keep the lock; only assert if it did.
         if (HomeFinder.isLocked(locked.getState(false))) {
             assertTrue(check(locked).contains("It's locked: golems leave it alone."));
@@ -696,9 +694,7 @@ class ChestReportsMorePaperTest extends PaperTest {
         Block c = chest(4, 0);
         sign(c, "[logs]");
         for (Block b : new Block[] {f, c}) {
-            org.bukkit.block.BlockState state = b.getState();
-            ((org.bukkit.block.Lockable) state).setLock("key");
-            state.update(true);
+            lock(b.getState());
         }
         if (HomeFinder.isLocked(f.getState(false))) {
             assertTrue(check(f).contains("It's locked: golems leave it alone."));

@@ -147,8 +147,7 @@ class ItemFinderMorePaperTest extends PaperTest {
         gp.dataStore.claims = l -> new Claim(p.getUniqueId());
         Block locked = chest(3, 0, item(Material.DIAMOND, 2));
         org.bukkit.block.Chest state = (org.bukkit.block.Chest) locked.getState();
-        state.setLock("key");
-        state.update();
+        lock(state);
         chest(6, 0, item(Material.DIAMOND, 5));
         plugin.findItems(p, "diamond", p.getLocation());
         assertTrue(said(p).getFirst().startsWith("5 diamond in 1 container"));
