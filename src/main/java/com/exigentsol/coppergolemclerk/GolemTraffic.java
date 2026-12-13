@@ -392,16 +392,24 @@ final class GolemTraffic implements Listener {
     private static Location standable(Location from, Vector side) {
         Location target = from.clone().add(side.getX(), 0, side.getZ());
         Block feet = target.getBlock();
-        if (!canStandIn(feet)) {
+        if (!loadedAndStandable(feet)) {
             return null;
         }
         // The golem must not cut through a wall corner on its way.
         Block fromBlock = from.getBlock();
-        if (!canStandIn(fromBlock.getRelative(feet.getX() - fromBlock.getX(), 0, 0))
-                && !canStandIn(fromBlock.getRelative(0, 0, feet.getZ() - fromBlock.getZ()))) {
+        if (!loadedAndStandable(fromBlock.getRelative(feet.getX() - fromBlock.getX(), 0, 0))
+                && !loadedAndStandable(fromBlock.getRelative(0, 0, feet.getZ() - fromBlock.getZ()))) {
             return null;
         }
         return feet.getLocation().clone().add(0.5, 0, 0.5);
+    }
+
+    /**
+     * canStandIn, but false in an unloaded chunk: reading a block there would load the chunk on
+     * the main thread (a step aside, or backing up, can cross into one at the loaded area's edge).
+     */
+    private static boolean loadedAndStandable(Block feet) {
+        return feet.getWorld().isChunkLoaded(feet.getX() >> 4, feet.getZ() >> 4) && canStandIn(feet);
     }
 
     /** Whether a block can be walked through. Unit tests swap this out (the test server lacks Block.isPassable). */

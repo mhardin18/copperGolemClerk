@@ -58,7 +58,23 @@ final class OverflowFetcher {
     private final Map<UUID, Fetch> fetching = new HashMap<>();
     private final Map<UUID, Long> nextCheck = new HashMap<>();
     /** Hopper-fed overflow chests: when each item was first seen waiting there (or last fetched). */
-    private final Map<Set<HomeFinder.Pos>, Map<Material, Long>> waitingSince = new HashMap<>();
+    private final Map<WaitKey, Waits> waitingSince = new HashMap<>();
+    /** When pruneMaybe next drops the waits of chests no golem has checked for a long while. */
+    private long nextPrune;
+
+    /** A chest by world as well as position: two worlds can have a chest at the same x,y,z. */
+    private record WaitKey(UUID world, Set<HomeFinder.Pos> halves) {
+    }
+
+    /** One chest's waits, and when a golem last checked it (for pruning). */
+    private static final class Waits {
+        final Map<Material, Long> since = new java.util.EnumMap<>(Material.class);
+        long checkedMillis;
+    }
+
+    private static final long PRUNE_EVERY_MILLIS = 60_000;
+    /** Kept this long past overflow-fetch-wait-seconds after the last check, so a chest golems still visit keeps its waits. */
+    private static final long PRUNE_MARGIN_MILLIS = 300_000;
 
     OverflowFetcher(CopperGolemClerk plugin, HomeFinder homes, Returns returns) {
         this.plugin = plugin;
@@ -112,6 +128,10 @@ final class OverflowFetcher {
                     waiting.add(golem);
                 }
             }
+        }
+        if (now >= nextPrune) {
+            nextPrune = now + PRUNE_EVERY_MILLIS;
+            prune(now);
         }
         // Forget golems that no longer exist.
         fetching.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
@@ -322,7 +342,10 @@ final class OverflowFetcher {
         }
         Map<Material, Long> since = null;
         if (hopperFed != null) {
-            Map<Material, Long> waits = waitingSince.computeIfAbsent(hopperFed, k -> new java.util.EnumMap<>(Material.class));
+            Waits chest = waitingSince.computeIfAbsent(new WaitKey(golem.getWorld().getUID(), Set.copyOf(hopperFed)),
+                    k -> new Waits());
+            chest.checkedMillis = now;
+            Map<Material, Long> waits = chest.since;
             // Gone from the chest a while: forget it. Just fetched: keep it, so the next item's wait counts from then.
             waits.keySet().removeIf(t -> !totals.containsKey(t) && now - waits.get(t) > plugin.overflowFetchWaitSeconds() * 1000L);
             since = waits;
@@ -369,6 +392,16 @@ final class OverflowFetcher {
         return total >= min || since == null || now - since >= plugin.overflowFetchWaitSeconds() * 1000L;
     }
 
+    /**
+     * Forget the waits of chests no golem has checked for overflow-fetch-wait-seconds plus a
+     * margin (broken, out of range, in an unloaded chunk): otherwise there'd be one entry for
+     * every hopper-fed [Overflow] chest ever seen. If one is checked again, its items wait anew.
+     */
+    void prune(long now) {
+        long keep = plugin.overflowFetchWaitSeconds() * 1000L + PRUNE_MARGIN_MILLIS;
+        waitingSince.values().removeIf(w -> now - w.checkedMillis > keep);
+    }
+
     /** Settings changed: start the waits over. */
     void clear() {
         waitingSince.clear();
@@ -405,14 +438,15 @@ final class OverflowFetcher {
         }
         Location center = block.getLocation().clone().add(0.5, 0.5, 0.5);
         if (golem.getLocation().clone().add(0, golem.getHeight() / 2, 0).distance(center) <= REACH + 0.5
+                // Reach.arrived (as for deliveries), not plain distance, which took through a floor or wall corner
                 || (plugin.takeReach() > Reach.VANILLA
-                    && Reach.within(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
+                    && Reach.arrived(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
             takeItem(golem, block, inventory, fetch.type(), fetch.copper(), fetch.copper() ? "copper chest" : "overflow chest");
-            Map<Material, Long> since = waitingSince.get(fetch.halves());
+            Waits since = waitingSince.get(new WaitKey(fetch.world(), Set.copyOf(fetch.halves())));
             if (since != null) {
                 // The wait starts again now, for what's left and for what the hopper brings next (else an
                 // old start time would make the next single item look like it had waited long enough).
-                since.put(fetch.type(), now);
+                since.since.put(fetch.type(), now);
             }
             fetching.remove(id);
             golem.getPathfinder().stopPathfinding();

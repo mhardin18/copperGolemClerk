@@ -406,6 +406,18 @@ class GolemTrafficMorePaperTest extends PaperTest {
         }
     }
 
+    @Test
+    void aStepIntoAnUnloadedChunkIsNotStandable() throws Exception {
+        Method standable = GolemTraffic.class.getDeclaredMethod("standable", Location.class, org.bukkit.util.Vector.class);
+        standable.setAccessible(true);
+        Location from = new Location(world, -0.5, FLOOR, 0.5); // chunk -1,0, at its east edge
+        org.bukkit.util.Vector east = new org.bukkit.util.Vector(1, 0, 0);
+        assertTrue(standable.invoke(null, from, east) != null, "open floor to the east");
+        world.unloadChunk(0, 0, false);
+        assertNull(standable.invoke(null, from, east), "reading it would load chunk 0,0 on the main thread");
+        assertFalse(world.isChunkLoaded(0, 0));
+    }
+
     // ---- corridors
 
     /** Walls along both sides of z = 0 from x = from..to (two high). */
