@@ -441,7 +441,7 @@ final class OverflowFetcher {
                 // Reach.arrived (as for deliveries), not plain distance, which took through a floor or wall corner
                 || (plugin.takeReach() > Reach.VANILLA
                     && Reach.arrived(golem.getLocation(), world, fetch.halves(), plugin.takeReach()))) {
-            takeItem(golem, block, inventory, fetch.type(), fetch.copper() ? "copper chest" : "overflow chest");
+            takeItem(golem, block, inventory, fetch.type(), fetch.copper(), fetch.copper() ? "copper chest" : "overflow chest");
             Waits since = waitingSince.get(new WaitKey(fetch.world(), Set.copyOf(fetch.halves())));
             if (since != null) {
                 // The wait starts again now, for what's left and for what the hopper brings next (else an
@@ -480,8 +480,13 @@ final class OverflowFetcher {
         return false;
     }
 
-    /** Take up to carry-amount of the item, from as many stacks of it as that needs (only ones that stack together). */
-    private void takeItem(CopperGolem golem, Block block, Inventory inventory, Material type, String what) {
+    /**
+     * Take up to carry-amount of the item, from as many stacks of it as that needs (only ones that
+     * stack together). From a copper chest, the first stack must be one a golem may take
+     * (Returns.mayTake, as startCopperFetch chose it): enchanted books are told apart by
+     * enchantment, and taking a homeless book first meant carrying it back and never sorting the other.
+     */
+    private void takeItem(CopperGolem golem, Block block, Inventory inventory, Material type, boolean copper, String what) {
         ItemStack[] contents = inventory.getStorageContents();
         int want = GolemCarry.amountFor(type, plugin.carryAmount());
         if (type == Material.BUCKET && furnaces != null && furnaces.refillPlan(golem, 1) == FurnaceFeeder.Refill.FILL) {
@@ -490,10 +495,15 @@ final class OverflowFetcher {
         ItemStack taken = null;
         for (int slot = 0; slot < contents.length && (taken == null || taken.getAmount() < want); slot++) {
             ItemStack stack = contents[slot];
-            if (stack == null || stack.getType() != type || (taken != null && !stack.isSimilar(taken))) {
+            if (stack == null || stack.getType() != type || (taken != null && !stack.isSimilar(taken))
+                    || (copper && taken == null && !returns.mayTake(inventory, stack))) {
                 continue;
             }
             int got = taken == null ? 0 : taken.getAmount();
+            if (taken == null) {
+                // Never more than this stack's own maximum, which honours a max_stack_size component (see GolemCarry.amountFor).
+                want = Math.max(1, Math.min(want, stack.getMaxStackSize()));
+            }
             int take = Math.min(stack.getAmount(), want - got);
             if (taken == null) {
                 taken = stack.clone();

@@ -146,6 +146,39 @@ class GroupsFilePaperTest extends PaperTest {
         assertEquals(plugin.shippedGroupsText(), Files.readString(file("groups.yml").toPath()));
     }
 
+    /** config.yml's text with a comment saved in Windows-1252 (é is the byte E9, not UTF-8). */
+    private static byte[] notUtf8(String text) {
+        byte[] start = "# caf".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] rest = ("\n" + text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] out = new byte[start.length + 1 + rest.length];
+        System.arraycopy(start, 0, out, 0, start.length);
+        out[start.length] = (byte) 0xE9;
+        System.arraycopy(rest, 0, out, start.length + 1, rest.length);
+        return out;
+    }
+
+    @Test
+    void aDeletedGroupsYmlComesBackWhenConfigYmlIsNotUtf8() throws Exception {
+        Files.delete(file("groups.yml").toPath());
+        byte[] config = notUtf8(plugin.shippedConfigText());
+        Files.write(file("config.yml").toPath(), config);
+        assertNull(plugin.loadSettings());
+        assertEquals(plugin.shippedGroupsText(), Files.readString(file("groups.yml").toPath()));
+        assertTrue(java.util.Arrays.equals(config, Files.readAllBytes(file("config.yml").toPath())), "config.yml untouched");
+    }
+
+    @Test
+    void groupsInAConfigYmlThatIsNotUtf8AreNotMovedAndSaySo() throws Exception {
+        byte[] config = notUtf8(plugin.shippedConfigText() + "\n" + OWN);
+        Files.delete(file("groups.yml").toPath());
+        Files.write(file("config.yml").toPath(), config);
+        assertNull(plugin.loadSettings());
+        assertTrue(java.util.Arrays.equals(config, Files.readAllBytes(file("config.yml").toPath())), "config.yml untouched");
+        assertFalse(file("groups.yml").exists());
+        assertTrue(logged("config.yml isn't saved as UTF-8"), log.toString());
+        assertEquals(2, plugin.groups().groupCount(), "the groups in config.yml are used");
+    }
+
     @Test
     void aDeletedGroupsYmlComesBackWithConfigYmlsPermissions() throws Exception {
         java.nio.file.Path config = file("config.yml").toPath();

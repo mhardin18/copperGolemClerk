@@ -267,7 +267,7 @@ final class ChestReports {
         }
 
         if (!hand.isEmpty()) {
-            say(player, NamedTextColor.GREEN, "Your " + pretty(hand.getType()) + ": " + verdict(hand, inv, labels, block));
+            say(player, NamedTextColor.GREEN, "Your " + pretty(hand.getType()) + ": " + verdict(player, hand, inv, labels, block));
         }
         // Sign-label advice for storage chests: not for [Overflow], fuel or supply chests, or a smelter's input.
         boolean furnaceOnly = plugin.furnaceFeeding() && !labels.hasItemRules()
@@ -382,7 +382,7 @@ final class ChestReports {
         }
     }
 
-    private String verdict(ItemStack hand, Inventory inv, ChestLabels.Labels labels, Block block) {
+    private String verdict(CommandSender player, ItemStack hand, Inventory inv, ChestLabels.Labels labels, Block block) {
         ChestMatcher.Match match = matcher.classify(hand, inv, labels);
         String full = ChestMatcher.hasRoom(hand, inv) ? "" : ", but there's no room for it";
         if (match.kind().isHome()) {
@@ -390,6 +390,9 @@ final class ChestReports {
             if (rival != null) {
                 String yes = match.kind() == ChestMatcher.Kind.LABEL_MATCH ? "a label matches"
                         : match.kind() == ChestMatcher.Kind.EXACT ? "it already holds that item" : "same group as what's inside";
+                if (!plugin.claims().seesInto(player, rival.block())) {
+                    return yes + ", but golems will take it to a more specific chest: " + Claims.HIDDEN + ".";
+                }
                 return yes + ", but golems will take it to the " + describe(block, rival) + " instead, because that one is"
                         + " more specific. " + keepHere(hand.getType(), rival);
             }
@@ -462,6 +465,7 @@ final class ChestReports {
         List<ChestLabels.Labels> overflowLabels = new ArrayList<>();
         List<Inventory> destinations = new ArrayList<>();
         List<ChestLabels.Labels> destinationLabels = new ArrayList<>();
+        Set<Inventory> hidden = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); // chests the sender can't open
         List<Inventory> unusable = new ArrayList<>();
         List<ChestLabels.Labels> unusableLabels = new ArrayList<>();
         List<String> unusableWhy = new ArrayList<>();
@@ -487,6 +491,9 @@ final class ChestReports {
                 }
             }
             if (labels.hasItemRules() || !labels.overflow()) {
+                if (!visible.test(state)) {
+                    hidden.add(inv); // counted, but not named: it isn't the sender's to look into
+                }
                 String why = HomeFinder.isBlocked(center.getWorld(), halves) ? "a block on top"
                         : HomeFinder.isWaterlogged(center.getWorld(), halves) ? "waterlogged"
                         : HomeFinder.isLocked(state) ? "locked"
@@ -547,14 +554,15 @@ final class ChestReports {
                 }
                 status = Status.HOME_FULL;
                 if (fullChest == null) {
-                    fullChest = describeChest(inv, destinationLabels.get(i));
+                    fullChest = hidden.contains(inv) ? Claims.HIDDEN : describeChest(inv, destinationLabels.get(i));
                 }
             }
             String unusableChest = null;
             if (status == Status.NO_HOME) {
                 for (int i = 0; i < unusable.size() && unusableChest == null; i++) {
                     if (matcher.classify(item.sample(), unusable.get(i), unusableLabels.get(i)).kind().isHome()) {
-                        unusableChest = describeChest(unusable.get(i), unusableLabels.get(i)) + " (" + unusableWhy.get(i) + ")";
+                        unusableChest = hidden.contains(unusable.get(i)) ? Claims.HIDDEN
+                                : describeChest(unusable.get(i), unusableLabels.get(i)) + " (" + unusableWhy.get(i) + ")";
                     }
                 }
             }

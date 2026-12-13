@@ -39,9 +39,18 @@ final class GolemCarry implements Listener {
         this.returns = returns;
     }
 
-    /** How many of this item a golem takes per trip. */
+    /** How many of this item a golem takes per trip (the item type's usual stack size). */
     static int amountFor(Material type, int setting) {
         return Math.max(1, Math.min(setting, type.getMaxStackSize()));
+    }
+
+    /**
+     * How many of this stack a golem takes per trip. Uses the stack's own maximum, which honours
+     * a max_stack_size component (a datapack or command can give an item a smaller one): with the
+     * type's, a golem could carry, and stack into chests, more than one stack of it holds.
+     */
+    static int amountFor(ItemStack stack, int setting) {
+        return Math.max(1, Math.min(setting, stack.getMaxStackSize()));
     }
 
     /** The plugin is about to hand this golem an item itself: don't adjust it. */
@@ -90,7 +99,7 @@ final class GolemCarry implements Listener {
             return; // not a copper chest pickup
         }
         Inventory inventory = container.getInventory();
-        int want = amountFor(type, plugin.carryAmount());
+        int want = amountFor(held, plugin.carryAmount());
         int had = held.getAmount();
         if (had < want) {
             if (!returns.mayTake(inventory, type)) {
