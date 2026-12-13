@@ -298,6 +298,22 @@ class ConfigLoadingPaperTest extends PaperTest {
     }
 
     @Test
+    void aFileThatIsNotUtf8IsNotRewrittenAndSaysWhy() throws Exception {
+        byte[] start = "# caf".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] rest = ("\n" + config().replaceFirst("(?m)^find-radius:.*\\n", "")).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] old = new byte[start.length + 1 + rest.length];
+        System.arraycopy(start, 0, old, 0, start.length);
+        old[start.length] = (byte) 0xE9; // é in Windows-1252
+        System.arraycopy(rest, 0, old, start.length + 1, rest.length);
+        Files.write(configFile().toPath(), old);
+        addMissing();
+        assertTrue(java.util.Arrays.equals(old, Files.readAllBytes(configFile().toPath())), "left alone, not garbled");
+        assertFalse(backup().exists());
+        assertTrue(logged("WARNING config.yml isn't saved as UTF-8"), log.toString());
+        assertTrue(logged("new settings find-radius use their defaults"), log.toString());
+    }
+
+    @Test
     void oneNewSettingIsSaidInTheSingular() throws Exception {
         Files.writeString(configFile().toPath(), config().replaceFirst("(?m)^find-radius:.*\\n", ""));
         addMissing();

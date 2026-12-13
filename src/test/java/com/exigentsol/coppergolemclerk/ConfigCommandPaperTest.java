@@ -197,6 +197,21 @@ class ConfigCommandPaperTest extends PaperTest {
     }
 
     @Test
+    void aConfigThatIsNotUtf8IsLeftAloneAndSaysWhy() throws Exception {
+        byte[] start = "# caf".getBytes(StandardCharsets.UTF_8);
+        byte[] rest = ("\n" + text()).getBytes(StandardCharsets.UTF_8);
+        byte[] before = new byte[start.length + 1 + rest.length];
+        System.arraycopy(start, 0, before, 0, start.length);
+        before[start.length] = (byte) 0xE9; // é in Windows-1252
+        System.arraycopy(rest, 0, before, start.length + 1, rest.length);
+        Files.write(config().toPath(), before);
+        String out = run(console(), "cgc config tidy-chests false");
+        assertTrue(out.contains("config.yml isn't saved as UTF-8"), out);
+        assertTrue(java.util.Arrays.equals(before, Files.readAllBytes(config().toPath())));
+        assertTrue(plugin.tidyChests());
+    }
+
+    @Test
     void withoutAValueItShowsTheSetting() {
         String out = run(console(), "cgc config carry-amount");
         assertTrue(out.contains("carry-amount: "), out);

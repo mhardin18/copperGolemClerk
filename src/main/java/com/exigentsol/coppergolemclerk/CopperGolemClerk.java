@@ -244,12 +244,19 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         File config = new File(getDataFolder(), "config.yml");
         File backup = null;
         try {
-            String raw = config.isFile() ? java.nio.file.Files.readString(config.toPath()) : "";
+            Text read = config.isFile() ? readText(config.toPath()) : new Text("", true);
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             if (!GroupsFile.hasGroups(current)) {
                 java.nio.file.Files.createDirectories(getDataFolder().toPath());
                 writeAtomically(file, shippedGroupsText());
+                return;
+            }
+            if (!read.utf8()) {
+                getLogger().warning(notUtf8("config.yml") + ", so its item groups weren't moved to " + GROUPS_FILE
+                        + ": rewriting it could garble those characters. Save it as UTF-8, then /cgc reload."
+                        + " The groups in config.yml are used.");
                 return;
             }
             try {
@@ -357,7 +364,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             return;
         }
         try {
-            String raw = java.nio.file.Files.readString(file.toPath());
+            Text read = readText(file.toPath());
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             try {
@@ -367,6 +375,12 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             ConfigUpgrade.Result result = ConfigUpgrade.explainOnly(current, shippedGroupsText().replace("\r\n", "\n"));
             if (!result.changed() || !java.nio.file.Files.isWritable(file.toPath())) {
+                return;
+            }
+            if (!read.utf8()) {
+                getLogger().warning(notUtf8(GROUPS_FILE) + ", so the explanation above " + String.join(" and ",
+                        result.explained()) + " wasn't brought up to date: rewriting it could garble those characters."
+                        + " Your groups are unchanged.");
                 return;
             }
             File backup = backupFile("groups");
@@ -392,7 +406,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 return;
             }
             String shipped = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
-            String raw = java.nio.file.Files.readString(config.toPath());
+            Text read = readText(config.toPath());
+            String raw = read.text();
             boolean crlf = raw.contains("\r\n");
             String current = crlf ? raw.replace("\r\n", "\n") : raw;
             try {
@@ -404,8 +419,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             if (!result.changed()) {
                 return;
             }
-            if (!java.nio.file.Files.isWritable(config.toPath())) {
-                getLogger().warning("config.yml can't be written (check its permissions), so it wasn't brought up to date: "
+            boolean writable = java.nio.file.Files.isWritable(config.toPath());
+            if (!writable || !read.utf8()) {
+                getLogger().warning((writable ? notUtf8("config.yml") + " and rewriting it could garble those characters"
+                        : "config.yml can't be written (check its permissions)")
+                        + ", so it wasn't brought up to date: "
                         + (result.added().isEmpty() ? "" : "new settings " + String.join(", ", result.added())
                         + " use their defaults; ") + (result.removed().isEmpty() ? "" : String.join(", ", result.removed())
                         + " are no longer used; ") + "see " + configUrl() + " for what each setting does.");
@@ -435,6 +453,31 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             getLogger().warning("Couldn't bring config.yml up to date (" + e.getClass().getSimpleName() + ": " + e.getMessage()
                     + "); new settings use their defaults. See " + configUrl() + " for what they do.");
         }
+    }
+
+    /** A file's text, and whether it's valid UTF-8 (so it can be written back as it was). */
+    record Text(String text, boolean utf8) {
+    }
+
+    /**
+     * A file's text as YamlConfiguration reads it: UTF-8, with a byte that isn't (an é saved by
+     * an editor using Windows-1252, say) read as \uFFFD instead of failing.
+     */
+    static Text readText(java.nio.file.Path path) throws IOException {
+        byte[] bytes = java.nio.file.Files.readAllBytes(path);
+        try {
+            return new Text(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString(), true);
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return new Text(new String(bytes, StandardCharsets.UTF_8), false);
+        }
+    }
+
+    /**
+     * Why a file that isn't valid UTF-8 isn't rewritten: its odd characters would be saved as
+     * \uFFFD, garbling them for good. The settings in it are still read, as Bukkit reads them.
+     */
+    static String notUtf8(String file) {
+        return file + " isn't saved as UTF-8 (an accented letter saved by an editor using another encoding, say)";
     }
 
     /** This plugin's name before 2.0; its settings lived in plugins/SmartCopperGolems/. */

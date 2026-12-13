@@ -68,7 +68,13 @@ final class ConfigCommand {
         File file = new File(plugin.getDataFolder(), "config.yml");
         String before;
         try {
-            before = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            CopperGolemClerk.Text read = CopperGolemClerk.readText(file.toPath());
+            if (!read.utf8()) {
+                throw new IllegalArgumentException(CopperGolemClerk.notUtf8("config.yml") + ", so it was left alone:"
+                        + " rewriting it could garble those characters. Save it as UTF-8, or change " + key
+                        + " there by hand and /cgc reload.");
+            }
+            before = read.text();
             new YamlConfiguration().loadFromString(before);
         } catch (IOException e) {
             throw new IllegalArgumentException("config.yml couldn't be read (" + e.getMessage() + ").");
