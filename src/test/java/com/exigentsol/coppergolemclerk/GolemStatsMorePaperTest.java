@@ -379,6 +379,31 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
+    void savingForgetsDedupeEntriesAndFullChestAlertsTooOldToMatter() throws Exception {
+        GolemStats stats = new GolemStats(plugin);
+        org.bukkit.entity.Entity other = world.spawn(new Location(world, 2.5, FLOOR, 0.5), org.bukkit.entity.Zombie.class);
+        stats.delivered(golem, chest, Material.DIRT, 1, true);
+        stats.delivered(other, chest, Material.DIRT, 1, true);
+        Field f = GolemStats.class.getDeclaredField("lastDelivery");
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, Object> last = (Map<UUID, Object>) f.get(stats);
+        var make = Class.forName(GolemStats.class.getName() + "$Last").getDeclaredConstructor(Location.class, long.class);
+        make.setAccessible(true);
+        // Only used to ignore Paper's second report of a delivery, within 10 seconds.
+        last.put(other.getUniqueId(), make.newInstance(chest, System.currentTimeMillis() - 11_000));
+        stats.noteFull(null, "full:old");
+        stats.noteFull(null, "full:new");
+        // Only counted in join summaries for the last 24 hours.
+        fullChests(stats).get(GolemStats.UNCLAIMED).put("full:old", System.currentTimeMillis() - 25 * HOUR);
+        stats.save();
+        assertEquals(java.util.Set.of(golem.getUniqueId()), last.keySet());
+        assertEquals(java.util.Set.of("full:new"), fullChests(stats).get(GolemStats.UNCLAIMED).keySet());
+        stats.save(); // nothing new to write: still pruned
+        assertTrue(fullChests(stats).containsKey(GolemStats.UNCLAIMED), "the owner stays known for join summaries");
+    }
+
+    @Test
     void aFailedSaveIsLoggedAndRetriedLater() {
         assertTrue(file.mkdirs());
         GolemStats stats = new GolemStats(plugin);

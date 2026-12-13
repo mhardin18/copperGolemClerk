@@ -365,6 +365,13 @@ final class GolemStats implements Listener {
 
     /** Write stats.yml if anything changed (old hourly buckets are dropped). */
     void save() {
+        // Neither map is saved, but both grow with every golem and every chest alerted about:
+        // drop what can no longer matter. A delivery is only compared with the golem's last one
+        // within DEDUPE_MILLIS, and a full-chest alert only counts for FULL_WINDOW_MILLIS
+        // (fullFor). An owner's empty map is kept: its key says the owner has had alerts (onJoin).
+        long now = System.currentTimeMillis();
+        lastDelivery.values().removeIf(last -> now - last.millis() >= DEDUPE_MILLIS);
+        fullChests.values().forEach(keys -> keys.values().removeIf(t -> t < now - FULL_WINDOW_MILLIS));
         if (!dirty) {
             return;
         }
