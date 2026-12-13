@@ -36,6 +36,7 @@ class UpdateCheckerMorePaperTest extends PaperTest {
     private volatile String accept;
     private volatile String userAgent;
     private volatile boolean hangUp;
+    private volatile java.util.concurrent.CountDownLatch gate; // when set, replies wait for it
     private final List<String> log = new CopyOnWriteArrayList<>();
     private Handler logHandler;
     private String installed;
@@ -51,6 +52,13 @@ class UpdateCheckerMorePaperTest extends PaperTest {
             if (hangUp) {
                 exchange.close(); // no response at all
                 return;
+            }
+            if (gate != null) {
+                try {
+                    gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
@@ -434,6 +442,26 @@ class UpdateCheckerMorePaperTest extends PaperTest {
         server.getScheduler().performOneTick();
         List<String> out = drain(p);
         assertEquals("Couldn't check for updates: GitHub answered HTTP 500", out.get(2), out.toString());
+    }
+
+    @Test
+    void noReplyIsScheduledIfThePluginIsDisabledDuringTheCheck() {
+        body = "[]";
+        gate = new java.util.concurrent.CountDownLatch(1);
+        UpdateChecker c = checker();
+        PlayerMock p = admin();
+        drain(p);
+        c.report(p);
+        server.getScheduler().performOneTick(); // MockBukkit starts async tasks on a tick
+        await(() -> requestedPath != null); // the request is in flight
+        assertNotNull(requestedPath);
+        server.getPluginManager().disablePlugin(plugin);
+        gate.countDown();
+        server.getScheduler().waitAsyncTasksFinished();
+        server.getScheduler().performTicks(2);
+        List<String> out = drain(p);
+        assertEquals(List.of("Copper Golem Clerk " + installed + " on Minecraft " + mc + ".",
+                "Checking GitHub for releases now..."), out);
     }
 
     @Test

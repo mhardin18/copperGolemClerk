@@ -24,6 +24,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
@@ -115,7 +116,7 @@ final class UpdateChecker implements Listener {
                 plugin.getLogger().info("Update check failed: " + why);
             }
             if (asker != null) {
-                plugin.getServer().getScheduler().runTask(plugin, () -> asker.sendMessage(
+                answer(() -> asker.sendMessage(
                         Component.text("Couldn't check for updates: " + why, NamedTextColor.RED)));
             }
             return;
@@ -137,7 +138,23 @@ final class UpdateChecker implements Listener {
             }
         }
         if (asker != null) {
-            plugin.getServer().getScheduler().runTask(plugin, () -> describe(asker, result, true));
+            answer(() -> describe(asker, result, true));
+        }
+    }
+
+    /**
+     * The reply to /cgc version, on the main thread. The check can take up to 15 s; if the plugin was
+     * disabled meanwhile (a stop or reload), scheduling would throw IllegalPluginAccessException, so
+     * skip the reply.
+     */
+    private void answer(Runnable reply) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        try {
+            plugin.getServer().getScheduler().runTask(plugin, reply);
+        } catch (IllegalPluginAccessException e) {
+            // disabled between the check above and here: no one to answer for
         }
     }
 
