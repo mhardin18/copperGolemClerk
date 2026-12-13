@@ -16,6 +16,7 @@ Versions are the plugin release each change came out with.
 - `greet-no-way-back` no longer fails when the golem wanders off its ledge on its own later in the run (vanilla wandering). It now only checks the golem was on the ledge at the start, and that it never set off to greet from there.
 - The `carry` suite counts how many items a golem holds only when the same amount is seen on two readings at least half a second apart. `carry-4` once failed by seeing vanilla's 8-item pickup in the one tick before the plugin trimmed it to 4.
 - `run-tests.sh` always stops pluginDev when it ends, even if it was already running when the run started or the run fails. It used to leave pluginDev on whenever it had been running at the start.
+- `cushion-up-to-greet` uses a 0.75-minute greet cooldown instead of 0.5. With 0.5 the golem often reached its cushion just as the next hello was due, so it sometimes never sat down within the scenario's time.
 
 ## 3.4.0 (2026-12-12)
 
