@@ -8,6 +8,10 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (in progress)
 
+### Fixed
+- **Golems and cauldrons**
+  - A golem is no longer stuck for good on an empty cauldron in a row of lava cauldrons under a low ledge. Vanilla kept pushing it toward the next lava cauldron and `avoid-cauldrons` kept turning it back. Now a golem's own path that ends on a filled cauldron's rim or in it is refused, and a golem turned back at a cauldron about 60 times in a row (around 3 seconds) without getting a block away is set down on the nearest open spot beside it. The plugin's own trips and paths to a container are not affected.
+
 ## 3.4.1 (2026-12-13)
 
 Bug fixes only: no new settings or commands. Upgrading is recommended for every server, especially for the fix for a sign with several stars in a row that could stall the server, and the fix that stops `/cgc route`, `/cgc overflow` and `/cgc check` from showing chests in other players' claims.

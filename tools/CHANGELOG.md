@@ -8,6 +8,9 @@ Versions are the plugin release each change came out with.
 
 ## 3.5.0 (in progress)
 
+### New
+- `cauldrons`: a new scenario `cauldron-lava-row-under-ledge`. It builds a row of lava cauldrons set into the floor under a low ledge, the middle one empty, and puts a golem on the empty one's rim. Within 90 seconds the golem must be off the row, on the floor in front, and never in a filled cauldron.
+
 ## 3.4.1 (2026-12-13)
 
 ### New
