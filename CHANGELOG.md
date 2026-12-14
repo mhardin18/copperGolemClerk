@@ -8,6 +8,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (in progress)
 
+### Changed
+- With `debug: true`, the log says when a chest lid a golem opened stays open over 20 seconds, with what the golem was doing when it opened it and what it's doing now, and how long the lid stayed open once it closes. It also says when a plugin job sends a golem off while a chest it opened is still open, with the code that sent it. These lines start with "Lid watch:".
+
 ## 3.4.1 (2026-12-13)
 
 Bug fixes only: no new settings or commands. Upgrading is recommended for every server, especially for the fix for a sign with several stars in a row that could stall the server, and the fix that stops `/cgc route`, `/cgc overflow` and `/cgc check` from showing chests in other players' claims.
