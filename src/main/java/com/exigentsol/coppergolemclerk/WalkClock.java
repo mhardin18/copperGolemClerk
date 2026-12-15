@@ -73,6 +73,12 @@ final class WalkClock {
         return stalledMillis > STALL_MILLIS || now - startedMillis > ceilingMillis;
     }
 
+    /** Time up to now doesn't count as stalling (the golem is waiting its turn, not stuck). */
+    void hold(long now) {
+        stalledMillis = 0;
+        lastCheck = now;
+    }
+
     /** Why it gave up, for debug logs. */
     String reason(long now) {
         return now - startedMillis > ceilingMillis

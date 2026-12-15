@@ -173,7 +173,7 @@ final class HomeFinder {
     void tickClocks() {
         for (UUID id : searches.keySet()) {
             Entity golem = Bukkit.getEntity(id);
-            if (golem != null && likelyActive(golem)) {
+            if (golem != null && likelyActive(golem) && !held.test(id)) {
                 activeMillis.merge(id, 1000L, Long::sum);
                 if (golem instanceof LivingEntity living && living.getEquipment() != null
                         && !living.getEquipment().getItemInMainHand().isEmpty()) {
@@ -181,6 +181,13 @@ final class HomeFinder {
                 }
             }
         }
+    }
+
+    /** Golems whose search clock stands still for now (ReachDelivery.holdsSearch: walking to a high chest). */
+    private java.util.function.Predicate<UUID> held = id -> false;
+
+    void holdClockWhile(java.util.function.Predicate<UUID> hold) {
+        this.held = hold;
     }
 
     private boolean likelyActive(Entity golem) {
