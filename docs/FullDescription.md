@@ -297,7 +297,7 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - **Hold bamboo** to see a label over each golem saying what it's doing ("carrying 16 birch
   log", "fetching granite", "lost, walking home") and how weathered it is.
 - **Right-click a golem with bamboo** to switch that one golem back to plain vanilla sorting.
-- In a GriefPrevention claim you **get told** when one of your labelled chests is full, even
+- In a GriefPrevention claim you **get told** when every chest for an item is full, even
   if you were offline at the time. You also get a summary of what your golems sorted while you
   were away.
 
