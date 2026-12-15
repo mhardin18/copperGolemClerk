@@ -8,6 +8,12 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (in progress)
 
+### Changed
+- Full-chest alerts (`full-chest-alerts`) are sent only when the item has nowhere to go but `[Overflow]` (or back to its copper chest). While any chest that takes the item, by label, group or contents, has room, there is no alert, and a full `[Overflow]` chest is not reported for an item that has a home. Before, every full labelled chest sent its own alert on every delivery past `alert-cooldown-minutes`, even when another chest for the item had room.
+  - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
+  - The same set of chests is not repeated within `alert-cooldown-minutes`.
+  - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
+
 ### Fixed
 - **Chests above vanilla's reach**
   - With `deliver-reach` above 2, a golem whose walk to a high chest stalled could send its item to `[Overflow]` while the right chest had room. Its time for matching chests kept running during the walk. Now that time is held during the walk and between tries. A walk that is given up is tried again, 3 walks in all, 5 seconds apart, before the chest is skipped for a minute. After that the time runs on as before, so a chest no golem can reach still ends in `[Overflow]`, and nothing is held for good.

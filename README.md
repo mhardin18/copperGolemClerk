@@ -1032,11 +1032,16 @@ Golems whose chest isn't in a claim are never teleported.
 
 ### Full-chest alerts
 
-The plugin sends an alert when a golem can't put an item in the chest labelled for it
-because the chest is full. It also does so when an `[Overflow]` chest is full or nearly full
-(`overflow-alert-percent`, default 90% of its slots).
+The plugin sends an alert when a golem can't put an item in any chest that takes it, so
+the item has to go to `[Overflow]`. While one chest for the item (by label, group or contents)
+has room, there is no alert. One alert names all the full chests for the item. It also
+alerts when an `[Overflow]` chest is nearly full (`overflow-alert-percent`, default 90% of
+its slots).
 
-> [Golem Clerk] The [logs] chest at 120, 64, -40 is full: golems can't put birch log in it.
+> [Golem Clerk] The [logs] chests at 120, 64, -40, 124, 64, -40 and 128, 64, -40 are all full: golems can't put birch log in them.
+
+With more than 3 full chests it reads "A, B, C and 2 more". Chests with different labels
+are called "The labelled chests".
 
 Who hears it:
 
@@ -1046,7 +1051,7 @@ Who hears it:
   tell, so it goes to the players online with `coppergolemclerk.alerts` (ops by default),
   typically the server's staff.
 
-Every alert is also logged. The same chest isn't mentioned again for `alert-cooldown-minutes`
+Every alert is also logged. The same chests aren't mentioned again for `alert-cooldown-minutes`
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
 A golem that takes an item out of a copper chest and puts it in a chest no label chose (one
@@ -1506,7 +1511,7 @@ line number, and the old settings are kept.
 | `golem-toggle-item` | `bamboo` | Right-clicking a golem with this item switches it between this plugin and plain vanilla. `none` turns switching off. |
 | `mode-markers` | `true` | While a player holds the toggle item, golems using the plugin show them a small green light. |
 | `status-labels` | `true` | While a player holds the toggle item, golems within 48 blocks show them what they're doing and how weathered they are. |
-| `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when a labelled chest is full or an `[Overflow]` chest fills up. Offline owners are told when they join. |
+| `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when every chest for an item is full (it has to go to `[Overflow]`) or an `[Overflow]` chest fills up. Offline owners are told when they join. |
 | `overflow-alert-percent` | `90` | Warn when an `[Overflow]` chest has this share of its slots in use. `0`: only when completely full. |
 | `alert-cooldown-minutes` | `30` | Don't repeat an alert about the same chest more often than this. |
 | `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |

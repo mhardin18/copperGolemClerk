@@ -573,6 +573,7 @@ final class HomeFinder {
         Set<Pos> high = new HashSet<>();
         int reach = plugin.deliverReach();
         int bestSpecificity = Integer.MAX_VALUE;
+        FullChests full = golem != null && plugin.fullChestAlerts() ? new FullChests() : null;
 
         for (BlockState state : containersInRange(at, golem != null && Seats.riding(golem), HomeFinder::isDestination)) {
             if (!(state instanceof Container container)) {
@@ -625,8 +626,8 @@ final class HomeFinder {
                 }
             }
 
-            if (golem != null && plugin.fullChestAlerts()) {
-                alertIfFull(block, halves, inventory, kind, held);
+            if (full != null) {
+                full.note(block, halves, inventory, kind, held);
             }
             if (kind.isHome() && ChestMatcher.hasRoom(held, inventory)) {
                 allMatching.addAll(halves);
@@ -644,49 +645,122 @@ final class HomeFinder {
                 empty.addAll(halves);
             }
         }
+        if (full != null) {
+            full.alert(held, !allMatching.isEmpty());
+        }
         return new Homes(matching, allMatching, overflow, empty, high);
     }
 
     /**
-     * full-chest-alerts: a labelled chest with no room for an item it's labelled for, or an
-     * [Overflow] chest that's full or nearly (overflow-alert-percent of its slots in use).
+     * full-chest-alerts, for one search: a labelled chest with no room for an item it's labelled
+     * for, or an [Overflow] chest that's full or nearly (overflow-alert-percent of its slots in
+     * use). A full chest is only worth an alert when the item has nowhere else to go: while any
+     * chest that takes it (by label, group or contents) has room, full ones are left unsaid, and
+     * so is a full [Overflow] chest. Only when it's bound for [Overflow] (or back to its copper
+     * chest) does one alert name all the full chests for it (four [dirt] chests, three of them
+     * full, used to send three alerts on every delivery past the cooldown).
      */
-    private void alertIfFull(Block block, Set<Pos> halves, Inventory inventory, ChestMatcher.Kind kind, ItemStack held) {
-        if (kind != ChestMatcher.Kind.LABEL_MATCH && kind != ChestMatcher.Kind.OVERFLOW) {
-            return;
-        }
-        Pos first = halves.stream().min(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z)).orElse(Pos.of(block));
-        Location place = new Location(block.getWorld(), first.x(), first.y(), first.z());
-        String where = Alerts.at(place);
-        String id = block.getWorld().getName() + ":" + first;
-        boolean room = ChestMatcher.hasRoom(held, inventory);
-        if (kind == ChestMatcher.Kind.LABEL_MATCH) {
+    private final class FullChests {
+        /** Full labelled chests for the item, and their labels. */
+        private final List<Pos> fullLabelled = new ArrayList<>();
+        private final Set<String> labels = new java.util.LinkedHashSet<>();
+        private final List<Pos> fullOverflow = new ArrayList<>();
+        private boolean overflowRoom;
+        private World world;
+
+        void note(Block block, Set<Pos> halves, Inventory inventory, ChestMatcher.Kind kind, ItemStack held) {
+            if (kind != ChestMatcher.Kind.LABEL_MATCH && kind != ChestMatcher.Kind.OVERFLOW) {
+                return;
+            }
+            world = block.getWorld();
+            Pos first = halves.stream().min(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z)
+                    .thenComparingInt(Pos::y)).orElse(Pos.of(block));
+            boolean room = ChestMatcher.hasRoom(held, inventory);
+            if (kind == ChestMatcher.Kind.LABEL_MATCH) {
+                if (!room) {
+                    fullLabelled.add(first);
+                    labels.add(String.join("", matcher.labelsOf(inventory).names()));
+                }
+                return;
+            }
             if (!room) {
-                String label = String.join("", matcher.labelsOf(inventory).names());
-                plugin.alerts().send("full:" + id, place, "The " + label + " chest at " + where
-                        + " is full: golems can't put " + held.getType().getKey().getKey().replace('_', ' ') + " in it.");
+                fullOverflow.add(first);
+                return;
             }
-            return;
+            overflowRoom = true;
+            fillingAlert(block, first, inventory);
         }
-        if (!room) {
-            plugin.alerts().send("overflow-full:" + id, place, "The [Overflow] chest at " + where + " is full.");
-            return;
-        }
-        int percent = plugin.overflowAlertPercent();
-        if (percent <= 0 || percent >= 100) {
-            return;
-        }
-        ItemStack[] slots = inventory.getStorageContents();
-        int used = 0;
-        for (ItemStack s : slots) {
-            if (s != null && !s.isEmpty()) {
-                used++;
+
+        /** hasHome: some chest that takes the item has room, so nothing is said. */
+        void alert(ItemStack held, boolean hasHome) {
+            if (world == null || hasHome) {
+                return;
+            }
+            String item = held.getType().getKey().getKey().replace('_', ' ');
+            if (!fullLabelled.isEmpty()) {
+                String what = labels.size() == 1 ? labels.iterator().next() : "labelled";
+                send("full", fullLabelled, "The " + what + " chest", "The " + what + " chests",
+                        "golems can't put " + item + " in it.", "golems can't put " + item + " in them.");
+            }
+            if (!overflowRoom && !fullOverflow.isEmpty()) {
+                send("overflow-full", fullOverflow, "The [Overflow] chest", "The [Overflow] chests", null, null);
             }
         }
-        int filled = (int) Math.floor(100.0 * used / slots.length);
-        if (filled >= percent) {
-            plugin.alerts().send("overflow-filling:" + id, place, "The [Overflow] chest at " + where + " is "
-                    + filled + "% full (" + used + " of " + slots.length + " slots).");
+
+        /** One alert for these chests; each still counts as a full chest for the join summary. */
+        private void send(String kind, List<Pos> chests, String one, String many, String tailOne, String tailMany) {
+            chests.sort(Comparator.comparingInt(Pos::x).thenComparingInt(Pos::z).thenComparingInt(Pos::y));
+            Location place = new Location(world, chests.get(0).x(), chests.get(0).y(), chests.get(0).z());
+            String text;
+            String key;
+            if (chests.size() == 1) {
+                key = kind + ":" + world.getName() + ":" + chests.get(0);
+                text = one + " at " + Alerts.at(place) + " is full" + (tailOne == null ? "." : ": " + tailOne);
+            } else {
+                // Keyed by the chests, so the same set isn't repeated within the cooldown.
+                StringBuilder ids = new StringBuilder();
+                chests.forEach(p -> ids.append(p.x()).append(',').append(p.y()).append(',').append(p.z()).append(';'));
+                key = kind + "-all:" + world.getName() + ":" + ids;
+                List<String> where = new ArrayList<>();
+                for (int i = 0; i < chests.size() && i < 3; i++) {
+                    Pos p = chests.get(i);
+                    where.add(Alerts.at(new Location(world, p.x(), p.y(), p.z())));
+                }
+                String list = chests.size() <= 3 ? joinAnd(where) : String.join(", ", where) + " and " + (chests.size() - 3) + " more";
+                text = many + " at " + list + " are all full" + (tailMany == null ? "." : ": " + tailMany);
+            }
+            if (plugin.alerts().send(key, place, text) && chests.size() > 1 && plugin.stats() != null) {
+                UUID owner = plugin.alerts().claimOwner(place);
+                for (Pos p : chests) {
+                    plugin.stats().noteFull(owner, kind + ":" + world.getName() + ":" + p);
+                }
+            }
+        }
+
+        private static String joinAnd(List<String> parts) {
+            return parts.size() == 1 ? parts.get(0)
+                    : String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
+        }
+
+        private void fillingAlert(Block block, Pos first, Inventory inventory) {
+            int percent = plugin.overflowAlertPercent();
+            if (percent <= 0 || percent >= 100) {
+                return;
+            }
+            ItemStack[] slots = inventory.getStorageContents();
+            int used = 0;
+            for (ItemStack s : slots) {
+                if (s != null && !s.isEmpty()) {
+                    used++;
+                }
+            }
+            int filled = (int) Math.floor(100.0 * used / slots.length);
+            if (filled >= percent) {
+                Location place = new Location(block.getWorld(), first.x(), first.y(), first.z());
+                plugin.alerts().send("overflow-filling:" + block.getWorld().getName() + ":" + first, place,
+                        "The [Overflow] chest at " + Alerts.at(place) + " is " + filled + "% full (" + used + " of "
+                                + slots.length + " slots).");
+            }
         }
     }
 
