@@ -8,6 +8,12 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (in progress)
 
+### Fixed
+- **Chests above vanilla's reach**
+  - With `deliver-reach` above 2, a golem whose walk to a high chest stalled could send its item to `[Overflow]` while the right chest had room. Its time for matching chests kept running during the walk. Now that time is held during the walk and between tries. A walk that is given up is tried again, 3 walks in all, 5 seconds apart, before the chest is skipped for a minute. After that the time runs on as before, so a chest no golem can reach still ends in `[Overflow]`, and nothing is held for good.
+  - Another golem standing on the delivery spot is no longer counted as a stall. The golem heads for another free spot at the chest, or waits up to 30 seconds.
+  - With `debug` on, the give-up line says where the golem stopped, whether another golem was on its spot, and which try it was ("try 2 of 3").
+
 ## 3.4.1 (2026-12-13)
 
 Bug fixes only: no new settings or commands. Upgrading is recommended for every server, especially for the fix for a sign with several stars in a row that could stall the server, and the fix that stops `/cgc route`, `/cgc overflow` and `/cgc check` from showing chests in other players' claims.
