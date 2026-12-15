@@ -13,6 +13,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
   - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
+### Fixed
+- **Golems and cauldrons**
+  - A golem is no longer stuck for good on an empty cauldron in a row of lava cauldrons under a low ledge. Vanilla kept pushing it toward the next lava cauldron and `avoid-cauldrons` kept turning it back. Now a golem's own path that ends on a filled cauldron's rim or in it is refused, and a golem turned back at a cauldron about 60 times in a row (around 3 seconds) without getting a block away is set down on the nearest open spot beside it. The plugin's own trips and paths to a container are not affected.
 
 ## 3.4.1 (2026-12-13)
 

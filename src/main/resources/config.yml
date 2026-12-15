@@ -390,6 +390,8 @@ avoid-portals: true
 # alight. Golems filling buckets at a lava cauldron stand beside it as before.
 # An idle golem turned back from one doesn't wander within about 2 blocks of it for
 # 30 seconds, so a cauldron in a nook doesn't draw it back again and again.
+# A golem turned back at a cauldron again and again is set down beside it, and golems
+# don't walk onto a filled cauldron's rim on their own.
 # Golems stepping aside for each other (golems-give-way) avoid these cauldrons too.
 # Golems on a lead or riding something are left alone (a player is taking them).
 avoid-cauldrons: true
