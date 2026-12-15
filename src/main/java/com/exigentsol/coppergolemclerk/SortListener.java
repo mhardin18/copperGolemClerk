@@ -54,6 +54,7 @@ public final class SortListener implements Listener {
         this.fetcher = new OverflowFetcher(plugin, homes, returns);
         this.tidier = new ChestTidier(plugin);
         this.reach = new ReachDelivery(plugin, matcher, homes, tidier);
+        homes.holdClockWhile(reach::holdsSearch);
         this.furnaces = new FurnaceFeeder(plugin, homes, returns);
         fetcher.setFurnaces(furnaces);
         plugin.getServer().getScheduler().runTaskTimer(plugin, furnaces::tick, 20, 20);

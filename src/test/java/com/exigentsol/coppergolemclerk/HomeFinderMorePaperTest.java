@@ -401,6 +401,26 @@ class HomeFinderMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aSearchClockStandsStillWhileHeld() {
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        UUID id = g.getUniqueId();
+        HomeFinder h = homes();
+        h.startSearch(g, LOG, copperChest(3, 3));
+        g.walking = true;
+        boolean[] hold = {true};
+        h.holdClockWhile(x -> hold[0] && x.equals(id));
+        try {
+            h.tickClocks();
+            assertEquals(0L, (long) activeMillis().get(id), "walking to a high chest: held");
+            hold[0] = false;
+            h.tickClocks();
+            assertEquals(1000L, (long) activeMillis().get(id), "runs again once let go");
+        } finally {
+            h.holdClockWhile(plugin.sortListener().reach()::holdsSearch);
+        }
+    }
+
+    @Test
     void aGoneGolemsClockStandsStillAndPruneDropsOldSearches() {
         HomeFinder h = homes();
         UUID gone = UUID.randomUUID();

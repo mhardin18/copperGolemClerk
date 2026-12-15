@@ -823,7 +823,10 @@ plugin moves the items, as it does for chests above vanilla's reach.
 When the plugin walks a golem somewhere (a furnace, a supply, a far or high chest, an
 overflow chest), it gives up once the golem has gone 10 seconds without getting a block
 closer. A stuck golem moves on quickly, and a slow one (Slowness, soul sand, a crowd) gets
-there. No walk lasts longer than twice the time for the whole `search-distance`: 81 seconds
+there. For a far or high chest, a given-up walk is tried again (3 walks in all, 5 seconds
+apart), and the golem's time for matching chests is held meanwhile. With `debug` on, the
+give-up line says where the golem stopped, whether another golem was on its spot, and which
+try it was. No walk lasts longer than twice the time for the whole `search-distance`: 81 seconds
 at 32, 132 at 64, 235 at 128. Time frozen in a chunk the server isn't ticking doesn't count.
 
 A bigger area costs more. Each search covers about 2.5 times as many chunks at 64 as at 32,
@@ -866,6 +869,12 @@ opens the chest and moves the items, as the golem would.
 - Only floor a golem can walk to counts. The top of the ground behind a wall of chests built
   into a hillside doesn't make the top row count as low.
 - A chest within vanilla's reach is still preferred over an equally good one higher up.
+- The golem's time for matching chests (after which it uses `[Overflow]`) is held while it
+  walks to a high chest, and between tries. A walk given up (no closer in 10 seconds) is tried
+  again, 3 walks in all, 5 seconds apart. Then the chest is skipped for a minute and the time
+  runs on as usual, so a chest no golem can reach still ends in `[Overflow]`.
+- Another golem standing on the delivery spot doesn't count as a stall. The golem heads for
+  another free spot at the chest, or waits up to 30 seconds.
 
 `/cgc check` on a high chest says how many rows up it is and whether golems reach it. It also
 says when a chest is level with a spot golems can't walk to (asking a golem nearby), and how
