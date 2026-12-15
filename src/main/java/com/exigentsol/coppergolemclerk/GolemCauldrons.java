@@ -77,6 +77,13 @@ final class GolemCauldrons implements Listener {
     static final long KEEP_AWAY_MILLIS = 30_000;
     /** How near the cauldron (sideways, from its middle) a path's end counts as going back to it. */
     static final double KEEP_AWAY_RADIUS = 2.5;
+    /**
+     * Turn-backs in a row (each within PINNED_GAP_MILLIS of the last, the golem still within a
+     * block of where they began) before a golem on the ground is set down beside the cauldron.
+     * A walk around replans its hop at STUCK_TICKS first.
+     */
+    static final int PINNED_MOVES = 60;
+    static final long PINNED_GAP_MILLIS = 2_000;
     /** The clock for keeping away, a seam: tests move it on. */
     static java.util.function.LongSupplier clock = System::currentTimeMillis;
 
@@ -155,6 +162,20 @@ final class GolemCauldrons implements Listener {
     private final Map<UUID, Map.Entry<Block, Long>> keepAway = new HashMap<>();
     /** When each golem's refused path was last logged: vanilla retries every few ticks. */
     private final Map<UUID, Long> keepAwayLogged = new HashMap<>();
+    /** Golems on the ground turned back again and again at one spot: where it began, how many, when last. */
+    private final Map<UUID, Pin> pins = new HashMap<>();
+    private final Map<UUID, Long> ontoLogged = new HashMap<>();
+
+    private static final class Pin {
+        final Location at;
+        int moves;
+        long last;
+
+        Pin(Location at, long now) {
+            this.at = at;
+            this.last = now;
+        }
+    }
     private static final long KEEP_AWAY_LOG_MILLIS = 2_000;
     private boolean planning;
 
@@ -297,6 +318,32 @@ final class GolemCauldrons implements Listener {
         }
         event.setCancelled(true);
         keepAway.put(id, Map.entry(cauldron, clock.getAsLong() + KEEP_AWAY_MILLIS));
+        boolean falling = event.getTo().getY() < event.getFrom().getY() - 0.01;
+        if (!falling && pinned(id, event.getFrom())) {
+            // Turned back again and again where it stands, and nothing (vanilla's path, a walk
+            // around) gets it anywhere: on the rim of an empty cauldron between filled ones, say,
+            // with vanilla pushing it on toward the next one. Set it down off the cauldrons.
+            pins.remove(id);
+            detours.remove(id);
+            held.remove(id);
+            paths.stop(golem);
+            Location beside = besideOf(cauldron, event.getFrom());
+            if (beside != null) {
+                later(golem, () -> {
+                    golem.setVelocity(new Vector());
+                    PluginPaths.teleport(golem, beside);
+                });
+            }
+            if (plugin.debug()) {
+                Location from = event.getFrom();
+                plugin.getLogger().info(String.format("A copper golem at %d,%d,%d was turned back at the %s at %d,%d,%d %d times in a row; %s",
+                        from.getBlockX(), from.getBlockY(), from.getBlockZ(), pretty(cauldron.getType()),
+                        cauldron.getX(), cauldron.getY(), cauldron.getZ(), PINNED_MOVES,
+                        beside == null ? "nowhere to set it down"
+                                : String.format("set it down at %d,%d,%d", beside.getBlockX(), beside.getBlockY(), beside.getBlockZ())));
+            }
+            return;
+        }
         if (detour != null) {
             if (++detour.stuck >= STUCK_TICKS) {
                 detour.stuck = 0;
@@ -307,7 +354,6 @@ final class GolemCauldrons implements Listener {
         }
         Location goal = paths.goal(golem);
         paths.stop(golem);
-        boolean falling = event.getTo().getY() < event.getFrom().getY() - 0.01;
         int ticks = falling ? held.merge(id, 1, Integer::sum) : 0;
         if (!falling) {
             held.remove(id);
@@ -351,10 +397,30 @@ final class GolemCauldrons implements Listener {
             return;
         }
         Location to = event.getLoc();
-        if (to == null || PluginPaths.mine() || !guarding(golem) || !emptyHanded(golem)) {
+        if (to == null || PluginPaths.mine() || !guarding(golem)) {
             return;
         }
         long now = clock.getAsLong();
+        Block onto = endsOn(to);
+        if (onto != null && !atContainer(to)) {
+            // Vanilla's own path (wandering, carrying or not) to stand on a filled cauldron's rim:
+            // onMove would turn it back at the edge every time. Seen on a survival server: a row
+            // of lava cauldrons under a low ledge, one empty among them. Vanilla walked a golem
+            // onto the empty one's rim on its way to the next and pushed on; turned back every
+            // tick, it stood there for good.
+            event.setCancelled(true);
+            Long logged = ontoLogged.get(id);
+            if (plugin.debug() && (logged == null || now - logged >= KEEP_AWAY_LOG_MILLIS)) {
+                ontoLogged.put(id, now);
+                ontoLogged.keySet().removeIf(g -> plugin.getServer().getEntity(g) == null);
+                plugin.getLogger().info(String.format("Kept a copper golem from walking onto the %s at %d,%d,%d",
+                        pretty(onto.getType()), onto.getX(), onto.getY(), onto.getZ()));
+            }
+            return;
+        }
+        if (!emptyHanded(golem)) {
+            return;
+        }
         Map.Entry<Block, Long> away = keepAway.get(id);
         if (away != null) {
             if (now > away.getValue()) {
@@ -376,6 +442,47 @@ final class GolemCauldrons implements Listener {
         if (none != null && System.currentTimeMillis() < none.getValue() && none.getKey().equals(to.getBlock())) {
             event.setCancelled(true); // just found to have no way there that keeps clear of the cauldron
         }
+    }
+
+    /**
+     * The filled cauldron a path's end would have the golem in or standing on, or null. The end
+     * is the block its feet go in, or (Paper gives some ends a block up) the one below it when
+     * that's open.
+     */
+    static Block endsOn(Location to) {
+        Block feet = to.getBlock();
+        for (int i = 0; i < 2; i++) {
+            if (isFilled(feet.getType())) {
+                return feet;
+            }
+            if (isFilled(feet.getRelative(BlockFace.DOWN).getType())) {
+                return feet.getRelative(BlockFace.DOWN);
+            }
+            if (i == 0 && !GolemTraffic.passable.test(feet.getRelative(BlockFace.DOWN))) {
+                return null;
+            }
+            feet = feet.getRelative(BlockFace.DOWN);
+        }
+        return null;
+    }
+
+    /**
+     * One more turn-back for a golem on the ground: true once it has been turned back
+     * PINNED_MOVES times in a row, each soon after the last, without getting a block away.
+     */
+    private boolean pinned(UUID id, Location from) {
+        long now = clock.getAsLong();
+        Pin pin = pins.get(id);
+        if (pin == null || now - pin.last > PINNED_GAP_MILLIS || !pin.at.getWorld().equals(from.getWorld())
+                || pin.at.distanceSquared(from) > 1.0) {
+            pin = new Pin(from.clone(), now);
+            pins.put(id, pin);
+            if (pins.size() > 64) {
+                pins.entrySet().removeIf(e -> now - e.getValue().last > PINNED_GAP_MILLIS);
+            }
+        }
+        pin.last = now;
+        return ++pin.moves >= PINNED_MOVES;
     }
 
     /** A path's end near a cauldron: within KEEP_AWAY_RADIUS sideways of its middle, and 2 blocks up or down. */
@@ -488,6 +595,7 @@ final class GolemCauldrons implements Listener {
             noWay.keySet().removeIf(g -> plugin.getServer().getEntity(g) == null);
             keepAway.keySet().removeIf(g -> plugin.getServer().getEntity(g) == null);
             keepAwayLogged.keySet().removeIf(g -> !keepAway.containsKey(g));
+            pins.keySet().removeIf(g -> plugin.getServer().getEntity(g) == null);
         }
         Map.Entry<Block, Long> none = noWay.get(id);
         if (none != null && now < none.getValue() && none.getKey().equals(goal.getBlock())) {

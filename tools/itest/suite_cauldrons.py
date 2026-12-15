@@ -193,6 +193,35 @@ def _(c):
     return check
 
 
+@scenario("cauldron-lava-row-under-ledge", "cauldrons", 120, "A row of lava cauldrons set into the floor under a low ledge (stone at head height, a wall behind), the middle one empty, as on a survival server where a golem stood on the empty one's rim for good. A golem put on that rim at the next lava cauldron's edge is pushed toward it for 20 seconds: within 90 seconds it's off the row, on the floor in front, and never in a filled cauldron.")
+def _(c):
+    for dx in range(8, 13):
+        sunken(c, dx, 9, "cauldron" if dx == 10 else "lava_cauldron")
+        c.block(dx, 9, "stone", dy=1)
+        c.block(dx, 8, "stone")
+        c.block(dx, 8, "stone", dy=1)
+    x, y, z = c.abs(10, 9)
+    c.run(f"summon minecraft:copper_golem {x + 0.98} {y} {z + 0.66} {{active_effects:[{LUCK}]}}")
+    w = Watch(c)
+    t = Trigger()
+    off = []
+
+    def check():
+        w.poll()
+        t.fire_when(lambda: True, lambda: None)
+        sel = c.selector("copper_golem")
+        if t.since() < 20:
+            c.r.cmd(f"data merge entity {sel.replace(']', ',limit=1]')} {{Motion:[0.2d,0.0d,0.0d]}}")
+        elif not off:
+            row_box = f"@e[type=minecraft:copper_golem,x={x - 2},y={y},z={z},dx=4,dy=1,dz=0]"
+            on_row = _count(c.r.cmd(f"execute if entity {row_box}"))
+            if on_row == 0 and c.golems() == 1:
+                off.append(t.since())
+        return [(bool(off), f"off the row after {off[0]:.0f} s" if off else "still on the row"),
+                (not off or off[0] <= 90, "within 90 s")] + w.checks()
+    return check
+
+
 # ---- giving way next to them
 
 @scenario("cauldron-give-way-corridor", "cauldrons", 360, "A one-wide corridor with lava cauldrons set into the floor on both sides (glass beyond): two golems carrying in opposite directions meet nose to nose. They sort it out without stepping into a cauldron and both deliver.")

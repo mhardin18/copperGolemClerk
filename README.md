@@ -790,7 +790,9 @@ A golem that ends up in a lava cauldron burns to death. Vanilla golems plan thei
 around lava cauldrons, but nothing stops one that slips at the edge of its path or is
 pushed. Water and powder snow cauldrons count as floor to vanilla, so a golem walks across
 one set into the floor and drops in. With `avoid-cauldrons` (on by default), golems never
-step into or onto a cauldron holding lava, water or powder snow. The step is undone, and the
+step into or onto a cauldron holding lava, water or powder snow. Golems don't walk onto a filled
+cauldron's rim on their own, and one turned back at a cauldron again and again is set down
+beside it. The step is undone, and the
 golem is walked around the cauldron to where it was going, if there's a way within 24 blocks.
 One falling into a cauldron from above is set down beside it. A golem that touches a lava
 cauldron anyway (thrown in, say) isn't hurt or set alight. Golems filling buckets at a lava
