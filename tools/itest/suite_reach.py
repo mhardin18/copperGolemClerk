@@ -253,12 +253,13 @@ def _(c):
 # ---- a busy spot, and one blocked for good (survival 2026-12-14: Tuff in [Overflow])
 
 def alcove_scene(c, golems=3):
-    """A 4-high stack at (14, 10), [tuff] on top, walled in on three sides by stone as high as the
-    stack: the only spot to stand at it is the floor north of it, (14, 9). A copper chest of
+    """A 4-high stack at (14, 10), [tuff] on top, walled in on three sides by stone two blocks
+    higher than the stack (as high as the stack, the tops of the walls would count as spots to
+    stand at it, in row 0): the only spot is the floor north of it, (14, 9). A copper chest of
     16 tuff and a golem for each of `golems` rows."""
     tower(c, 14, 10, "[tuff]")
     for dx, dz in ((13, 10), (15, 10), (14, 11)):
-        for dy in range(4):
+        for dy in range(6):
             c.block(dx, dz, "stone", dy=dy)
     c.chest("overflow", 8, 16)
     c.sign(8, 16, "[Overflow]")
