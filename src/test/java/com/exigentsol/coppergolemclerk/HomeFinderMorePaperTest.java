@@ -568,6 +568,97 @@ class HomeFinderMorePaperTest extends PaperTest {
         assertTrue(told.contains("The [Overflow] chest at 8, " + FLOOR + ", 0 is full."), told);
     }
 
+    private Block fullChest(int x, int z, String label) {
+        Block c = chest(x, z);
+        sign(c, label);
+        for (int i = 0; i < 27; i++) {
+            inv(c).setItem(i, item(Material.STONE, 64));
+        }
+        return c;
+    }
+
+    @Test
+    void fullChestsAreNotReportedWhileOneWithTheSameLabelHasRoom() {
+        PlayerMock admin = admin();
+        fullChest(4, 0, "[logs]");
+        fullChest(4, 2, "[logs]");
+        fullChest(4, 4, "[logs]");
+        Block room = chest(4, 6);
+        sign(room, "[logs]");
+        fullChest(8, 0, "[Overflow]");
+        Block overflowRoom = chest(8, 2);
+        sign(overflowRoom, "[Overflow]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        assertEquals("", heard(admin), "the logs and an [Overflow] chest still have somewhere to go");
+    }
+
+    @Test
+    void whenAllWithTheSameLabelAreFullOneAlertNamesThemAll() {
+        PlayerMock admin = admin();
+        fullChest(4, 0, "[logs]");
+        fullChest(4, 2, "[logs]");
+        fullChest(4, 4, "[logs]");
+        fullChest(8, 0, "[Overflow]");
+        fullChest(8, 2, "[Overflow]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        String told = heard(admin);
+        assertTrue(told.contains("The [logs] chests at 4, " + FLOOR + ", 0, 4, " + FLOOR + ", 2 and 4, " + FLOOR
+                + ", 4 are all full: golems can't put birch log in them."), told);
+        assertEquals(1, told.split("\\[logs\\]", -1).length - 1, "one alert, not three: " + told);
+        assertTrue(told.contains("The [Overflow] chests at 8, " + FLOOR + ", 0 and 8, " + FLOOR + ", 2 are all full."), told);
+        expireCache();
+        homes().homesFor(g, item(LOG, 4));
+        assertEquals("", heard(admin), "the same chests aren't repeated within the cooldown");
+    }
+
+    @Test
+    void manyFullChestsAreListedShort() {
+        PlayerMock admin = admin();
+        for (int z = 0; z <= 8; z += 2) {
+            fullChest(4, z, "[logs]");
+        }
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        String told = heard(admin);
+        assertTrue(told.contains(", 4 and 2 more are all full"), told);
+    }
+
+    @Test
+    void aFullChestIsNotReportedWhileAChestWithAnotherLabelTakesTheItem() {
+        PlayerMock admin = admin();
+        fullChest(4, 0, "[birch_log]");
+        Block other = chest(4, 2);
+        sign(other, "[logs]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        assertEquals("", heard(admin), "the logs still have a home ([logs])");
+    }
+
+    @Test
+    void aFullOverflowChestIsNotReportedForAnItemWithAHome() {
+        PlayerMock admin = admin();
+        Block logs = chest(4, 0);
+        sign(logs, "[logs]");
+        fullChest(8, 0, "[Overflow]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        assertEquals("", heard(admin), "the logs aren't going to [Overflow]");
+    }
+
+    @Test
+    void fullChestsWithDifferentLabelsMakeOneAlert() {
+        PlayerMock admin = admin();
+        fullChest(4, 0, "[birch_log]");
+        fullChest(4, 2, "[logs]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 4));
+        homes().homesFor(g, item(LOG, 4));
+        String told = heard(admin);
+        assertTrue(told.contains("The labelled chests at 4, " + FLOOR + ", 0 and 4, " + FLOOR
+                + ", 2 are all full: golems can't put birch log in them."), told);
+    }
+
     @Test
     void anOverflowChestThatIsNearlyFullIsReportedAtThePercent() {
         PlayerMock admin = admin();
