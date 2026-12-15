@@ -28,6 +28,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arena  # noqa: E402
 import impact  # noqa: E402
+import progress  # noqa: E402
 import results as saved  # noqa: E402
 import suite_alerts  # noqa: E402,F401
 import suite_books  # noqa: E402,F401
@@ -115,11 +116,6 @@ def select(argv):
         if (named or everything) and not (s["manual"] and not any(w in s["name"] for w in words)):
             if not ("--parallel-only" in argv and s["alone"]):
                 picked.append((i, s))
-    alone = [s for _, s in picked if s["alone"]]
-    if changed or "--parallel-only" in argv:
-        # Parallel scenarios finish together in about 12 minutes; each alone one takes about half its limit.
-        print(f"{len(picked)} scenario(s), {len(alone)} run one at a time: about "
-              f"{12 + sum(s['timeout'] for s in alone) // 120} minutes.")
     return picked
 
 
@@ -147,8 +143,9 @@ def unexpected_errors(lines, allowed):
     return out
 
 
-def run_batch(r, log, batch, keep, results=None):
-    """Build a batch of scenarios, poll until each passes or times out. Returns results."""
+def run_batch(r, log, batch, keep, results=None, progress=None):
+    """Build a batch of scenarios, poll until each passes or times out. Returns results.
+    progress (the parallel batch's): the whole run's position, put in front of the progress lines."""
     cells, checks, done, last = {}, {}, {}, None
     for i, s in batch:
         cells[i] = arena.Cell(r, i, log, s["dimension"], s.get("place"))
@@ -206,7 +203,11 @@ def run_batch(r, log, batch, keep, results=None):
             check_round()
             left = [s["name"] for i, s in batch if i not in done]
             if left and len(left) != last:
-                print(f"  {len(batch) - len(left)}/{len(batch)} finished; waiting on {', '.join(left)}", flush=True)
+                ahead = ""
+                if progress is not None:
+                    progress.parallel(len(batch) - len(left))
+                    ahead = f"{progress}: "
+                print(f"  {ahead}{len(batch) - len(left)}/{len(batch)} finished; waiting on {', '.join(left)}", flush=True)
                 last = len(left)
     finally:
         if not keep:
@@ -278,6 +279,9 @@ def main(argv):
 
     parallel = [(i, s) for i, s in chosen if not s["alone"]]
     alone = [(i, s) for i, s in chosen if s["alone"]]
+    where = progress.Progress(parallel, alone)
+    print(f"{len(chosen)} scenario(s), {len(alone)} run one at a time: about {where.minutes()} minutes"
+          " (from how long each took in earlier runs).")
     results = {}
     started = time.time()
     interrupted = False
@@ -285,13 +289,15 @@ def main(argv):
         try:
             if parallel:
                 print(f"Running {len(parallel)} scenario(s) in parallel at x={arena.X0}, y={arena.Y} ...")
-                cells, done = run_batch(r, log, parallel, keep, results)
+                cells, done = run_batch(r, log, parallel, keep, results, where)
                 results.update({i: (cells[i], d) for i, d in done.items()})
+                where.parallel(len(parallel))
             for i, s in alone:
-                print(f"Running {s['name']} on its own ...")
+                print(f"{where}: running {s['name']} on its own ...")
                 try:
                     cells, done = run_batch(r, log, [(i, s)], keep, results)
                     results.update({i: (cells[i], d) for i, d in done.items()})
+                    where.finished(i)
                 finally:
                     if put_back(config_before, groups_before):  # options/config tests change settings and groups
                         r.cmd("coppergolemclerk reload")

@@ -23,8 +23,18 @@ import org.bukkit.inventory.ItemStack;
  * Vanilla golems can't open those, so when the chest a golem should use is one of them,
  * the plugin walks it to the spot below (Paper's pathfinder, re-issued each second) and,
  * once it's within reach, opens the lid, puts the item in and closes the lid, as a vanilla
- * delivery would. Gives up after 30 seconds (longer for long walks); the golem's search
- * clock keeps running, so it moves on to other chests in time as usual.
+ * delivery would. A walk is given up when the golem stops getting closer (WalkClock).
+ *
+ * While the walk lasts, the golem's search clock (HomeFinder's steps: matching chests, then
+ * [Overflow]) is held, so a slow walk to the item's own chest can't run its time for matching
+ * chests out and send the item to [Overflow]. A walk given up is tried again (MAX_TRIES walks in
+ * all, a few seconds apart, the clock still held); after the last, the chest is skipped for a
+ * minute and the clock runs on as before, so a chest that can't be reached at all still ends in
+ * [Overflow] in time, never an item held for good.
+ *
+ * Another golem standing on the spot (just delivered, say) isn't a stall: the golem heads for
+ * another free spot at the chest, or waits (BUSY_WAIT_MILLIS at most) for golems-give-way or
+ * the other golem to clear it.
  *
  * search-distance: chests past vanilla's 32 blocks are handled the same way, at any row
  * golems reach (vanilla never offers them as targets).
@@ -40,6 +50,20 @@ final class ReachDelivery {
     }
 
     private static final long SKIP_AFTER_GIVING_UP_MILLIS = 60_000;
+    /** Walks to one chest before it's skipped for SKIP_AFTER_GIVING_UP_MILLIS. */
+    static final int MAX_TRIES = 3;
+    /** The pause between one given-up walk and the next try. */
+    static final long RETRY_AFTER_MILLIS = 5_000;
+    /** How long after a given-up walk the search clock stays held waiting for the next try. */
+    static final long HOLD_BETWEEN_TRIES_MILLIS = 15_000;
+    /** The longest one walk waits for another golem to clear its spot. */
+    static final long BUSY_WAIT_MILLIS = 30_000;
+    /** The clock, a seam: tests move it on. */
+    static java.util.function.LongSupplier clock = System::currentTimeMillis;
+
+    /** Walks given up in a row on one chest: the chest, how many, and until when the search clock stays held. */
+    private record Tries(Set<HomeFinder.Pos> halves, int given, long holdUntil) {
+    }
     static final long LID_OPEN_TICKS = 40;
 
     private final CopperGolemClerk plugin;
@@ -49,6 +73,9 @@ final class ReachDelivery {
     private final Map<UUID, Job> jobs = new HashMap<>();
     /** Chests a golem couldn't reach, so it doesn't try again straight away: golem -> chest -> until. */
     private final Map<UUID, Map<HomeFinder.Pos, Long>> failed = new HashMap<>();
+    private final Map<UUID, Tries> tries = new HashMap<>();
+    /** Milliseconds each walk has spent waiting for another golem to clear its spot. */
+    private final Map<UUID, Long> busyWaited = new HashMap<>();
 
     ReachDelivery(CopperGolemClerk plugin, ChestMatcher matcher, HomeFinder homes, ChestTidier tidier) {
         this.plugin = plugin;
@@ -64,7 +91,19 @@ final class ReachDelivery {
     /** True if this golem recently gave up on this chest. */
     boolean recentlyFailed(UUID golem, HomeFinder.Pos chest) {
         Long until = failed.getOrDefault(golem, Map.of()).get(chest);
-        return until != null && until > System.currentTimeMillis();
+        return until != null && until > clock.getAsLong();
+    }
+
+    /**
+     * True while this golem's search clock should stand still: it's walking to a chest above
+     * vanilla's reach (or past its range), or a walk there was just given up and it will try again.
+     */
+    boolean holdsSearch(UUID golem) {
+        if (jobs.containsKey(golem)) {
+            return true;
+        }
+        Tries t = tries.get(golem);
+        return t != null && t.given() < MAX_TRIES && clock.getAsLong() < t.holdUntil();
     }
 
     /** Send the golem to deliver its item to this high chest. False if there's no spot to stand. */
@@ -73,14 +112,26 @@ final class ReachDelivery {
             return false;
         }
         // A spot the golem can walk to, not just the lowest one: it may be behind the wall.
-        Reach.Spot spot = Reach.walkableSpot(copper, halves, Math.max(Reach.VANILLA, plugin.deliverReach()));
+        int maxRow = Math.max(Reach.VANILLA, plugin.deliverReach());
+        Reach.Spot spot = Reach.walkableSpot(copper, halves, maxRow);
         if (spot == null) {
             return false;
         }
+        if (occupant(copper, spot.target()) != null) {
+            Reach.Spot free = freeSpot(copper, halves, maxRow);
+            if (free != null) {
+                spot = free;
+            }
+        }
+        Tries t = tries.get(golem.getUniqueId());
+        if (t != null && !t.halves().equals(halves)) {
+            tries.remove(golem.getUniqueId()); // another chest: its own tries
+        }
+        busyWaited.remove(golem.getUniqueId());
         HomeFinder.Pos first = halves.iterator().next();
         Material container = golem.getWorld().getBlockAt(first.x(), first.y(), first.z()).getType();
         boolean far = HomeFinder.beyondVanilla(golem, halves);
-        long now = System.currentTimeMillis();
+        long now = clock.getAsLong();
         jobs.put(golem.getUniqueId(), new Job(golem.getWorld().getUID(), halves, type, spot.target(),
                 now, HomeFinder.isVanillaTarget(container), far, new WalkClock(spot.target(), now)));
         PluginPaths.moveTo(copper, spot.target());
@@ -97,9 +148,15 @@ final class ReachDelivery {
 
     /** Runs every 10 ticks. */
     void tick() {
-        long now = System.currentTimeMillis();
+        long now = clock.getAsLong();
         failed.values().forEach(m -> m.values().removeIf(t -> t <= now));
         failed.values().removeIf(Map::isEmpty);
+        // A try that never started again in time (the golem took up something else): forgotten.
+        tries.entrySet().removeIf(e -> e.getValue().holdUntil() <= now && !jobs.containsKey(e.getKey()));
+        busyWaited.keySet().retainAll(jobs.keySet());
+        if (tries.size() > 256) {
+            tries.keySet().removeIf(g -> plugin.getServer().getEntity(g) == null);
+        }
         for (var it = jobs.entrySet().iterator(); it.hasNext(); ) {
             var entry = it.next();
             Job job = entry.getValue();
@@ -139,24 +196,99 @@ final class ReachDelivery {
             if (Reach.arrived(golem.getLocation(), golem.getWorld(), job.halves(),
                     Math.max(Reach.VANILLA, plugin.deliverReach()))) {
                 deliver(golem, job);
+                tries.remove(golem.getUniqueId());
                 golem.getPathfinder().stopPathfinding();
                 it.remove();
                 continue;
             }
-            if (job.clock().expired(golem, now)) {
-                for (HomeFinder.Pos p : job.halves()) {
-                    failed.computeIfAbsent(golem.getUniqueId(), k -> new HashMap<>()).put(p, now + SKIP_AFTER_GIVING_UP_MILLIS);
+            CopperGolem onSpot = occupant(golem, job.target());
+            if (onSpot != null) {
+                Reach.Spot free = freeSpot(golem, job.halves(), Math.max(Reach.VANILLA, plugin.deliverReach()));
+                if (free != null && !free.target().equals(job.target())) {
+                    // Another spot at the same chest is free: head there, on a fresh clock.
+                    Job moved = new Job(job.world(), job.halves(), job.type(), free.target(), job.startedMillis(),
+                            job.chest(), job.far(), new WalkClock(free.target(), now));
+                    entry.setValue(moved);
+                    PluginPaths.moveTo(golem, moved.target());
+                    continue;
                 }
+                long waited = busyWaited.merge(golem.getUniqueId(), 500L, Long::sum);
+                if (waited <= BUSY_WAIT_MILLIS) {
+                    job.clock().hold(now); // waiting its turn isn't stalling
+                    PluginPaths.moveTo(golem, job.target());
+                    continue;
+                }
+            }
+            if (job.clock().expired(golem, now)) {
                 golem.getPathfinder().stopPathfinding();
                 it.remove();
-                if (plugin.debug()) {
-                    plugin.getLogger().info(golem.getType() + " couldn't get within reach of a " + (job.far() ? "far" : "high")
-                            + " chest (" + job.clock().reason(now) + "); trying others");
-                }
+                gaveUp(golem, job, onSpot, now);
                 continue;
             }
             PluginPaths.moveTo(golem, job.target()); // vanilla AI may have redirected it
         }
+    }
+
+    /** A walk given up: try again soon, or after MAX_TRIES skip the chest for a minute and let the search run on. */
+    private void gaveUp(CopperGolem golem, Job job, CopperGolem onSpot, long now) {
+        UUID id = golem.getUniqueId();
+        Tries before = tries.get(id);
+        int given = (before != null && before.halves().equals(job.halves()) ? before.given() : 0) + 1;
+        boolean last = given >= MAX_TRIES;
+        long skip = last ? SKIP_AFTER_GIVING_UP_MILLIS : RETRY_AFTER_MILLIS;
+        for (HomeFinder.Pos p : job.halves()) {
+            failed.computeIfAbsent(id, k -> new HashMap<>()).put(p, now + skip);
+        }
+        if (last) {
+            tries.remove(id);
+        } else {
+            tries.put(id, new Tries(job.halves(), given, now + HOLD_BETWEEN_TRIES_MILLIS));
+        }
+        if (plugin.debug()) {
+            Location at = golem.getLocation();
+            Location to = job.target();
+            plugin.getLogger().info(String.format("%s couldn't get within reach of a %s chest (%s), try %d of %d; stopped at %.1f,%.1f,%.1f,"
+                            + " %.1f blocks from its spot %d,%d,%d%s; %s",
+                    golem.getType(), job.far() ? "far" : "high", job.clock().reason(now), given, MAX_TRIES,
+                    at.getX(), at.getY(), at.getZ(), at.distance(to), to.getBlockX(), to.getBlockY(), to.getBlockZ(),
+                    onSpot == null ? "" : ", another golem on it at " + String.format("%.1f,%.1f,%.1f",
+                            onSpot.getX(), onSpot.getY(), onSpot.getZ()),
+                    last ? "trying others" : "trying again in " + RETRY_AFTER_MILLIS / 1000 + "s"));
+        }
+    }
+
+    /** Within this of a spot's middle (sideways, same block height) a golem is standing on it. */
+    private static final double ON_SPOT = 0.75;
+
+    /** Another copper golem standing on this spot, or null. */
+    static CopperGolem occupant(CopperGolem golem, Location spot) {
+        if (spot.getWorld() == null || !spot.getWorld().equals(golem.getWorld())) {
+            return null;
+        }
+        for (Entity e : spot.getWorld().getNearbyEntities(spot, ON_SPOT, 0.5, ON_SPOT)) {
+            if (e instanceof CopperGolem other && !other.equals(golem) && other.isValid()
+                    && other.getLocation().getBlockY() == spot.getBlockY()) {
+                double dx = other.getX() - spot.getX();
+                double dz = other.getZ() - spot.getZ();
+                if (dx * dx + dz * dz <= ON_SPOT * ON_SPOT) {
+                    return other;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The nearest spot at the chest (up to maxRow) with no other golem on it, or null. */
+    private static Reach.Spot freeSpot(CopperGolem golem, Set<HomeFinder.Pos> halves, int maxRow) {
+        Location at = golem.getLocation();
+        Reach.Spot best = null;
+        for (Reach.Spot s : Reach.spotsFor(golem.getWorld(), halves)) {
+            if (s.row() <= maxRow && occupant(golem, s.target()) == null
+                    && (best == null || s.target().distanceSquared(at) < best.target().distanceSquared(at))) {
+                best = s;
+            }
+        }
+        return best;
     }
 
     private void deliver(CopperGolem golem, Job job) {

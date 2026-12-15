@@ -390,6 +390,8 @@ avoid-portals: true
 # alight. Golems filling buckets at a lava cauldron stand beside it as before.
 # An idle golem turned back from one doesn't wander within about 2 blocks of it for
 # 30 seconds, so a cauldron in a nook doesn't draw it back again and again.
+# A golem turned back at a cauldron again and again is set down beside it, and golems
+# don't walk onto a filled cauldron's rim on their own.
 # Golems stepping aside for each other (golems-give-way) avoid these cauldrons too.
 # Golems on a lead or riding something are left alone (a player is taking them).
 avoid-cauldrons: true
@@ -504,8 +506,10 @@ rescue-lost-golems: true
 # LuckPerms. Golems whose home isn't in a claim are never teleported.
 lost-golem-teleport-home: false
 
-# Alerts: players are told when a golem is lost (above), finds a labelled chest full, or
-# an [Overflow] chest is filling up.
+# Alerts: players are told when a golem is lost (above), when every chest for an item is
+# full, or when an [Overflow] chest is filling up.
+# A full labelled chest is reported only when the item has no chest with room left (it has
+# to go to [Overflow]), in one alert naming all the full chests.
 # An alert goes to the owner of the GriefPrevention claim where it happens (an owner who
 # is offline is told when they join). Outside claims, or without GriefPrevention, it
 # goes to online players with coppergolemclerk.alerts (ops by default).

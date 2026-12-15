@@ -248,3 +248,43 @@ def _(c):
     from suite_modes import golem as mode_golem
     mode_golem(c, 4, 10, vanilla=True)
     return lambda: [expect(c, "empty", "birch_log", 8), expect(c, "top", "birch_log", 0)]
+
+
+# ---- a busy spot, and one blocked for good (survival 2026-12-14: Tuff in [Overflow])
+
+def alcove_scene(c, golems=3):
+    """A 4-high stack at (14, 10), [tuff] on top, walled in on three sides by stone two blocks
+    higher than the stack (as high as the stack, the tops of the walls would count as spots to
+    stand at it, in row 0): the only spot is the floor north of it, (14, 9). A copper chest of
+    16 tuff and a golem for each of `golems` rows."""
+    tower(c, 14, 10, "[tuff]")
+    for dx, dz in ((13, 10), (15, 10), (14, 11)):
+        for dy in range(6):
+            c.block(dx, dz, "stone", dy=dy)
+    c.chest("overflow", 8, 16)
+    c.sign(8, 16, "[Overflow]")
+    for n, dz in enumerate((4, 8, 12)[:golems]):
+        c.chest("copper", 2, dz, [("tuff", 16)], block="waxed_copper_chest")
+        c.golem(4, dz)
+
+
+@scenario("deliver-high-busy-spot", "reach", 420, "deliver-reach: 4: three golems each take 16 tuff to the [tuff] chest at the top of a 4-high stack that has one spot to stand at (stone on its other sides). A golem finding another on the spot waits its turn: all 48 go into [tuff], none into [Overflow].", alone=True)
+def _(c):
+    set_options(c, deliver_reach="4")
+    alcove_scene(c)
+    return lambda: [expect(c, "top", "tuff", 48), expect(c, "overflow", "tuff", 0), conserved(c, "tuff", 48)]
+
+
+@scenario("deliver-high-spot-blocked", "reach", 420, "deliver-reach: 4: the one spot at the [tuff] stack is fenced off with glass (open floor, but no way in). The golem tries the walk 3 times, then the tuff goes to [Overflow]: it isn't held for good, and none is lost.", alone=True)
+def _(c):
+    set_options(c, deliver_reach="4")
+    alcove_scene(c, golems=1)
+    for dx, dz in ((13, 9), (15, 9), (13, 8), (14, 8), (15, 8)):
+        for dy in range(5):
+            c.block(dx, dz, "glass", dy=dy)
+
+    def check():
+        last = any("try 3 of 3" in l for l in c.cell_lines())
+        return [(last, "logged the third try"), expect(c, "overflow", "tuff", 16), expect(c, "top", "tuff", 0),
+                conserved(c, "tuff", 16)]
+    return check

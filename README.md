@@ -790,7 +790,9 @@ A golem that ends up in a lava cauldron burns to death. Vanilla golems plan thei
 around lava cauldrons, but nothing stops one that slips at the edge of its path or is
 pushed. Water and powder snow cauldrons count as floor to vanilla, so a golem walks across
 one set into the floor and drops in. With `avoid-cauldrons` (on by default), golems never
-step into or onto a cauldron holding lava, water or powder snow. The step is undone, and the
+step into or onto a cauldron holding lava, water or powder snow. Golems don't walk onto a filled
+cauldron's rim on their own, and one turned back at a cauldron again and again is set down
+beside it. The step is undone, and the
 golem is walked around the cauldron to where it was going, if there's a way within 24 blocks.
 One falling into a cauldron from above is set down beside it. A golem that touches a lava
 cauldron anyway (thrown in, say) isn't hurt or set alight. Golems filling buckets at a lava
@@ -821,7 +823,10 @@ plugin moves the items, as it does for chests above vanilla's reach.
 When the plugin walks a golem somewhere (a furnace, a supply, a far or high chest, an
 overflow chest), it gives up once the golem has gone 10 seconds without getting a block
 closer. A stuck golem moves on quickly, and a slow one (Slowness, soul sand, a crowd) gets
-there. No walk lasts longer than twice the time for the whole `search-distance`: 81 seconds
+there. For a far or high chest, a given-up walk is tried again (3 walks in all, 5 seconds
+apart), and the golem's time for matching chests is held meanwhile. With `debug` on, the
+give-up line says where the golem stopped, whether another golem was on its spot, and which
+try it was. No walk lasts longer than twice the time for the whole `search-distance`: 81 seconds
 at 32, 132 at 64, 235 at 128. Time frozen in a chunk the server isn't ticking doesn't count.
 
 A bigger area costs more. Each search covers about 2.5 times as many chunks at 64 as at 32,
@@ -864,6 +869,12 @@ opens the chest and moves the items, as the golem would.
 - Only floor a golem can walk to counts. The top of the ground behind a wall of chests built
   into a hillside doesn't make the top row count as low.
 - A chest within vanilla's reach is still preferred over an equally good one higher up.
+- The golem's time for matching chests (after which it uses `[Overflow]`) is held while it
+  walks to a high chest, and between tries. A walk given up (no closer in 10 seconds) is tried
+  again, 3 walks in all, 5 seconds apart. Then the chest is skipped for a minute and the time
+  runs on as usual, so a chest no golem can reach still ends in `[Overflow]`.
+- Another golem standing on the delivery spot doesn't count as a stall. The golem heads for
+  another free spot at the chest, or waits up to 30 seconds.
 
 `/cgc check` on a high chest says how many rows up it is and whether golems reach it. It also
 says when a chest is level with a spot golems can't walk to (asking a golem nearby), and how
@@ -1021,11 +1032,16 @@ Golems whose chest isn't in a claim are never teleported.
 
 ### Full-chest alerts
 
-The plugin sends an alert when a golem can't put an item in the chest labelled for it
-because the chest is full. It also does so when an `[Overflow]` chest is full or nearly full
-(`overflow-alert-percent`, default 90% of its slots).
+The plugin sends an alert when a golem can't put an item in any chest that takes it, so
+the item has to go to `[Overflow]`. While one chest for the item (by label, group or contents)
+has room, there is no alert. One alert names all the full chests for the item. It also
+alerts when an `[Overflow]` chest is nearly full (`overflow-alert-percent`, default 90% of
+its slots).
 
-> [Golem Clerk] The [logs] chest at 120, 64, -40 is full: golems can't put birch log in it.
+> [Golem Clerk] The [logs] chests at 120, 64, -40, 124, 64, -40 and 128, 64, -40 are all full: golems can't put birch log in them.
+
+With more than 3 full chests it reads "A, B, C and 2 more". Chests with different labels
+are called "The labelled chests".
 
 Who hears it:
 
@@ -1035,7 +1051,7 @@ Who hears it:
   tell, so it goes to the players online with `coppergolemclerk.alerts` (ops by default),
   typically the server's staff.
 
-Every alert is also logged. The same chest isn't mentioned again for `alert-cooldown-minutes`
+Every alert is also logged. The same chests aren't mentioned again for `alert-cooldown-minutes`
 (default 30). Turn alerts off with `full-chest-alerts: false`.
 
 A golem that takes an item out of a copper chest and puts it in a chest no label chose (one
@@ -1495,7 +1511,7 @@ line number, and the old settings are kept.
 | `golem-toggle-item` | `bamboo` | Right-clicking a golem with this item switches it between this plugin and plain vanilla. `none` turns switching off. |
 | `mode-markers` | `true` | While a player holds the toggle item, golems using the plugin show them a small green light. |
 | `status-labels` | `true` | While a player holds the toggle item, golems within 48 blocks show them what they're doing and how weathered they are. |
-| `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when a labelled chest is full or an `[Overflow]` chest fills up. Offline owners are told when they join. |
+| `full-chest-alerts` | `true` | Tell the claim owner (or players with `coppergolemclerk.alerts`) when every chest for an item is full (it has to go to `[Overflow]`) or an `[Overflow]` chest fills up. Offline owners are told when they join. |
 | `overflow-alert-percent` | `90` | Warn when an `[Overflow]` chest has this share of its slots in use. `0`: only when completely full. |
 | `alert-cooldown-minutes` | `30` | Don't repeat an alert about the same chest more often than this. |
 | `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |

@@ -10,6 +10,18 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ### Changed
 - With `debug: true`, the log says when a chest lid a golem opened stays open over 20 seconds, with what the golem was doing when it opened it and what it's doing now, and how long the lid stayed open once it closes. It also says when a plugin job sends a golem off while a chest it opened is still open, with the code that sent it. These lines start with "Lid watch:".
+- Full-chest alerts (`full-chest-alerts`) are sent only when the item has nowhere to go but `[Overflow]` (or back to its copper chest). While any chest that takes the item, by label, group or contents, has room, there is no alert, and a full `[Overflow]` chest is not reported for an item that has a home. Before, every full labelled chest sent its own alert on every delivery past `alert-cooldown-minutes`, even when another chest for the item had room.
+  - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
+  - The same set of chests is not repeated within `alert-cooldown-minutes`.
+  - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
+
+### Fixed
+- **Chests above vanilla's reach**
+  - With `deliver-reach` above 2, a golem whose walk to a high chest stalled could send its item to `[Overflow]` while the right chest had room. Its time for matching chests kept running during the walk. Now that time is held during the walk and between tries. A walk that is given up is tried again, 3 walks in all, 5 seconds apart, before the chest is skipped for a minute. After that the time runs on as before, so a chest no golem can reach still ends in `[Overflow]`, and nothing is held for good.
+  - Another golem standing on the delivery spot is no longer counted as a stall. The golem heads for another free spot at the chest, or waits up to 30 seconds.
+  - With `debug` on, the give-up line says where the golem stopped, whether another golem was on its spot, and which try it was ("try 2 of 3").
+- **Golems and cauldrons**
+  - A golem is no longer stuck for good on an empty cauldron in a row of lava cauldrons under a low ledge. Vanilla kept pushing it toward the next lava cauldron and `avoid-cauldrons` kept turning it back. Now a golem's own path that ends on a filled cauldron's rim or in it is refused, and a golem turned back at a cauldron about 60 times in a row (around 3 seconds) without getting a block away is set down on the nearest open spot beside it. The plugin's own trips and paths to a container are not affected.
 
 ## 3.4.1 (2026-12-13)
 

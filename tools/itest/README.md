@@ -16,8 +16,8 @@ anything that changes how tests are run, chosen or reported (`run.py`, `run-test
 ```
 python3 -I tools/itest/run.py smoke               # quick sanity check, ~3 min
 python3 -I tools/itest/run.py --changed --parallel-only   # smoke + what this branch touches, ~15-35 min
-python3 -I tools/itest/run.py --changed           # the same with the one-at-a-time scenarios, up to ~1.5 h
-python3 -I tools/itest/run.py                     # everything except manual scenarios (~1.5 h)
+python3 -I tools/itest/run.py --changed           # the same with the one-at-a-time scenarios, up to ~2 h 10 min
+python3 -I tools/itest/run.py                     # everything except manual scenarios (~2 h 10 min)
 python3 -I tools/itest/run.py core world          # suites or scenario names (substring match)
 python3 -I tools/itest/run.py server-restart      # manual: asks you to restart the server
 python3 -I tools/itest/run.py soak                # manual: ~10-minute soak test (soak-hopper-stream)
@@ -43,8 +43,8 @@ The last line it prints says where the results were saved.
 ```
 tools/itest/run-tests.sh smoke        # ~3 min: one or two scenarios per feature
 tools/itest/run-tests.sh quick        # smoke + what this branch changes (--changed --parallel-only), ~15-35 min
-tools/itest/run-tests.sh changed      # the same with the one-at-a-time scenarios, up to ~1.5 h
-tools/itest/run-tests.sh full         # everything except manual scenarios, ~1.5 h
+tools/itest/run-tests.sh changed      # the same with the one-at-a-time scenarios, up to ~2 h 10 min
+tools/itest/run-tests.sh full         # everything except manual scenarios, ~2 h 10 min
 tools/itest/run-tests.sh core reach   # suites or scenario names (any part of a name matches)
 tools/itest/run-tests.sh --no-deploy smoke   # test the jar pluginDev already has
 ```
@@ -102,6 +102,13 @@ newest. Older runs are kept.
 - `output.txt` is everything the run printed. Each line starts with the date and time,
   `[2026-12-12 01:23:45]`. Its plain summary line comes just before the `Results saved in`
   line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
+  - Every run starts with `N scenario(s), M run one at a time: about X minutes`.
+  - Each progress line and each one-at-a-time scenario's start begins with the run's position,
+    e.g. `64% (334/524), about 124 min left: running option-allow-empty-off on its own ...`.
+  - The percentage is by expected time, not by count: the parallel phase is about 5% of a
+    full run's time but 64% of its scenarios. Each scenario is expected to take as long as in
+    the newest earlier run that has it (`summary.json` in `~/claude/itest-results`, newest 30
+    runs), or half its time limit if no run has it.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
@@ -145,8 +152,8 @@ were tested. Then it says whether each failure is a plugin bug or a test-timing 
 |---|---|---|
 | After every change | `run.py smoke` | ~3 min |
 | Before opening a PR | `run.py --changed --parallel-only` | ~15-35 min |
-| Before merging a PR that touches sorting code | `run.py --changed` | up to ~1.5 h |
-| Before a release | `run.py` (full) | ~1.5 h |
+| Before merging a PR that touches sorting code | `run.py --changed` | up to ~2 h 10 min |
+| Before a release | `run.py` (full) | ~2 h 10 min |
 
 `smoke` is the list `impact.SMOKE`: one or two quick scenarios per feature, almost all
 run in parallel.
@@ -194,7 +201,7 @@ error or exception in the server log during a scenario fails it.
 | lifecycle | reloads mid-task, reload spam; manual server restart |
 | perf | hundreds of chests in range, many golems: tick time stays healthy |
 | dimensions | sorting, overflow, fetching, returns, giving way and `/cgc check` in the Nether and the End |
-| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default |
+| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default; a delivery spot another golem is on, and one no golem can get to |
 | cushions | idle copper golems sitting on cushions: sitting down, one golem per cushion, getting up for work and sitting again, greetings first (and getting up to greet), `sit-on-cushions: false`, turning it off stands golems up but not one put there with `/ride` |
 | greet | idle copper golems greeting iron and snow golems: cooldown, not while sorting, off, vanilla mode, unreachable, another floor, no way back, crowds, work interrupting a visit, a golem that dies on the way, no visits far from the copper chest |
 | limits | `max-golems-per-claim` / `claim-blocks-per-extra-golem`: the newest golem over a limit sorts like vanilla and the owner is told; each claim on its own, admin claims, bigger claims get more, under the limit, unclaimed land not limited, vanilla-mode golems not counted, the removed `max-golems-outside-claims` warned about, bad values |
@@ -216,7 +223,7 @@ error or exception in the server log during a scenario fails it.
 | rescue | lost or stuck golems (`rescue-lost-golems`): walking back to their home (copper chest, furnace, `[Furnace Supply]`), alerts, teleport home, adopting a new home, golems with no home seeking work |
 | stats | `/cgc stats` counts deliveries and saves them to `stats.yml` |
 | lids | chest lids left open: busy rooms, fetching, reach, furnaces, give-way corridors and greetings soak for minutes while every lid on the platform is sampled; one open over 20 s fails, naming the golem still holding it (needs GolemTestHooks) |
-| cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; the survival hopper-fed smelter |
+| cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; the survival hopper-fed smelter; a golem on an empty cauldron's rim in a row of lava cauldrons under a low ledge |
 | gestures | the chest animation for moves the plugin makes itself: reach deliveries, [Overflow] fetches, furnace takes and puts, with a vanilla delivery as the control (needs GolemTestHooks) |
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
