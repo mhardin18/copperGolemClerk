@@ -157,6 +157,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         loadSettings();
         stats = new GolemStats(this);
         getServer().getPluginManager().registerEvents(stats, this);
+        getServer().getPluginManager().registerEvents(claims, this); // who has opened which locked chest
         getServer().getScheduler().runTaskTimer(this, stats::save, 20 * 300, 20 * 300);
         alerts = new Alerts(this);
         getServer().getPluginManager().registerEvents(alerts, this);
