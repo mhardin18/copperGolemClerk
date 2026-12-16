@@ -340,8 +340,10 @@ furnace-jobs-before-sorting: 3
 furnace-trusted-claims: true
 
 # /cgc find <item> shows which containers near a player hold an item. By default,
-# players only see containers inside GriefPrevention claims they own (never locked
-# ones, except ones they've opened with their key since the server started). The coppergolemclerk.allclaims permission (ops) sees everything.
+# players only see containers inside GriefPrevention claims they own, locked ones
+# there included (elsewhere a locked one only once they've opened it with its key,
+# since the server started). The coppergolemclerk.allclaims permission (ops) sees
+# everything.
 # false turns the command off.
 find-enabled: true
 # true: /cgc find also shows unclaimed containers and claims where the player has

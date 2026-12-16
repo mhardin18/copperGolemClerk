@@ -1419,8 +1419,9 @@ log" far from any player isn't certain.
 
 **Where it looks.**
 
-- **By default it only looks in GriefPrevention claims you own**, and never in locked
-  containers (except ones you've opened with their key since the server started). Nothing hints at anything else.
+- **By default it only looks in GriefPrevention claims you own**, locked containers there
+  included. Elsewhere a locked container is only shown once you've opened it with its key
+  (since the server started). Nothing hints at anything else.
 - `find-outside-own-claims: true` also lets players find things in unclaimed containers and
   in claims where they have container trust. Other players' claims stay hidden either way.
 - Without GriefPrevention there are no claims, so players find nothing unless that setting
@@ -1519,7 +1520,7 @@ line number, and the old settings are kept.
 | `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |
 | `join-summary` | `true` | On join, tell players what golems sorted in their claims while they were away and how many of their chests filled up. |
 | `find-enabled` | `true` | `/cgc find`. `false` turns the command off for everyone. |
-| `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims or locked containers). |
+| `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims; a locked container only once the player has opened it with its key). |
 | `find-radius` | `32` | How far `/cgc find` looks, 1 to 64 blocks sideways and up or down. |
 | `find-max-radius` | `64` | The most a player can ask for with `/cgc find <item> <radius>`, 1 to 128 blocks (`/cgc golems <radius>` isn't limited). Bigger requests are cut down to it. It never counts as less than `find-radius`. Ops (`coppergolemclerk.allclaims`) and the console aren't limited. |
 | `find-highlight-count` | `5` | How many of the containers `/cgc find` lists glow for the player, nearest first, 0 to 30 (0: no glow). |
