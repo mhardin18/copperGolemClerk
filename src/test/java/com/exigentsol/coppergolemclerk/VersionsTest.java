@@ -43,6 +43,24 @@ class VersionsTest {
     }
 
     @Test
+    void aBackportTieOffersTheBuildForThisServerWhateverTheOrder() {
+        var older = r("v3.6.0-paper26.1");
+        var same = r("v3.6.0-paper26.3");
+        for (var list : List.of(List.of(older, same), List.of(same, older))) {
+            Versions.Result result = Versions.choose(list, "3.5.0", "26.3");
+            assertEquals("26.3", result.update().minecraft(), list.toString());
+            assertNull(result.needsNewerServer());
+            assertEquals("26.1", Versions.choose(list, "3.5.0", "26.2").update().minecraft(), "a 26.2 server: the 26.1 build");
+        }
+        var a = r("v3.7.0-paper26.4");
+        var b = r("v3.7.0-paper26.5");
+        for (var list : List.of(List.of(a, b), List.of(b, a))) {
+            assertEquals("26.4", Versions.choose(list, "3.5.0", "26.3").needsNewerServer().minecraft(),
+                    "the least newer server it needs");
+        }
+    }
+
+    @Test
     void upToDateOrAhead() {
         var list = List.of(r("v2.3.0-paper26.3"), r("v2.2.0-paper26.3"));
         assertNull(Versions.choose(list, "2.3.0", "26.3").update());
