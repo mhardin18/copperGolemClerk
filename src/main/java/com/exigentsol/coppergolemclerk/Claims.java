@@ -83,7 +83,7 @@ final class Claims implements Listener {
     }
 
     /** True if this player has the key to this locked container, as far as can be told. */
-    private boolean hasKey(Player player, BlockState state) {
+    boolean hasKey(Player player, BlockState state) {
         Set<Location> mine = unlocked.get(player.getUniqueId());
         if (mine != null && mine.contains(state.getLocation().toBlockLocation())) {
             return true;
