@@ -788,7 +788,8 @@ final class GolemCauldrons implements Listener {
                 for (int dy : new int[] {0, 1, -1}) {
                     Block next = spot.getRelative(face).getRelative(0, dy, 0);
                     if (seen.contains(next) || Math.abs(next.getX() - cauldron.getX()) > SET_DOWN_RANGE
-                            || Math.abs(next.getZ() - cauldron.getZ()) > SET_DOWN_RANGE || !GolemTraffic.canStandIn(next)
+                            || Math.abs(next.getZ() - cauldron.getZ()) > SET_DOWN_RANGE
+                            || !(GolemTraffic.canStandIn(next) || overFilled(next))
                             || (dy == 1 && !GolemTraffic.passable.test(spot.getRelative(0, 2, 0)))) {
                         continue;
                     }
@@ -799,6 +800,16 @@ final class GolemCauldrons implements Listener {
             }
         }
         return null;
+    }
+
+    /**
+     * Room to stand over a filled cauldron's rim: not a place to set a golem down, but open
+     * ground between it and the floor past it (a ring of lava cauldrons round the one it fell
+     * on). A wall is never crossed.
+     */
+    private static boolean overFilled(Block feet) {
+        return isFilled(feet.getRelative(BlockFace.DOWN).getType()) && GolemTraffic.passable.test(feet)
+                && GolemTraffic.passable.test(feet.getRelative(BlockFace.UP));
     }
 
     /** Not this cauldron's column, and not in or on any cauldron (an empty one included). */

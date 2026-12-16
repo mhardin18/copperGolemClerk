@@ -354,6 +354,23 @@ class CauldronDetourPaperTest extends PaperTest {
     }
 
     @Test
+    void aFallingGolemIsSetDownPastARingOfLavaCauldrons() {
+        Block cauldron = null;
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                Block b = sunken(x, z, Material.LAVA_CAULDRON);
+                if (x == 0 && z == 0) {
+                    cauldron = b;
+                }
+            }
+        }
+        Location beside = GolemCauldrons.besideOf(cauldron, at(cauldron, 0.5, 3, 0.5));
+        assertNotNull(beside, "over the ring to the floor past it");
+        assertEquals(2, Math.max(Math.abs(beside.getBlockX()), Math.abs(beside.getBlockZ())), beside.toString());
+        assertFalse(GolemCauldrons.onOrIn(beside.getBlock()));
+    }
+
+    @Test
     void aFallingGolemIsSetDownWhereItCouldWalkTo() {
         // Walls round the cauldron except a gap to the east; the open floor west is nearer as the crow flies.
         Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
