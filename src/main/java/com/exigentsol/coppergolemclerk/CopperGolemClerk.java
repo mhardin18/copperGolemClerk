@@ -471,6 +471,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     public void onDisable() {
         PluginPaths.trace = null;
         PluginPaths.lidWatch = null;
+        ReachDelivery.closeFlashedLids(); // their scheduled closes won't run now
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;

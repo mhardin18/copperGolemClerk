@@ -653,6 +653,20 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aFlashedLidIsClosedWhenThePluginStopsBeforeItsClose() {
+        Block c = chest(0, 0);
+        ReachDelivery.flashLid(plugin, c);
+        assertEquals(1, ReachDelivery.flashingLids());
+        server.getScheduler().performTicks(ReachDelivery.LID_OPEN_TICKS);
+        assertEquals(0, ReachDelivery.flashingLids(), "closed on time: forgotten");
+        ReachDelivery.flashLid(plugin, c);
+        assertEquals(1, ReachDelivery.flashingLids());
+        server.getPluginManager().disablePlugin(plugin); // a stop or /reload within the 2 seconds
+        assertEquals(0, ReachDelivery.flashingLids(), "closed by onDisable");
+        assertFalse(((Lidded) c.getState(false)).isOpen());
+    }
+
+    @Test
     void noLidOnAFurnace() {
         Block f = world.getBlockAt(0, FLOOR, 0);
         f.setType(Material.FURNACE);

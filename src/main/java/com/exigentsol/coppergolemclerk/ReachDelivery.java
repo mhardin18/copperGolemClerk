@@ -342,19 +342,47 @@ final class ReachDelivery {
             return;
         }
         lid.open();
+        Location key = block.getLocation();
+        flashing.add(key);
         LidWatch watch = plugin instanceof CopperGolemClerk cgc ? cgc.lidWatch() : null;
         if (watch != null) {
             watch.flashOpened(block);
         }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            flashing.remove(key);
             if (watch != null) {
                 watch.flashClosed(block);
             }
-            // An unloaded chunk drops the open lid anyway; don't load it again just to close it
-            if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
-                    && block.getState(false) instanceof Lidded l) {
-                l.close();
-            }
+            close(block);
         }, LID_OPEN_TICKS);
+    }
+
+    /** Lids flashLid has open now, waiting for their close. */
+    private static final Set<Location> flashing = new java.util.HashSet<>();
+
+    /**
+     * Close every lid flashLid still has open. The plugin is stopping, so the scheduled closes
+     * won't run: without this, a lid raised just before a stop or /reload stayed open for good.
+     */
+    static void closeFlashedLids() {
+        for (Location at : flashing) {
+            if (at.getWorld() != null) {
+                close(at.getBlock());
+            }
+        }
+        flashing.clear();
+    }
+
+    /** How many flashed lids are waiting for their close (tests). */
+    static int flashingLids() {
+        return flashing.size();
+    }
+
+    private static void close(Block block) {
+        // An unloaded chunk drops the open lid anyway; don't load it again just to close it
+        if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                && block.getState(false) instanceof Lidded l) {
+            l.close();
+        }
     }
 }
