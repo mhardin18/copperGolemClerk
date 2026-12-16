@@ -15,7 +15,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Reading and writing the plugin's own files (groups.yml, stats.yml, golems.yml,
+ * Reading and writing the plugin's own files (config.yml, groups.yml, stats.yml, golems.yml,
  * golem-sightings.yml) so that neither a crash nor a full disk loses what they held.
  *
  * YamlConfiguration.save empties the file and then writes it, so a write that fails part way
@@ -85,6 +85,63 @@ final class DataFiles {
             }
         } finally {
             Files.deleteIfExists(tmp);
+        }
+    }
+
+    /**
+     * Write a file an admin edits by hand (config.yml, groups.yml) so that it's never left cut
+     * short, and keeps its owner where that can be done.
+     *
+     * The whole text goes to a temporary file first. If that file has the same owner as the old
+     * one (the server's account owns both, the usual case), it's moved over the old one, as
+     * writeAtomically does. If the old file belongs to someone else (an admin's account, with the
+     * server allowed to write it through its group), a rename would hand it to the server's
+     * account, so it's written in place instead, with the full copy kept until that write is done.
+     * If the in-place write fails part way (a full disk), the full copy is moved over it after
+     * all: the right settings matter more than who owns the file. The log says so.
+     */
+    static void writeKeepingOwner(File target, String text, Logger log) throws IOException {
+        Path dest = target.toPath();
+        if (!Files.exists(dest)) {
+            writeAtomically(target, text);
+            return;
+        }
+        Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
+        try {
+            Files.writeString(tmp, text, StandardOpenOption.CREATE_NEW);
+            keepAttributes(dest, tmp);
+            if (sameOwner.test(dest, tmp)) {
+                replace(tmp, dest);
+                return;
+            }
+            try {
+                Files.writeString(dest, text); // in place: its owner stays
+            } catch (IOException e) {
+                replace(tmp, dest);
+                log.warning("Couldn't write " + target.getName() + " in place (" + e.getMessage() + "), so it was replaced"
+                        + " with a new copy instead: its settings are right, but it now belongs to the server's account.");
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    /** Whether two files have the same owner; tests swap it to act out an admin-owned file. */
+    static java.util.function.BiPredicate<Path, Path> sameOwner = DataFiles::ownersMatch;
+
+    private static boolean ownersMatch(Path a, Path b) {
+        try {
+            return Files.getOwner(a).equals(Files.getOwner(b));
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            return true; // no owners to keep (or can't tell): the rename is the safe write
+        }
+    }
+
+    private static void replace(Path tmp, Path dest) throws IOException {
+        try {
+            Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

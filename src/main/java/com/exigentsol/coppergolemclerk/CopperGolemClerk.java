@@ -291,9 +291,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             DataFiles.writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
             File written = backup;
             backup = null; // groups.yml has them now: keep the backup
-            // config.yml in place, as the settings upgrade does: that keeps its owner (the rename above
-            // would make it the server's), and a crash now loses nothing (groups.yml has them, and the backup).
-            java.nio.file.Files.writeString(config.toPath(), crlf ? move.config().replace("\n", "\r\n") : move.config());
+            // config.yml keeping its owner, as the settings upgrade does; a crash now loses nothing
+            // (groups.yml has them, and the backup).
+            DataFiles.writeKeepingOwner(config, crlf ? move.config().replace("\n", "\r\n") : move.config(), getLogger());
             getLogger().info("Moved " + String.join(" and ", move.moved()) + " from config.yml to " + GROUPS_FILE
                     + ", unchanged: item groups have their own file now. Edit them there. The old config.yml is "
                     + written.getName() + ".");
@@ -351,7 +351,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             File backup = backupFile("groups");
             java.nio.file.Files.copy(file.toPath(), backup.toPath());
-            java.nio.file.Files.writeString(file.toPath(), crlf ? result.text().replace("\n", "\r\n") : result.text());
+            DataFiles.writeKeepingOwner(file, crlf ? result.text().replace("\n", "\r\n") : result.text(), getLogger());
             getLogger().info("Updated the explanation above " + String.join(" and ", result.explained()) + " in "
                     + GROUPS_FILE + " to this version's. Your groups are unchanged; the old file is " + backup.getName() + ".");
         } catch (IOException e) {
@@ -398,7 +398,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             File backup = backupFile("config");
             java.nio.file.Files.copy(config.toPath(), backup.toPath());
             String text = crlf ? result.text().replace("\n", "\r\n") : result.text();
-            java.nio.file.Files.writeString(config.toPath(), text);
+            DataFiles.writeKeepingOwner(config, text, getLogger());
             if (!result.added().isEmpty()) {
                 boolean one = result.added().size() == 1;
                 getLogger().info("Added " + result.added().size() + " new setting" + (one ? "" : "s") + " to config.yml, with "
