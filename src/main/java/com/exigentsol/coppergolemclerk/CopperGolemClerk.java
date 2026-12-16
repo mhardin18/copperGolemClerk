@@ -80,6 +80,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private GolemGreetings greetings;
     private GolemCushions cushions;
     private ChestVisits chestVisits;
+    private LidWatch lidWatch;
     private GolemGestures gestures;
     private GolemLabels labels;
     private volatile boolean statusLabels = true;
@@ -173,6 +174,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         traffic.setEnabled(giveWay);
         chestVisits = new ChestVisits();
         getServer().getPluginManager().registerEvents(chestVisits, this);
+        lidWatch = new LidWatch(this);
+        getServer().getPluginManager().registerEvents(lidWatch, this);
+        getServer().getScheduler().runTaskTimer(this, lidWatch::sweep, LidWatch.SWEEP_TICKS, LidWatch.SWEEP_TICKS);
+        PluginPaths.lidWatch = lidWatch;
         gestures = new GolemGestures(this);
         getServer().getPluginManager().registerEvents(gestures, this);
         // The plugin enables after the worlds load, so golems already loaded (forceloaded chunks,
@@ -465,6 +470,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     @Override
     public void onDisable() {
         PluginPaths.trace = null;
+        PluginPaths.lidWatch = null;
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
@@ -1239,6 +1245,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     SortListener sortListener() {
         return listener;
+    }
+
+    /** Debug's record of chest lids golems opened; null before onEnable. */
+    LidWatch lidWatch() {
+        return lidWatch;
     }
 
     GolemGreetings greetings() {

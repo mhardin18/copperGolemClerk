@@ -9,6 +9,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 ## 3.5.0 (in progress)
 
 ### Changed
+- With `debug: true`, the log says when a chest lid a golem opened stays open over 20 seconds, with what the golem was doing when it opened it and what it's doing now, and how long the lid stayed open once it closes. It also says when a plugin job sends a golem off while a chest it opened is still open, with the code that sent it. These lines start with "Lid watch:".
 - Full-chest alerts (`full-chest-alerts`) are sent only when the item has nowhere to go but `[Overflow]` (or back to its copper chest). While any chest that takes the item, by label, group or contents, has room, there is no alert, and a full `[Overflow]` chest is not reported for an item that has a home. Before, every full labelled chest sent its own alert on every delivery past `alert-cooldown-minutes`, even when another chest for the item had room.
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.

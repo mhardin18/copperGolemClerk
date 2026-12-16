@@ -342,7 +342,14 @@ final class ReachDelivery {
             return;
         }
         lid.open();
+        LidWatch watch = plugin instanceof CopperGolemClerk cgc ? cgc.lidWatch() : null;
+        if (watch != null) {
+            watch.flashOpened(block);
+        }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (watch != null) {
+                watch.flashClosed(block);
+            }
             // An unloaded chunk drops the open lid anyway; don't load it again just to close it
             if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
                     && block.getState(false) instanceof Lidded l) {

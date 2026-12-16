@@ -586,6 +586,9 @@ golems-command-for-players: false
 # - [Overflow] fetches and items returned to their copper chest
 # - golems giving way, greeting, topping up a carry, reaching higher chests, avoiding
 #   portals, being switched to vanilla, tidying chests, and update checks
+# - chest lids a golem opened that are still open after 20 seconds, and plugin jobs
+#   that send a golem off while a chest it opened is still open (with the code that
+#   sent it)
 # Use it while setting up groups and labels, or when golems do something unexpected,
 # then turn it off. It writes several lines per golem per delivery, which fills the
 # log fast with many golems.
