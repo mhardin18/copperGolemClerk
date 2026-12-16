@@ -325,6 +325,52 @@ class CauldronDetourPaperTest extends PaperTest {
         assertFalse(move(golem, into, at(cauldron, 0.5, 0.3, 0.5)).isCancelled(), "free to move in it");
     }
 
+    /** Stone from the floor to above head height at x, z. */
+    private void pillar(int x, int z) {
+        for (int y = FLOOR - 1; y <= FLOOR + 3; y++) {
+            world.getBlockAt(x, y, z).setType(Material.STONE);
+        }
+    }
+
+    @Test
+    void aFallingGolemIsNeverSetDownPastAWall() {
+        // The cauldron in a 1x1 shaft: walls all round it, open floor beyond them.
+        Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (x != 0 || z != 0) {
+                    pillar(x, z);
+                }
+            }
+        }
+        CopperGolem golem = golem(9, 9);
+        Location high = at(cauldron, 0.5, 3, 0.5);
+        Location into = at(cauldron, 0.5, 0.25, 0.5);
+        for (int i = 0; i < 19; i++) {
+            assertTrue(move(golem, high, into).isCancelled());
+        }
+        assertFalse(move(golem, high, into).isCancelled(), "nowhere it could walk to: it falls in, not set down past the wall");
+        assertNull(GolemCauldrons.besideOf(cauldron, high));
+    }
+
+    @Test
+    void aFallingGolemIsSetDownWhereItCouldWalkTo() {
+        // Walls round the cauldron except a gap to the east; the open floor west is nearer as the crow flies.
+        Block cauldron = sunken(0, 0, Material.LAVA_CAULDRON);
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if ((x != 0 || z != 0) && !(x == 1 && z == 0)) {
+                    pillar(x, z);
+                }
+            }
+        }
+        Location from = at(cauldron, 0.1, 3, 0.5); // over the west side of it
+        Location beside = GolemCauldrons.besideOf(cauldron, from);
+        assertNotNull(beside);
+        assertEquals(1, beside.getBlockX(), "through the gap: " + beside);
+        assertEquals(0, beside.getBlockZ());
+    }
+
     /** A golem gone (died, unloaded) while held over a cauldron: its hold is dropped, so the move listener can go. */
     @Test
     void aGolemGoneWhileHeldIsForgotten() {
