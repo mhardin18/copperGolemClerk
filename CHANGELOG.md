@@ -15,6 +15,10 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
   - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
 
+- Locked chests in `/cgc route`, `/cgc overflow`, `/cgc check` and `/cgc find` are named to a player who has opened them with their key since the server started, or when they're in a GriefPrevention claim the player owns. Before, every locked chest showed as "a chest you can't open (someone else's claim, or locked)", even to the player who locked it. Everyone else still sees that line. Container trust alone doesn't count for a locked chest.
+- A dropper or a crafter pushing into a chest now counts as filling it, so it is a hopper-fed chest (`hopper-fed-chests`), like one a hopper fills. A smelter line (chest, hopper, furnace) is followed through droppers and through up to 2 containers between hoppers (chest, hopper, chest, hopper, furnace), so those chests are no longer sorted into. A longer line is treated as a storage line. Hopper minecarts are not followed, since they never push into a block.
+- When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
+
 ### Fixed
 - **Chests above vanilla's reach**
   - With `deliver-reach` above 2, a golem whose walk to a high chest stalled could send its item to `[Overflow]` while the right chest had room. Its time for matching chests kept running during the walk. Now that time is held during the walk and between tries. A walk that is given up is tried again, 3 walks in all, 5 seconds apart, before the chest is skipped for a minute. After that the time runs on as before, so a chest no golem can reach still ends in `[Overflow]`, and nothing is held for good.
@@ -22,6 +26,13 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - With `debug` on, the give-up line says where the golem stopped, whether another golem was on its spot, and which try it was ("try 2 of 3").
 - **Golems and cauldrons**
   - A golem is no longer stuck for good on an empty cauldron in a row of lava cauldrons under a low ledge. Vanilla kept pushing it toward the next lava cauldron and `avoid-cauldrons` kept turning it back. Now a golem's own path that ends on a filled cauldron's rim or in it is refused, and a golem turned back at a cauldron about 60 times in a row (around 3 seconds) without getting a block away is set down on the nearest open spot beside it. The plugin's own trips and paths to a container are not affected.
+  - A golem set down off a cauldron (pinned on a rim, or falling into one) is only set down where it could walk to, never past a wall. With nowhere reachable, a falling golem is let fall in, as before.
+- **Carrying**
+  - With `carry-amount` above or below 16, the top-up or trim uses the copper chest the golem actually opened, not the nearest one. If that can't be told (no open seen and more than one copper chest within 2 blocks, a double chest counting once), the load is left as vanilla gave it (16), and `debug` says so.
+- **Chest lids**
+  - A chest lid the plugin opened is closed when the plugin stops or reloads within its 2 seconds. Before, it stayed open for good.
+- **Config files**
+  - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
 
 ## 3.4.1 (2026-12-13)
 
