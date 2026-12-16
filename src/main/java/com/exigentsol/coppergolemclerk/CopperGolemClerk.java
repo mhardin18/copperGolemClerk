@@ -163,6 +163,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getScheduler().runTask(this, alerts::findProtection); // after every plugin has enabled
         rescue = new GolemRescue(this);
         getServer().getScheduler().runTaskTimer(this, rescue::tick, 20, 20);
+        chestVisits = new ChestVisits(); // before the listeners that ask it where a golem's item came from
+        getServer().getPluginManager().registerEvents(chestVisits, this);
         listener = new SortListener(this);
         reports = new ChestReports(this);
         routeReport = new RouteReport(this, new ChestMatcher(this));
@@ -172,8 +174,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         traffic = new GolemTraffic(this);
         getServer().getPluginManager().registerEvents(traffic, this);
         traffic.setEnabled(giveWay);
-        chestVisits = new ChestVisits();
-        getServer().getPluginManager().registerEvents(chestVisits, this);
         lidWatch = new LidWatch(this);
         getServer().getPluginManager().registerEvents(lidWatch, this);
         getServer().getScheduler().runTaskTimer(this, lidWatch::sweep, LidWatch.SWEEP_TICKS, LidWatch.SWEEP_TICKS);
@@ -1248,6 +1248,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     }
 
     /** Debug's record of chest lids golems opened; null before onEnable. */
+    ChestVisits chestVisits() {
+        return chestVisits;
+    }
+
     LidWatch lidWatch() {
         return lidWatch;
     }
