@@ -13,6 +13,9 @@ Versions are the plugin release each change came out with.
 - `cauldrons`: a new scenario `cauldron-lava-row-under-ledge`. It builds a row of lava cauldrons set into the floor under a low ledge, the middle one empty, and puts a golem on the empty one's rim. Within 90 seconds the golem must be off the row, on the floor in front, and never in a filled cauldron.
 - `run.py` log lines: every parallel-phase progress line and every one-at-a-time scenario's start now begins with the whole run's position, e.g. `64% (334/524), about 124 min left`. The percentage is by expected time, taken from each scenario's time in the newest earlier run that has it (half its time limit if none does). The start line, `N scenario(s), M run one at a time: about X minutes`, is now printed for every run, not only `--changed` and `--parallel-only`, and uses the same earlier times.
 
+### Changed
+- The itest hooks plugin (`tools/itest/hooks`) is built against Paper API 26.4 (build 71-alpha), the same API as the plugin. It still runs on Paper 26.3 servers.
+
 ## 3.4.1 (2026-12-13)
 
 ### New
