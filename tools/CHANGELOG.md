@@ -12,6 +12,7 @@ Versions are the plugin release each change came out with.
 - `reach`: two new scenarios. `deliver-high-busy-spot` sends three golems with 16 tuff each to a `[tuff]` chest at the top of a 4-high stack with one spot to stand at, and checks that all 48 go into `[tuff]` and none into `[Overflow]`. `deliver-high-spot-blocked` fences that one spot off with glass, and checks that the golem tries 3 times and then the tuff goes to `[Overflow]`, none lost.
 - `cauldrons`: a new scenario `cauldron-lava-row-under-ledge`. It builds a row of lava cauldrons set into the floor under a low ledge, the middle one empty, and puts a golem on the empty one's rim. Within 90 seconds the golem must be off the row, on the floor in front, and never in a filled cauldron.
 - `run.py` log lines: every parallel-phase progress line and every one-at-a-time scenario's start now begins with the whole run's position, e.g. `64% (334/524), about 124 min left`. The percentage is by expected time, taken from each scenario's time in the newest earlier run that has it (half its time limit if none does). The start line, `N scenario(s), M run one at a time: about X minutes`, is now printed for every run, not only `--changed` and `--parallel-only`, and uses the same earlier times.
+- `config`: a new scenario `config-command-linked`. It makes `config.yml` a symbolic link to another file, runs `/coppergolemclerk config tidy-chests false`, and checks that `config.yml` is still a link and the target file got exactly that change. It puts the files back afterwards.
 
 ## 3.4.1 (2026-12-13)
 
