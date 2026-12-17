@@ -27,7 +27,8 @@ final class HelpText {
                                     + " under it feeding a copper chest, or no room",
                             "- what to write on its sign: labels for what's in it (most specific first), what its label"
                                     + " doesn't cover, or, for an empty chest, labels for the item in your hand",
-                            "Not looking at a chest: the item groups the item in your hand belongs to.",
+                            "Not looking at a chest: the item groups the item in your hand belongs to, and the chest golems"
+                                    + " sorting where you stand would take it to.",
                             "Players can only check containers they could open (not locked; with GriefPrevention,"
                                     + " unclaimed or where they have container trust).")),
             new Entry("route", "/cgc route [item]", "/cgc route <x> <y> <z> [world] <item>",

@@ -10,6 +10,9 @@ import java.util.Set;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Orientation;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Crafter;
 import org.bukkit.block.data.type.Hopper;
 import org.junit.jupiter.api.Test;
 
@@ -195,5 +198,73 @@ class HopperLinesPaperTest extends PaperTest {
         hopper(1, FLOOR - 1, 0, BlockFace.EAST);
         hopper(2, FLOOR - 1, 0, BlockFace.EAST);
         assertTrue(HopperLines.feedsFurnace(world, halves(chest)));
+    }
+
+    // ---- droppers, crafters and chained chests
+
+    Block dropper(int x, int y, int z, BlockFace facing) {
+        Block b = world.getBlockAt(x, y, z);
+        b.setType(Material.DROPPER);
+        Directional data = (Directional) b.getBlockData();
+        data.setFacing(facing);
+        b.setBlockData(data);
+        return b;
+    }
+
+    @Test
+    void aDropperFacingIntoAChestFeedsIt() {
+        Block chest = container(0, FLOOR + 1, 0, Material.CHEST);
+        dropper(1, FLOOR + 1, 0, BlockFace.WEST);
+        assertTrue(HopperLines.fedByHopper(world, halves(chest)), "beside, facing in");
+        dropper(1, FLOOR + 1, 0, BlockFace.EAST);
+        assertFalse(HopperLines.fedByHopper(world, halves(chest)), "facing away");
+        dropper(0, FLOOR, 0, BlockFace.UP);
+        assertTrue(HopperLines.fedByHopper(world, halves(chest)), "under it, facing up");
+    }
+
+    @Test
+    void aCrafterFacingIntoAChestFeedsIt() {
+        Block chest = container(0, FLOOR, 0, Material.CHEST);
+        Block c = world.getBlockAt(1, FLOOR, 0);
+        c.setType(Material.CRAFTER);
+        Crafter data = (Crafter) c.getBlockData();
+        data.setOrientation(Orientation.WEST_UP);
+        c.setBlockData(data);
+        assertEquals(BlockFace.WEST, HopperLines.pushes(c));
+        assertTrue(HopperLines.fedByHopper(world, halves(chest)));
+        data.setOrientation(Orientation.NORTH_UP);
+        c.setBlockData(data);
+        assertFalse(HopperLines.fedByHopper(world, halves(chest)));
+    }
+
+    @Test
+    void aHopperIntoADropperFacingAFurnaceReachesIt() {
+        container(2, FLOOR, 0, Material.FURNACE);
+        dropper(1, FLOOR, 0, BlockFace.EAST);
+        assertTrue(HopperLines.reachesFurnace(hopper(0, FLOOR, 0, BlockFace.EAST)));
+    }
+
+    @Test
+    void aChestBetweenHoppersLeadsOn() {
+        // chest, hopper, chest, hopper, furnace
+        Block top = container(0, FLOOR + 3, 0, Material.CHEST);
+        hopper(0, FLOOR + 2, 0, BlockFace.EAST);
+        container(1, FLOOR + 2, 0, Material.BARREL);
+        hopper(1, FLOOR + 1, 0, BlockFace.DOWN);
+        container(1, FLOOR, 0, Material.FURNACE);
+        assertTrue(HopperLines.feedsFurnace(world, halves(top)));
+    }
+
+    @Test
+    void aLongStorageLineIsNotFollowedPastTwoChests() {
+        // A staircase: chest, then a hopper under each chest facing east into the next chest down.
+        Block top = container(0, FLOOR + 4, 0, Material.CHEST);
+        for (int i = 0; i < 4; i++) {
+            hopper(i, FLOOR + 3 - i, 0, BlockFace.EAST);
+            container(i + 1, FLOOR + 3 - i, 0, i < 3 ? Material.CHEST : Material.FURNACE);
+        }
+        assertFalse(HopperLines.feedsFurnace(world, halves(top)), "three chests between: a storage line, not a smelter");
+        container(3, FLOOR + 1, 0, Material.FURNACE); // the third chest is a furnace instead
+        assertTrue(HopperLines.feedsFurnace(world, halves(top)), "two chests between: followed");
     }
 }

@@ -74,7 +74,13 @@ final class Versions {
         return out;
     }
 
-    /** The newest release this server can use that is newer than what's installed, and any newer one it can't. */
+    /**
+     * The newest release this server can use that is newer than what's installed, and any newer one it can't.
+     * The same version can be out for more than one Minecraft version (a backport: v3.6.0-paper26.1
+     * and v3.6.0-paper26.3). Then the update is the build for the newest Minecraft this server runs,
+     * and the one it can't use is the build that needs the least newer server; GitHub's order of the
+     * releases doesn't matter.
+     */
     static Result choose(List<Release> releases, String installed, String serverMinecraft) {
         Release update = null;
         Release newer = null;
@@ -83,11 +89,15 @@ final class Versions {
                 continue;
             }
             if (compare(r.minecraft(), serverMinecraft) <= 0) {
-                if (update == null || compare(r.version(), update.version()) > 0) {
+                int c = update == null ? 1 : compare(r.version(), update.version());
+                if (c > 0 || (c == 0 && compare(r.minecraft(), update.minecraft()) > 0)) {
                     update = r;
                 }
-            } else if (newer == null || compare(r.version(), newer.version()) > 0) {
-                newer = r;
+            } else {
+                int c = newer == null ? 1 : compare(r.version(), newer.version());
+                if (c > 0 || (c == 0 && compare(r.minecraft(), newer.minecraft()) < 0)) {
+                    newer = r;
+                }
             }
         }
         if (newer != null && update != null && compare(newer.version(), update.version()) <= 0) {

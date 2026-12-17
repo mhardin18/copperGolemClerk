@@ -81,14 +81,33 @@ final class Returns {
 
     /** The copper chest block the golem is standing at (it just took an item), or null. */
     static Block sourceChestNear(Entity golem) {
+        return sourceChestNear(golem, null, false);
+    }
+
+    /**
+     * The copper chest this golem just took its item from. The one it opened, when visits saw
+     * it open a copper chest close by (vanilla opens the lid before it takes the item); else the
+     * nearest copper chest within 2 blocks, or, with onlyIfSure, null when there's more than one
+     * there (two side by side: the nearest is a guess, and topping up or trimming from the wrong
+     * one moves items between chests).
+     */
+    static Block sourceChestNear(Entity golem, ChestVisits visits, boolean onlyIfSure) {
         Block at = golem.getLocation().getBlock();
+        Block opened = visits == null ? null : visits.opened(golem.getUniqueId());
+        if (opened != null && isCopperChest(opened.getType()) && opened.getWorld().equals(at.getWorld())
+                && Math.abs(opened.getX() - at.getX()) <= 2 && Math.abs(opened.getZ() - at.getZ()) <= 2
+                && opened.getY() - at.getY() >= -1 && opened.getY() - at.getY() <= 2) {
+            return opened;
+        }
         Block best = null;
+        java.util.Set<org.bukkit.Location> chests = new java.util.HashSet<>(); // a double chest once
         double bestDist = Double.MAX_VALUE;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -1; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     Block b = at.getRelative(dx, dy, dz);
                     if (isCopperChest(b.getType())) {
+                        chests.add(chestOf(b));
                         double d = b.getLocation().clone().add(0.5, 0.5, 0.5).distanceSquared(golem.getLocation());
                         if (d < bestDist) {
                             bestDist = d;
@@ -98,7 +117,16 @@ final class Returns {
                 }
             }
         }
-        return best;
+        return onlyIfSure && chests.size() > 1 ? null : best;
+    }
+
+    /** Where this chest's inventory lives: a double chest's two halves give the same place. */
+    private static org.bukkit.Location chestOf(Block b) {
+        if (b.getState(false) instanceof org.bukkit.block.Chest chest
+                && chest.getInventory().getHolder() instanceof org.bukkit.block.DoubleChest pair) {
+            return pair.getLocation();
+        }
+        return b.getLocation();
     }
 
     /**
