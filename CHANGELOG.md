@@ -14,6 +14,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
   - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
+- `/cgc check` with an item in your hand, not looking at a chest, now says where golems would take it. Before, it showed only the item's groups, such as `building`, and a group alone doesn't say where an item goes: a label or a more specific chest wins. A second line names the chest golems sorting where you stand would take it to, with its distance and why, for example `label matches [Ladders]`. When several chests tie, it says "or one of N more that tie". If no chest in range takes it, it says golems would take it back to where they found it, or keep holding it with `return-unsortable-items` off. Chests in claims you can't see into are shown as hidden, as in `/cgc route`. A hint points to `/cgc route` for the full picture.
 
 ### Fixed
 - **Chests above vanilla's reach**

@@ -1235,7 +1235,11 @@ The label advice depends on the chest:
 
 Players can only check containers they could open.
 
-Not looking at a chest, it shows which groups the item in your hand belongs to.
+Not looking at a chest, it shows which groups the item in your hand belongs to. A second line
+names the chest golems sorting where you stand would take it to, and why (a label, say), with
+a hint to look at a copper chest and run `/cgc route` for the full picture. If no chest in
+range takes it, it says golems would take it back to where they found it (or keep holding it,
+with `return-unsortable-items` off). Chests in claims you can't see into show as hidden.
 
 ### `/cgc route`
 
