@@ -20,7 +20,7 @@ repositories {
 
 // The newest Paper API to build and test against, and the oldest Paper build the plugin supports
 // (PaperSupport.MIN_BUILD: Paper added the golem sorting event in 26.3 build 190).
-val paperApi = "26.3.build.244-stable"
+val paperApi = "26.3.build.277-stable"
 val minPaperApi = "26.3.build.190-stable"
 
 // The oldest supported API, used only to check the plugin still compiles against it.
@@ -33,7 +33,7 @@ dependencies {
     testImplementation("io.papermc.paper:paper-api:$paperApi")
     minPaper("io.papermc.paper:paper-api:$minPaperApi")
     // A fake Paper server for unit tests of the code that calls the Paper API.
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
