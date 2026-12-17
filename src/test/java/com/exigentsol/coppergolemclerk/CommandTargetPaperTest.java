@@ -99,6 +99,28 @@ class CommandTargetPaperTest extends PaperTest {
         assertEquals("BARRIER: no groups (exact-match sorting only)", run(p, "cgc check").getFirst());
     }
 
+    @Test
+    void checkWithAnItemInHandNamesTheChestGolemsHereWouldTakeItTo() {
+        chest(8, 3, item(Material.BIRCH_LOG, 1));        // a group chest, nearer
+        Block labelled = chest(20, 3);
+        sign(labelled, "[oak log]");
+        Looker p = looker(null);
+        p.teleport(world.getBlockAt(0, FLOOR, 3).getLocation().add(0.5, 0, 0.5));
+        p.getInventory().setItemInMainHand(item(Material.OAK_LOG, 1));
+        List<String> told = run(p, "cgc check");
+        assertTrue(told.getFirst().startsWith("OAK_LOG: "), told.toString());
+        assertTrue(told.get(1).startsWith("Golems sorting here would take it to a matching chest: 20 64 3, "), told.toString());
+    }
+
+    @Test
+    void checkWithAnItemInHandSaysWhenNoChestTakesIt() {
+        Looker p = looker(null);
+        p.teleport(world.getBlockAt(0, FLOOR, 3).getLocation().add(0.5, 0, 0.5));
+        p.getInventory().setItemInMainHand(item(Material.DIAMOND, 1));
+        List<String> told = run(p, "cgc check");
+        assertTrue(told.get(1).startsWith("No chest in range of here takes diamond"), told.toString());
+    }
+
     // ---- label
 
     @Test

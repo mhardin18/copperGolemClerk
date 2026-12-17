@@ -1467,6 +1467,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     sender.sendMessage(Component.text(hand.getType().name() + ": "
                             + (names.isEmpty() ? "no groups (exact-match sorting only)" : String.join(", ", names)),
                             NamedTextColor.AQUA));
+                    // Groups alone don't say where it goes: labels and nearer chests decide that.
+                    routeReport.nearest(player, player.getLocation(), hand, b -> claims.seesInto(player, b));
                 }
                 case "route" -> {
                     if (args.length >= 4) { // /cgc route <x> <y> <z> [world] <item>
