@@ -179,6 +179,8 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getPluginManager().registerEvents(lidWatch, this);
         getServer().getScheduler().runTaskTimer(this, lidWatch::sweep, LidWatch.SWEEP_TICKS, LidWatch.SWEEP_TICKS);
         PluginPaths.lidWatch = lidWatch;
+        StaleChestOpens staleOpens = new StaleChestOpens(this);
+        getServer().getScheduler().runTaskTimer(this, staleOpens::sweep, StaleChestOpens.SWEEP_TICKS, StaleChestOpens.SWEEP_TICKS);
         gestures = new GolemGestures(this);
         getServer().getPluginManager().registerEvents(gestures, this);
         // The plugin enables after the worlds load, so golems already loaded (forceloaded chunks,

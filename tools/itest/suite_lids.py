@@ -256,20 +256,19 @@ def _(c):
     return check
 
 
-@scenario("lids-golem-frozen-mid-open", "lids", 120, "Vanilla: a golem whose AI is switched off (NoAI) while its chest lid is open keeps the lid open. This is how an interrupted visit leaves a lid up, and what greetings must not do.")
+@scenario("lids-golem-frozen-mid-open", "lids", 120, "A golem whose AI is switched off (NoAI) while its chest lid is open: vanilla keeps the lid up for good, as when any visit is cut short. CGC clears the golem's note of the open chest about 5 s later, and the lid closes.")
 def _(c):
     c.chest("copper", 2, 10, [("birch_log", 64)], block="waxed_copper_chest")
     c.chest("logs", 12, 10)
     c.sign(12, 10, "[logs]")
     c.golem(4, 10)
-    w, t = LidWatch(c, 0), Trigger()
+    w, t = LidWatch(c, 60), Trigger()
     sel = c.selector("copper_golem")
 
     def check():
         t.fire_when(lambda: w.sample() and w.golems,
                     lambda: c.r.cmd(f"data merge entity {sel[:-1]},limit=1] {{NoAI:1b}}"))
-        w.sample()
-        held = [f"{line} ({held:.0f}s; {', '.join(g)})" for held, line, g in w.found.values()]
-        return [(t.at is not None, "froze the golem while it held a lid open"),
-                (bool(held), f"the lid stayed open over {STUCK}s: {'; '.join(held) or 'not yet'}")]
+        cleared = [l for l in c.cell_lines() if "still had the chest at" in l]
+        return w.results([(t.at is not None, "froze the golem while it held a lid open"),
+                          (bool(cleared), "logged clearing the frozen golem's open chest" if cleared else "no clearing logged yet")])
     return check

@@ -10,6 +10,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ### Changed
 - With `debug: true`, the log says when a chest lid a golem opened stays open over 20 seconds, with what the golem was doing when it opened it and what it's doing now, and how long the lid stayed open once it closes. It also says when a plugin job sends a golem off while a chest it opened is still open, with the code that sent it. These lines start with "Lid watch:".
+- With `debug: true`, the lid watch also reports a lid that vanilla raises again for a golem that comes back in range, and names the golems near a stuck lid with their distance and what they're doing.
 - Full-chest alerts (`full-chest-alerts`) are sent only when the item has nowhere to go but `[Overflow]` (or back to its copper chest). While any chest that takes the item, by label, group or contents, has room, there is no alert, and a full `[Overflow]` chest is not reported for an item that has a home. Before, every full labelled chest sent its own alert on every delivery past `alert-cooldown-minutes`, even when another chest for the item had room.
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
@@ -32,6 +33,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - With `carry-amount` above or below 16, the top-up or trim uses the copper chest the golem actually opened, not the nearest one. If that can't be told (no open seen and more than one copper chest within 2 blocks, a double chest counting once), the load is left as vanilla gave it (16), and `debug` says so.
 - **Chest lids**
   - A chest lid the plugin opened is closed when the plugin stops or reloads within its 2 seconds. Before, it stayed open for good.
+  - A chest lid a golem left up after its use of the chest was cut short now closes within about 5 seconds. Before, it stayed up while the golem stood nearby and opened again whenever the golem came back.
 - **Config files**
   - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
 

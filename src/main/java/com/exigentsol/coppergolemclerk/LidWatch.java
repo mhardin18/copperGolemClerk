@@ -65,26 +65,28 @@ final class LidWatch implements Listener {
         }
     }
 
-    /** One lid opening: golem null for a plugin flash. */
+    /** One lid opening: golem null for a plugin flash or a reopening by vanilla's recheck. */
     static final class Opening {
         final UUID golem;
         final String who;
         final int tick;
         final long millis;
         final String snapshot;
+        final boolean flash;
         boolean reported;
         boolean sentAwayLogged;
 
-        Opening(UUID golem, String who, int tick, long millis, String snapshot) {
+        Opening(UUID golem, String who, int tick, long millis, String snapshot, boolean flash) {
             this.golem = golem;
             this.who = who;
             this.tick = tick;
             this.millis = millis;
             this.snapshot = snapshot;
+            this.flash = flash;
         }
 
         boolean flash() {
-            return golem == null;
+            return flash;
         }
     }
 
@@ -105,6 +107,8 @@ final class LidWatch implements Listener {
         if (what == GameEvent.CONTAINER_OPEN) {
             if (event.getEntity() instanceof CopperGolem golem) {
                 golemOpened(event.getLocation().getBlock(), golem);
+            } else if (event.getEntity() == null) {
+                reopened(event.getLocation().getBlock());
             }
         } else if (what == GameEvent.CONTAINER_CLOSE) {
             closed(event.getLocation().getBlock(), false);
@@ -118,7 +122,20 @@ final class LidWatch implements Listener {
             return; // the other half of the same double chest
         }
         open.put(key, new Opening(golem.getUniqueId(), describe(golem), plugin.getServer().getCurrentTick(),
-                System.currentTimeMillis(), state(golem)));
+                System.currentTimeMillis(), state(golem), false));
+    }
+
+    /**
+     * Vanilla's recheck of a container's openers raised its lid, with no one opening it: a golem
+     * that still counts as having it open came back within 3 blocks.
+     */
+    private void reopened(Block block) {
+        Key key = keyOf(block);
+        if (open.containsKey(key)) {
+            return; // the other half of a double chest, or already watched
+        }
+        open.put(key, new Opening(null, "vanilla's recheck (a golem that still counts as having it open came back in range)",
+                plugin.getServer().getCurrentTick(), System.currentTimeMillis(), "-", false));
     }
 
     /** ReachDelivery.flashLid raised this lid. */
@@ -127,7 +144,7 @@ final class LidWatch implements Listener {
             return;
         }
         open.put(keyOf(block), new Opening(null, "a plugin lid flash", plugin.getServer().getCurrentTick(),
-                System.currentTimeMillis(), "-"));
+                System.currentTimeMillis(), "-", true));
     }
 
     /** ReachDelivery.flashLid lowered this lid again. A golem's own opening meanwhile is left alone. */
@@ -229,6 +246,15 @@ final class LidWatch implements Listener {
                         .format(CLOCK)));
         if (o.flash()) {
             return line.append("; the plugin's close never ran").toString();
+        }
+        if (o.golem == null) {
+            Location centre = new Location(world, k.x() + 0.5, k.y() + 0.5, k.z() + 0.5);
+            List<String> near = new ArrayList<>();
+            for (CopperGolem golem : world.getNearbyEntitiesByType(CopperGolem.class, centre, 4)) {
+                near.add(describe(golem) + " " + String.format(Locale.ROOT, "%.1f blocks away, ",
+                        golem.getLocation().distance(centre)) + state(golem));
+            }
+            return line.append(". Golems near it now: ").append(near.isEmpty() ? "none" : String.join("; ", near)).toString();
         }
         line.append(". Then: ").append(o.snapshot).append(". Now: ");
         Entity e = plugin.getServer().getEntity(o.golem);
