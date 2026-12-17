@@ -4,6 +4,7 @@ Each scenario writes a variant of the real config.yml or groups.yml, reloads, ch
 reply and the log, then restores the originals and reloads again. (The runner also
 restores them if anything goes wrong.)
 """
+import os
 import re
 import time
 
@@ -145,6 +146,29 @@ def _(c):
                     (after_bad == after_set, "refused value not left in config.yml"),
                     ("Set tidy-chests to true (was false)" in default_reply, f"default: {default_reply.strip()[:120]}"),
                     (after_default == before, "default put the file back as it was")]
+
+
+@scenario("config-command-linked", "config", 30, "A config.yml that is a symbolic link (to config-linked-target.yml) stays a link after /cgc config: the file it points to gets the change.", alone=True)
+def _(c):
+    target = os.path.join(os.path.dirname(CONFIG), "config-linked-target.yml")
+    before = original()
+    os.replace(CONFIG, target)  # same file (owner, mode); config.yml becomes a link to it
+    os.symlink(os.path.basename(target), CONFIG)
+    try:
+        reply = re.sub(r"§.", "", c.r.cmd("coppergolemclerk config tidy-chests false"))
+        linked = os.path.islink(CONFIG)
+        in_target = open(target).read()
+    finally:
+        if os.path.islink(CONFIG):
+            os.remove(CONFIG)
+            os.replace(target, CONFIG)
+        elif os.path.exists(target):
+            os.remove(target)  # the link was replaced by a plain config.yml; restore() rewrites it
+        restore(c)
+    changed = [b for a, b in zip(before.split("\n"), in_target.split("\n")) if a != b]
+    return lambda: [("Set tidy-chests to false" in reply, f"reply: {reply.strip()[:120]}"),
+                    (linked, "config.yml is still a symbolic link"),
+                    (changed == ["tidy-chests: false"], f"the linked file got the change: {changed}")]
 
 
 @scenario("groups-report", "config", 30, "/cgc groups names a bad entry, an item put in a second group (and which group wins), a missing built-in group with the older name kept instead, and changed groups; it shows one group and one item.", alone=True)
