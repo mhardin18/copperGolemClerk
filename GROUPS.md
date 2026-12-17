@@ -16,7 +16,7 @@ This file covers:
 - [The built-in groups in this release](#the-built-in-groups-in-this-release): every group,
   its entries and every item in it.
 
-This copy is for **3.3.0**. Each release's copy is in its source on GitHub, under that
+This copy is for **3.5.0**. Each release's copy is in its source on GitHub, under that
 release's tag (for example `v3.2.0-paper26.3`).
 
 ## What upgrading does to your groups
@@ -107,6 +107,20 @@ restart). A new one with the built-in groups and no aliases is written. Your set
 Only a fresh `groups.yml` gets these. See
 [What upgrading does to your groups](#what-upgrading-does-to-your-groups).
 
+### 3.5.0: 58 groups
+
+The number of groups doesn't change. These entries change, for Paper 26.4's new items:
+
+- `ice-and-snow`: `PACKED_ICE` is replaced by `"*PACKED_ICE*"`, and `"SNOW_BRICK*"`,
+  `BRITTLE_ICE`, `ICE_BALL`, `ICE_CRYSTAL` and `ICICLE` are added.
+- `stone`: `CALCITE` is replaced by `"*CALCITE*"` (polished calcite, its bricks, slabs, stairs
+  and walls, and the calcite pillar).
+- `nether`: `CHISELED_SOULSHALE` is added.
+
+These entries work on Paper 26.3 too: items that only exist on 26.4 are skipped without
+warnings. On an existing server, add them to your `groups.yml` yourself, then run
+`/cgc reload`. `/cgc groups` shows the differences.
+
 ### 3.3.0: 58 groups
 
 - The groups and aliases moved from `config.yml` to their own file, `groups.yml`
@@ -157,10 +171,11 @@ The first built-in groups, unchanged through 3.0.0.
 
 ## The built-in groups in this release
 
-These are the groups in a fresh 3.3.0 `groups.yml`, with every item each one has on
+These are the groups in a fresh 3.5.0 `groups.yml`, with every item each one has on
 Paper 26.3. An item can be in more than one group; golems prefer the group with the fewest
 items. "Entries" are the lines in `groups.yml`: item names, `*` patterns, `#` tags and `@`
-properties.
+properties. The item lists and counts below are for Paper 26.3. On Paper 26.4 these groups
+also hold 26.4's new items.
 
 <!-- built-in groups: made by GroupsDocPaperTest, don't edit by hand -->
 

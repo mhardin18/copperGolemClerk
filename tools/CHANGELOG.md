@@ -16,6 +16,7 @@ Versions are the plugin release each change came out with.
 ### Changed
 - The itest hooks plugin (`tools/itest/hooks`) is built against Paper API 26.4 (build 71-alpha), the same API as the plugin. It still runs on Paper 26.3 servers.
 - `arena.py`: the server directory the tests read (`server.properties`, `logs/latest.log`, the plugin's `config.yml` and `groups.yml`) can be set with the environment variable `CGC_ITEST_SERVER`. The default is still `/opt/minecraft/pluginDev`. `claims_fixture.py` follows it too. This is for running the tests against another server you start and stop yourself, such as a separate Paper 26.4 test server.
+- `hunt`: a new scenario `hunt-paper-26-4-items` puts 26.4's new items (icicle, ice ball, packed ice bricks, snow bricks, polished calcite, calcite pillar, chiseled soulshale) in a copper chest and checks that golems take them to `[ice and snow]`, `[stone]` and `[nether]` chests. It is skipped on Paper 26.3, and when the server's `groups.yml` predates 3.5.0.
 
 ## 3.4.1 (2026-12-13)
 

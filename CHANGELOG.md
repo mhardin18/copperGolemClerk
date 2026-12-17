@@ -19,7 +19,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - A dropper or a crafter pushing into a chest now counts as filling it, so it is a hopper-fed chest (`hopper-fed-chests`), like one a hopper fills. A smelter line (chest, hopper, furnace) is followed through droppers and through up to 2 containers between hoppers (chest, hopper, chest, hopper, furnace), so those chests are no longer sorted into. A longer line is treated as a storage line. Hopper minecarts are not followed, since they never push into a block.
 - When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
 - Runs on Paper 26.4 as well as Paper 26.3 build 190 and later. It is built against the Paper 26.4 API (build 71-alpha). `avoid-trapdoors` works on 26.4 too (26.4 renamed the pathfinding types it sets; both names are recognised).
-- The built-in groups cover the new items of Paper 26.4, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. On a Paper 26.3 server these items are skipped without warnings.
+- The built-in groups cover the new items of Paper 26.4, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. On a Paper 26.3 server these items are skipped without warnings. Upgrading never changes your groups, so on an existing server add the new entries to `groups.yml` yourself (see [GROUPS.md](GROUPS.md)), then run `/cgc reload`; `/cgc groups` shows the differences.
 
 ### Fixed
 - **Chests above vanilla's reach**
