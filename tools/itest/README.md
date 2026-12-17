@@ -228,7 +228,7 @@ error or exception in the server log during a scenario fails it.
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
-| hunt | edge cases from the 2026-12-13 bug hunt: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, and fuel for a furnace no golem can reach |
+| hunt | edge cases from the 2026-12-13 and 2026-12-17 bug hunts: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, fuel for a furnace no golem can reach, smelter lines through a dropper or a chest between hoppers, chests a crafter or dropper fills from below, and full-chest alerts with two `[logs]` chests |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
 time after the others. The runner restores `config.yml` and `groups.yml` after each.
