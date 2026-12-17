@@ -14,6 +14,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
   - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
+- Built against the newest Paper API (26.3 build 277). It still runs on build 190 and later.
 
 ### Fixed
 - **Chests above vanilla's reach**
