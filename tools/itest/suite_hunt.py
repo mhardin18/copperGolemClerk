@@ -70,3 +70,26 @@ def _(c):
     c.golem(4, 10)
     return lambda: [(c.elapsed() > 120, "watched 2 minutes"), expect(c, "overflow", "coal", 0),
                     conserved(c, "coal", 16), no_errors(c)]
+
+
+@scenario("hunt-paper-26-4-items", "hunt", 150, "Paper 26.4's new items go to their built-in groups' chests: icicle, ice ball, packed ice bricks and snow bricks to [ice and snow]; polished calcite and calcite pillars to [stone]; chiseled soulshale to [nether]. Skipped on Paper 26.3.")
+def _(c):
+    from arena import Skip
+    c.chest("copper", 2, 10, block="waxed_copper_chest")
+    x, y, z = c.chests["copper"][0]
+    if "Replaced" not in c.r.cmd(f"item replace block {x} {y} {z} container.0 with minecraft:icicle 8"):
+        raise Skip("the server isn't Paper 26.4 or later (it has no icicle)")
+    if "none of your groups" in c.r.cmd("cgc groups item icicle"):
+        raise Skip("the server's groups.yml predates 3.5.0: add its 26.4 entries (GROUPS.md, 3.5.0)")
+    for slot_, (item, n) in enumerate([("ice_ball", 8), ("packed_ice_bricks", 8), ("snow_bricks", 8),
+                                       ("polished_calcite", 8), ("calcite_pillar", 8), ("chiseled_soulshale", 8)], 1):
+        c.run(f"item replace block {x} {y} {z} container.{slot_} with minecraft:{item} {n}")
+    for name, dx, label in [("ice", 8, "[ice and snow]"), ("stone", 12, "[stone]"), ("nether", 16, "[nether]")]:
+        c.chest(name, dx, 16)
+        c.sign(dx, 16, label)
+    c.golem(4, 10)
+    c.golem(6, 12)
+    return lambda: [expect(c, "ice", "icicle", 8), expect(c, "ice", "ice_ball", 8),
+                    expect(c, "ice", "packed_ice_bricks", 8), expect(c, "ice", "snow_bricks", 8),
+                    expect(c, "stone", "polished_calcite", 8), expect(c, "stone", "calcite_pillar", 8),
+                    expect(c, "nether", "chiseled_soulshale", 8), expect(c, "copper", "*", 0), no_errors(c)]
