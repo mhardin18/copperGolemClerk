@@ -455,7 +455,11 @@ final class FurnaceFeeder {
 
     private boolean offerBucket(CopperGolem golem, ItemStack held, long now) {
         return switch (refillPlan(golem, held.getAmount())) {
-            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now);
+            // No way to the cauldron just now (the pathfinder can miss one under load): wait in
+            // [Fuel] like a second bucket would, rather than going back to [Overflow], which
+            // isn't fetched from again for homeless-retry-minutes.
+            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now)
+                    || storeToWait(golem, held, now);
             case WAIT_IN_FUEL -> start(golem, Kind.FUEL_STORE, fuelStore(golem, held), null, Material.BUCKET, null, now);
             default -> false; // sorted like anything else
         };
@@ -1469,6 +1473,11 @@ final class FurnaceFeeder {
         if (canFill && start(golem, Kind.BUCKET_FILL, full, null, Material.BUCKET, null, now)) {
             return true;
         }
+        return storeToWait(golem, bucket, now);
+    }
+
+    /** Put an empty bucket in a [Fuel] container to wait for dripping lava (bucketPlan STORE); false to sort it. */
+    private boolean storeToWait(CopperGolem golem, ItemStack bucket, long now) {
         Block drip = dripCauldron(golem);
         Block store = drip == null ? null : fuelStore(golem, bucket);
         if (bucketPlan(false, drip != null && claimAllows(golem, drip), store != null) == BucketPlan.STORE) {

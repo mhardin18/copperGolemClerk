@@ -18,6 +18,8 @@ final class WalkGolem extends CopperGolemMock {
     final List<Location> moves = new ArrayList<>();
     int stops;
     boolean reachable = true;
+    /** Spots findPath finds no path to even while reachable (a path missed for a moment, say). */
+    java.util.function.Predicate<Location> noPathTo = l -> false;
     private State state = State.IDLE;
 
     WalkGolem(ServerMock server) {
@@ -61,7 +63,7 @@ final class WalkGolem extends CopperGolemMock {
                             return reachable;
                         }
                         case "findPath" -> {
-                            return reachable ? path() : null;
+                            return reachable && !(args[0] instanceof Location l && noPathTo.test(l)) ? path() : null;
                         }
                         default -> { }
                     }
