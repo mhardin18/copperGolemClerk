@@ -521,7 +521,7 @@ round in circles, and chests that feed a furnace through hoppers (see "Hand-buil
 in [Golems run your furnaces](#golems-run-your-furnaces)). `/cgc check` on a chest tells you
 if any of these applies.
 
-**Chests a hopper fills** (a hopper above facing down, or beside facing in), such as a farm's
+**Chests a hopper fills** (a hopper above facing down, or beside facing in; a dropper or crafter pushing into the chest counts too), such as a farm's
 collection chest, are used only through a label (`hopper-fed-chests: labels-only`, the default).
 What's in such a chest came from the hopper, not from you, so it doesn't make the chest a home for
 that item or its group, and it isn't an empty-chest fallback. A `[Bone*]` chest a composter's
@@ -620,7 +620,8 @@ chest open on several sides. 0 can put a dozen golems at one chest on a big farm
 
 Vanilla golems carry 16 items per trip. `carry-amount` (1 to 64, default 16) changes that.
 Right after a golem takes items out of a copper chest, it takes more of the same item from
-that chest, or puts the extra back if the setting is under 16.
+the chest it opened, or puts the extra back if the setting is under 16. If it can't tell which chest it opened (more than
+one copper chest within 2 blocks), it keeps the 16 vanilla gave it.
 
 - An item that stacks to less (16 ender pearls, one tool) is carried that many at most.
 - Items held back by `[Only ...]` or returned as homeless aren't added.
@@ -739,8 +740,8 @@ range and a `[Fuel]` container has room for the lava bucket:
 So a hopper-fed furnace works too. Put a `[Fuel]` sign on the chest that feeds its fuel hopper,
 and the empty buckets its bottom hopper drops into `[Overflow]` come back full.
 
-**Hand-built smelters.** A chest sitting on a hopper that leads into a furnace (directly or
-through more hoppers) is never used for sorting. Golems don't fill your smelter's input or
+**Hand-built smelters.** A chest sitting on a hopper that leads into a furnace (directly, through more hoppers,
+through droppers, or through up to 2 containers between hoppers) is never used for sorting. A longer line counts as storage, and hopper minecarts are not followed. Golems don't fill your smelter's input or
 fuel chest with random items. Golems don't feed hoppers, so label the furnaces themselves if
 you want golems to run them.
 
@@ -1151,7 +1152,8 @@ Once a week, and a minute after the server starts, the plugin asks GitHub for it
 releases. If there's a newer version built for your server's Minecraft version, it's written
 to the server log. Players with `coppergolemclerk.admin` are told when they join (once per
 release), with a link to the release page. A release that needs a newer Minecraft version is
-mentioned in the log only.
+mentioned in the log only. When a version is released for two Minecraft versions (a backport), you
+are offered the build for the newest Minecraft version your server runs.
 
 Nothing is downloaded or installed, and the update check sends nothing besides the request
 for the release list. `/cgc version` checks right away. Turn it off with `update-check: false`.
@@ -1417,8 +1419,9 @@ log" far from any player isn't certain.
 
 **Where it looks.**
 
-- **By default it only looks in GriefPrevention claims you own**, and never in locked
-  containers. Nothing hints at anything else.
+- **By default it only looks in GriefPrevention claims you own**, locked containers there
+  included. Elsewhere a locked container is only shown once you've opened it with its key
+  (since the server started). Nothing hints at anything else.
 - `find-outside-own-claims: true` also lets players find things in unclaimed containers and
   in claims where they have container trust. Other players' claims stay hidden either way.
 - Without GriefPrevention there are no claims, so players find nothing unless that setting
@@ -1517,7 +1520,7 @@ line number, and the old settings are kept.
 | `far-delivery-alerts` | `24` | Tell the owner when golems take an item out of a copper chest into a chest no label chose (matched by contents, group or empty) more than this many blocks away. Not for items from a furnace or `[Overflow]` chest. `0` turns it off. |
 | `join-summary` | `true` | On join, tell players what golems sorted in their claims while they were away and how many of their chests filled up. |
 | `find-enabled` | `true` | `/cgc find`. `false` turns the command off for everyone. |
-| `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims or locked containers). |
+| `find-outside-own-claims` | `false` | `false`: players' `/cgc find` only looks in claims they own. `true`: also unclaimed containers and claims where they have container trust (never other players' claims; a locked container only once the player has opened it with its key). |
 | `find-radius` | `32` | How far `/cgc find` looks, 1 to 64 blocks sideways and up or down. |
 | `find-max-radius` | `64` | The most a player can ask for with `/cgc find <item> <radius>`, 1 to 128 blocks (`/cgc golems <radius>` isn't limited). Bigger requests are cut down to it. It never counts as less than `find-radius`. Ops (`coppergolemclerk.allclaims`) and the console aren't limited. |
 | `find-highlight-count` | `5` | How many of the containers `/cgc find` lists glow for the player, nearest first, 0 to 30 (0: no glow). |

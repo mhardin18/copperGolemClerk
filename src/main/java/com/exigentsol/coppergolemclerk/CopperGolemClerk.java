@@ -157,12 +157,15 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         loadSettings();
         stats = new GolemStats(this);
         getServer().getPluginManager().registerEvents(stats, this);
+        getServer().getPluginManager().registerEvents(claims, this); // who has opened which locked chest
         getServer().getScheduler().runTaskTimer(this, stats::save, 20 * 300, 20 * 300);
         alerts = new Alerts(this);
         getServer().getPluginManager().registerEvents(alerts, this);
         getServer().getScheduler().runTask(this, alerts::findProtection); // after every plugin has enabled
         rescue = new GolemRescue(this);
         getServer().getScheduler().runTaskTimer(this, rescue::tick, 20, 20);
+        chestVisits = new ChestVisits(); // before the listeners that ask it where a golem's item came from
+        getServer().getPluginManager().registerEvents(chestVisits, this);
         listener = new SortListener(this);
         reports = new ChestReports(this);
         routeReport = new RouteReport(this, new ChestMatcher(this));
@@ -172,8 +175,6 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         traffic = new GolemTraffic(this);
         getServer().getPluginManager().registerEvents(traffic, this);
         traffic.setEnabled(giveWay);
-        chestVisits = new ChestVisits();
-        getServer().getPluginManager().registerEvents(chestVisits, this);
         lidWatch = new LidWatch(this);
         getServer().getPluginManager().registerEvents(lidWatch, this);
         getServer().getScheduler().runTaskTimer(this, lidWatch::sweep, LidWatch.SWEEP_TICKS, LidWatch.SWEEP_TICKS);
@@ -291,9 +292,9 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             DataFiles.writeAtomically(file, crlf ? move.groups().replace("\n", "\r\n") : move.groups());
             File written = backup;
             backup = null; // groups.yml has them now: keep the backup
-            // config.yml in place, as the settings upgrade does: that keeps its owner (the rename above
-            // would make it the server's), and a crash now loses nothing (groups.yml has them, and the backup).
-            java.nio.file.Files.writeString(config.toPath(), crlf ? move.config().replace("\n", "\r\n") : move.config());
+            // config.yml keeping its owner, as the settings upgrade does; a crash now loses nothing
+            // (groups.yml has them, and the backup).
+            DataFiles.writeKeepingOwner(config, crlf ? move.config().replace("\n", "\r\n") : move.config(), getLogger());
             getLogger().info("Moved " + String.join(" and ", move.moved()) + " from config.yml to " + GROUPS_FILE
                     + ", unchanged: item groups have their own file now. Edit them there. The old config.yml is "
                     + written.getName() + ".");
@@ -351,7 +352,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             }
             File backup = backupFile("groups");
             java.nio.file.Files.copy(file.toPath(), backup.toPath());
-            java.nio.file.Files.writeString(file.toPath(), crlf ? result.text().replace("\n", "\r\n") : result.text());
+            DataFiles.writeKeepingOwner(file, crlf ? result.text().replace("\n", "\r\n") : result.text(), getLogger());
             getLogger().info("Updated the explanation above " + String.join(" and ", result.explained()) + " in "
                     + GROUPS_FILE + " to this version's. Your groups are unchanged; the old file is " + backup.getName() + ".");
         } catch (IOException e) {
@@ -398,7 +399,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             File backup = backupFile("config");
             java.nio.file.Files.copy(config.toPath(), backup.toPath());
             String text = crlf ? result.text().replace("\n", "\r\n") : result.text();
-            java.nio.file.Files.writeString(config.toPath(), text);
+            DataFiles.writeKeepingOwner(config, text, getLogger());
             if (!result.added().isEmpty()) {
                 boolean one = result.added().size() == 1;
                 getLogger().info("Added " + result.added().size() + " new setting" + (one ? "" : "s") + " to config.yml, with "
@@ -471,6 +472,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     public void onDisable() {
         PluginPaths.trace = null;
         PluginPaths.lidWatch = null;
+        ReachDelivery.closeFlashedLids(); // their scheduled closes won't run now
         if (usageStats != null) {
             usageStats.shutdown();
             usageStats = null;
@@ -1248,6 +1250,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     }
 
     /** Debug's record of chest lids golems opened; null before onEnable. */
+    ChestVisits chestVisits() {
+        return chestVisits;
+    }
+
     LidWatch lidWatch() {
         return lidWatch;
     }

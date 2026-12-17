@@ -338,6 +338,31 @@ class ClaimsPaperTest extends PaperTest {
     }
 
     @Test
+    void aLockedContainerIsTheirsOnceTheyHaveOpenedIt() {
+        PlayerMock owner = server.addPlayer();
+        PlayerMock other = server.addPlayer();
+        Block block = chest(50, 50);
+        Chest state = (Chest) block.getState();
+        lock(state);
+        assertFalse(claims.mayOpen(owner, block));
+        var view = owner.openInventory(((Chest) block.getState()).getInventory());
+        claims.onOpen(new org.bukkit.event.inventory.InventoryOpenEvent(view)); // this test's own Claims, not the registered one
+        assertTrue(claims.mayOpen(owner, block), "opened it, so they have the key");
+        assertFalse(claims.mayOpen(other, block), "someone else still can't");
+    }
+
+    @Test
+    void aLockedContainerInTheirOwnClaimIsTheirs() {
+        PlayerMock owner = server.addPlayer();
+        PlayerMock trusted = server.addPlayer();
+        claim(gp(), new RichClaim(owner.getUniqueId()));
+        Block block = chest(5, 5);
+        lock(block.getState());
+        assertTrue(claims.mayOpen(owner, block), "the claim's owner");
+        assertFalse(claims.mayOpen(trusted, block), "container trust doesn't open a lock");
+    }
+
+    @Test
     void aClaimedContainerFollowsAllowContainers() {
         RichClaim claim = new RichClaim(UUID.randomUUID());
         claim(gp(), claim);

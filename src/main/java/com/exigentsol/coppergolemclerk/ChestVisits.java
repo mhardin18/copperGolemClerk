@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameEvent;
+import org.bukkit.block.Block;
 import org.bukkit.entity.CopperGolem;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,6 +28,11 @@ final class ChestVisits implements Listener {
     private static final int PRUNE_AT = 256;
 
     private final Map<UUID, Integer> openedAt = new HashMap<>();
+    /** The container each golem opened last, with the tick it did: where a vanilla pickup came from. */
+    private final Map<UUID, Opened> openedWhat = new HashMap<>();
+
+    private record Opened(Block block, int tick) {
+    }
 
     /** Every game event comes through here (footsteps too), so the check comes first. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -38,7 +44,27 @@ final class ChestVisits implements Listener {
         if (openedAt.size() >= PRUNE_AT) {
             openedAt.values().removeIf(t -> now - t > VISIT_TICKS);
         }
+        if (openedWhat.size() >= PRUNE_AT) {
+            openedWhat.values().removeIf(o -> now - o.tick() > VISIT_TICKS);
+        }
         openedAt.put(golem.getUniqueId(), now);
+        openedWhat.put(golem.getUniqueId(), new Opened(event.getLocation().getBlock(), now));
+    }
+
+    /**
+     * The container this golem opened within the last VISIT_TICKS (vanilla takes its item from
+     * it during that visit), or null.
+     */
+    Block opened(UUID golem) {
+        Opened o = openedWhat.get(golem);
+        if (o == null) {
+            return null;
+        }
+        if (Bukkit.getCurrentTick() - o.tick() > VISIT_TICKS) {
+            openedWhat.remove(golem);
+            return null;
+        }
+        return o.block();
     }
 
     /** True while this golem is at a container it opened (its lid is up for it). */

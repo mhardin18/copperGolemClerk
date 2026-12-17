@@ -74,7 +74,8 @@ homeless-retry-minutes: 5
 # catch-all chest for items without a home, or golems will carry them around forever.
 allow-empty-chests: true
 
-# Chests that a hopper fills (a hopper above facing down, or beside facing in), such
+# Chests that a hopper fills (a hopper above facing down, or beside facing in; a
+# dropper or crafter pushing in counts too), such
 # as a farm's collection chest. What's inside came from the hopper, not from you, so
 # it says nothing about what belongs there.
 # labels-only: golems use such a chest only if it has a label, so a sugar cane farm's
@@ -339,8 +340,10 @@ furnace-jobs-before-sorting: 3
 furnace-trusted-claims: true
 
 # /cgc find <item> shows which containers near a player hold an item. By default,
-# players only see containers inside GriefPrevention claims they own (never locked
-# ones). The coppergolemclerk.allclaims permission (ops) sees everything.
+# players only see containers inside GriefPrevention claims they own, locked ones
+# there included (elsewhere a locked one only once they've opened it with its key,
+# since the server started). The coppergolemclerk.allclaims permission (ops) sees
+# everything.
 # false turns the command off.
 find-enabled: true
 # true: /cgc find also shows unclaimed containers and claims where the player has

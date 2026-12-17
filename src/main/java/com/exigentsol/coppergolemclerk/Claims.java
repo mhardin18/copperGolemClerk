@@ -1,23 +1,35 @@
 package com.exigentsol.coppergolemclerk;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.plugin.Plugin;
 
 /**
  * GriefPrevention claims and LuckPerms permissions, read by reflection (both optional).
  *
  * What players may see through the plugin's commands follows from here: a container is
- * "theirs to open" if it isn't locked and, with GriefPrevention, is unclaimed or in a claim
- * where they have container trust.
+ * "theirs to open" if, with GriefPrevention, it's unclaimed or in a claim where they have
+ * container trust; and, if it's locked, they hold its key. The API can't test an item against a
+ * lock, so a locked container counts as theirs once they've opened it (since the server
+ * started), or if it's in a claim they own.
  */
-final class Claims {
+final class Claims implements Listener {
 
     /** Lets a player see into every claim (and locked containers) through /cgc find, check, overflow, stats, golems. */
     static final String ALL_CLAIMS = "coppergolemclerk.allclaims";
@@ -32,8 +44,51 @@ final class Claims {
     private Method checkPermission; // Claim.checkPermission(UUID, ClaimPermission, Event): null if allowed
     private Object containerPermission; // ClaimPermission.Container
 
+    /** Most locked containers remembered per player. */
+    static final int MAX_UNLOCKED = 256;
+    /** Locked containers each player has opened (so they have the key), by block. */
+    private final Map<UUID, Set<Location>> unlocked = new HashMap<>();
+
     Claims(CopperGolemClerk plugin) {
         this.plugin = plugin;
+    }
+
+    /** A player opened a locked container: they have its key, so reports may name it to them. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) {
+            return;
+        }
+        InventoryHolder holder = event.getInventory().getHolder(); // a snapshot: opening one is rare
+        Set<BlockState> blocks = new HashSet<>();
+        if (holder instanceof DoubleChest pair) {
+            if (pair.getLeftSide() instanceof BlockState left) {
+                blocks.add(left);
+            }
+            if (pair.getRightSide() instanceof BlockState right) {
+                blocks.add(right);
+            }
+        } else if (holder instanceof BlockState state) {
+            blocks.add(state);
+        }
+        for (BlockState state : blocks) {
+            if (HomeFinder.isLocked(state)) {
+                Set<Location> mine = unlocked.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>());
+                if (mine.size() >= MAX_UNLOCKED) {
+                    mine.clear(); // rare: start over rather than grow for good
+                }
+                mine.add(state.getLocation().toBlockLocation());
+            }
+        }
+    }
+
+    /** True if this player has the key to this locked container, as far as can be told. */
+    boolean hasKey(Player player, BlockState state) {
+        Set<Location> mine = unlocked.get(player.getUniqueId());
+        if (mine != null && mine.contains(state.getLocation().toBlockLocation())) {
+            return true;
+        }
+        return player.getUniqueId().equals(ownerAt(state.getLocation())); // their own claim
     }
 
     /** True if GriefPrevention is installed (claims apply). */
@@ -145,7 +200,7 @@ final class Claims {
 
     /** True if the player could open this container: not locked, and unclaimed or with container trust. */
     boolean mayOpen(Player player, BlockState state) {
-        if (HomeFinder.isLocked(state)) {
+        if (HomeFinder.isLocked(state) && !hasKey(player, state)) {
             return false;
         }
         if (broken) {

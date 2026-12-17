@@ -94,9 +94,13 @@ final class GolemCarry implements Listener {
         if (held.isEmpty() || held.getType() != type) {
             return;
         }
-        Block source = Returns.sourceChestNear(golem);
+        Block source = Returns.sourceChestNear(golem, plugin.chestVisits(), true);
         if (source == null || !(source.getState(false) instanceof Container container)) {
-            return; // not a copper chest pickup
+            if (plugin.debug() && Returns.sourceChestNear(golem) != null) {
+                plugin.getLogger().info(String.format("Left a copper golem's %d %s as they are: it isn't clear which copper chest"
+                        + " it took them from", held.getAmount(), type));
+            }
+            return; // not a copper chest pickup, or not sure which one
         }
         Inventory inventory = container.getInventory();
         int want = amountFor(held, plugin.carryAmount());

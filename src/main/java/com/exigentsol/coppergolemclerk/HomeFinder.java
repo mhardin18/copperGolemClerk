@@ -236,7 +236,7 @@ final class HomeFinder {
     private Search searchFor(Entity golem, Material type) {
         Search search = searches.get(golem.getUniqueId());
         if (search == null || search.type() != type) {
-            Block source = Returns.sourceChestNear(golem);
+            Block source = Returns.sourceChestNear(golem, plugin.chestVisits(), false);
             plugin.rescue().noteHome(golem, source);
             // No startSearch: the golem took the item from a copper chest itself (vanilla), and
             // it's still beside it, since a new item is steered right where it was picked up.
