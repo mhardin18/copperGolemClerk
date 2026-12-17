@@ -56,6 +56,16 @@ Performance tests measure what golems cost in server time, not what they do. The
 separate set: see [tools/perf/README.md](../perf/README.md). They also use pluginDev, so
 they can't run alongside these.
 
+### Another server
+
+`run.py` reads everything from `/opt/minecraft/pluginDev` unless `CGC_ITEST_SERVER` names another server directory. Use it to test against a server you start and stop yourself, such as a separate Paper 26.4 test server. `run-tests.sh` always uses pluginDev, so with another server copy the jar into its `plugins/` and restart it yourself.
+
+```
+CGC_ITEST_SERVER=/path/to/server python3 -I tools/itest/run.py core reach   # no arguments = the full run
+```
+
+The server needs the same `level-name` (`pluginDev_world`) and RCON enabled. For the suites that use them it also needs GolemTestHooks, GriefPrevention and LuckPerms. `claims_fixture.py` follows `CGC_ITEST_SERVER` too.
+
 ### Before you start
 
 - **Test the right code.** The script tests the checkout it lives in. For a feature

@@ -4,7 +4,8 @@ import os
 import re
 import time
 
-SERVER = "/opt/minecraft/pluginDev"
+# The server the tests run on: pluginDev, or another one (CGC_ITEST_SERVER=/path) you start and stop yourself.
+SERVER = os.environ.get("CGC_ITEST_SERVER", "/opt/minecraft/pluginDev")
 CONFIG = SERVER + "/plugins/CopperGolemClerk/config.yml"
 GROUPS = SERVER + "/plugins/CopperGolemClerk/groups.yml"  # item groups (3.3.0+)
 X0, Y, Z0, SPACING, SIZE = -500, 150, 0, 80, 21
