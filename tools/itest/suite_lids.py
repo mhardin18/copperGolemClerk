@@ -25,6 +25,7 @@ class LidWatch:
         if "Unknown" in c.r.cmd(self.query) or "Usage" in c.r.cmd(self.query):
             raise Skip("needs GolemTestHooks with /golemlids on pluginDev")
         self.since, self.found, self.golems, self.opened, self.left = {}, {}, [], 0, []
+        self.holders = {}  # lid -> ids of the golems holding it when last sampled
 
     def sample(self):
         out = self.c.r.cmd(self.query).strip()
@@ -39,14 +40,34 @@ class LidWatch:
         for pos in list(self.since):
             if pos not in lids:
                 del self.since[pos]
+                self.holders.pop(pos, None)
         for pos, line in lids.items():
+            holding = self.holding(pos)
             if pos not in self.since:
                 self.since[pos] = now
                 self.opened += 1
+            elif holding - self.holders.get(pos, set()):
+                # Another golem began a use of this chest: busy, not stuck. A lid is stuck
+                # when one golem (or none) has held it up for STUCK seconds.
+                self.since[pos] = now
+            self.holders[pos] = holding
             held = now - self.since[pos]
             if held > STUCK:
                 self.found[pos] = (held, line, [g for g in self.golems if g.split("-> ")[1].split()[0] == pos])
         return lids
+
+    def holding(self, pos):
+        """Ids of the golems noted as having this chest open, or its other half (GolemTestHooks
+        before ids: none, so the clock never restarts)."""
+        x, y, z = (int(v) for v in pos.split(","))
+        ids = set()
+        for g in self.golems:
+            if " id=" not in g:
+                continue
+            cx, cy, cz = (int(v) for v in g.split("-> ")[1].split()[0].split(","))
+            if cy == y and abs(cx - x) + abs(cz - z) <= 1:
+                ids.add(g.split(" id=")[1].split()[0])
+        return ids
 
     def results(self, extra=()):
         self.sample()

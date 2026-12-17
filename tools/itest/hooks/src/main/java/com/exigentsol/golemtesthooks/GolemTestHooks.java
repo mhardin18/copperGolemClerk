@@ -34,7 +34,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  *
  * Also /golemlids x1 y1 z1 x2 y2 z2: for each chest, barrel or shulker box in the box whose
  * lid is open, "LID x,y,z count=N flag=true|false" (vanilla's opener count, and the flag a
- * plugin's Lidded.open() sets), and "GOLEM x,y,z -> x,y,z" for each copper golem in the box
+ * plugin's Lidded.open() sets), and "GOLEM x,y,z -> x,y,z aware=... id=..." for each copper golem in the box
  * that still counts as having a chest open (vanilla's openedChestPos). Reads server
  * internals by reflection (Paper runs Mojang-mapped), so it may break with a new version.
  *
@@ -185,8 +185,9 @@ public final class GolemTestHooks extends JavaPlugin implements Listener {
                     Object pos = field(handle(golem), "openedChestPos");
                     if (pos != null) {
                         Location l = golem.getLocation();
-                        out.add(String.format("GOLEM %d,%d,%d -> %s aware=%s", l.getBlockX(), l.getBlockY(), l.getBlockZ(),
-                                pos.toString().replaceAll("[^0-9,-]", ""), golem.isAware()));
+                        out.add(String.format("GOLEM %d,%d,%d -> %s aware=%s id=%s", l.getBlockX(), l.getBlockY(), l.getBlockZ(),
+                                pos.toString().replaceAll("[^0-9,-]", ""), golem.isAware(),
+                                golem.getUniqueId().toString().substring(0, 8)));
                     }
                 }
             }
