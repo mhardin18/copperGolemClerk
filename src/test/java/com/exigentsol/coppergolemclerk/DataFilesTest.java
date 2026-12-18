@@ -46,10 +46,12 @@ class DataFilesTest {
     }
 
     private final java.util.function.BiPredicate<Path, Path> realOwners = DataFiles.sameOwner;
+    private final DataFiles.Rename realRename = DataFiles.rename;
 
     @AfterEach
     void restore() {
         DataFiles.sameOwner = realOwners;
+        DataFiles.rename = realRename;
     }
 
     private File config(String text) throws IOException {
@@ -112,5 +114,57 @@ class DataFilesTest {
         assertEquals("a: 1\n", Files.readString(file.toPath()));
         noTemporaryFilesLeft();
         assertFalse(warnings.stream().anyMatch(w -> w.contains("couldn't")));
+    }
+
+    @Test
+    void aLinkedConfigIsWrittenThroughTheLinkWhichStays() throws IOException {
+        Path shared = Files.createDirectory(dir.resolve("shared"));
+        Path real = shared.resolve("config.yml");
+        Files.writeString(real, "debug: false\n");
+        Path link = Files.createSymbolicLink(dir.resolve("config.yml"), Path.of("shared", "config.yml"));
+        DataFiles.writeKeepingOwner(link.toFile(), "debug: true\n", log);
+        assertTrue(Files.isSymbolicLink(link), "still a link");
+        assertEquals("debug: true\n", Files.readString(real));
+        try (var files = Files.list(shared)) {
+            assertEquals(List.of("config.yml"), files.map(f -> f.getFileName().toString()).toList(), "no temporary files left");
+        }
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    void aLinkedDataFileIsWrittenThroughTheLink() throws IOException {
+        Path real = dir.resolve("real-groups.yml");
+        Files.writeString(real, "a: 1\n");
+        Path link = Files.createSymbolicLink(dir.resolve("groups.yml"), real);
+        DataFiles.writeAtomically(link.toFile(), "a: 2\n");
+        assertTrue(Files.isSymbolicLink(link), "still a link");
+        assertEquals("a: 2\n", Files.readString(real));
+    }
+
+    @Test
+    void aFileThatCantBeReplacedIsWrittenInPlace() throws IOException {
+        File file = config("debug: false\n");
+        Object before = inode(file);
+        DataFiles.rename = (tmp, dest) -> {
+            throw new java.nio.file.FileSystemException(dest.toString(), null, "Device or resource busy");
+        };
+        DataFiles.writeKeepingOwner(file, "debug: true\n", log);
+        assertEquals("debug: true\n", Files.readString(file.toPath()));
+        assertEquals(before, inode(file), "the same file, written in place");
+        noTemporaryFilesLeft();
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    void neitherWayWorkingFailsAndLeavesTheFileAsItWas() throws IOException {
+        File file = config("debug: false\n");
+        Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("r--r--r--"));
+        DataFiles.rename = (tmp, dest) -> {
+            throw new java.nio.file.FileSystemException(dest.toString(), null, "Device or resource busy");
+        };
+        org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                () -> DataFiles.writeKeepingOwner(file, "debug: true\n", log));
+        assertEquals("debug: false\n", Files.readString(file.toPath()));
+        noTemporaryFilesLeft();
     }
 }
