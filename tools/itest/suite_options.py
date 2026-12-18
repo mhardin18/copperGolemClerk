@@ -4,8 +4,9 @@ Each scenario switches settings in config.yml and reloads; the runner puts the
 original config back after every scenario that runs on its own.
 """
 import re
+import time
 
-from arena import CONFIG, GROUPS, expect, scenario
+from arena import CONFIG, GROUPS, Trigger, expect, scenario
 
 
 # Settings the plugin reads that aren't in config.yml (ConfigDocsTest.HIDDEN): set_options adds them.
@@ -201,12 +202,20 @@ def _(c):
              ("orange_wool", "white_wool", "wool"), ("blue_dye", "red_dye", "dyes"),
              ("gold_ingot", "iron_ingot", "ingots"), ("melon_seeds", "wheat_seeds", "seeds")]
     c.chest("copper", 2, 10, block="waxed_copper_chest")
-    c.chest("overflow", 10, 2, [(fetch, 16) for fetch, _, _ in items])
+    c.chest("overflow", 10, 2)
     c.sign(10, 2, "[Overflow]")
     for n, (fetch, seed, name) in enumerate(items):
         c.chest(name, 3 + 3 * n, 18, [(seed, 1)])
     for n in range(6):
         c.golem(3 + 2 * n, 10)
+    # Filled once the golems have landed: a golem summoned this tick may have no path yet,
+    # skip the chest, and start a few seconds after the others.
+    x, y, z = c.chests["overflow"][0]
+    fill, landed = Trigger(), time.time() + 3
+
+    def stock():
+        for slot, (fetch, _, _) in enumerate(items):
+            c.run(f"item replace block {x} {y} {z} container.{slot} with minecraft:{fetch} 16")
 
     def peak():
         active, top = set(), 0
@@ -215,8 +224,11 @@ def _(c):
             top = max(top, len(active))
         return top
 
-    return lambda: [(peak() > 4, f"at most {peak()} fetching at once (want more than 4)")] + \
-                   [expect(c, name, fetch, 16) for fetch, _, name in items]
+    def check():
+        fill.fire_when(lambda: time.time() > landed, stock)
+        return [(peak() > 4, f"at most {peak()} fetching at once (want more than 4)")] + \
+               [expect(c, name, fetch, 16) for fetch, _, name in items]
+    return check
 
 
 @scenario("option-homeless-retry", "options", 300, "homeless-retry-minutes: 1: a returned no-home item is picked up again about a minute later.", alone=True)

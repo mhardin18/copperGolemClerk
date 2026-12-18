@@ -190,12 +190,18 @@ def _(c):
     c.golem(6, 8)
     c.golem(6, 14)
     t = Trigger()
+    uses = {"n": 0, "full": True}  # each time the cauldron empties; the drip can refill it mid-test
 
     def check():
-        t.fire_when(lambda: not cauldron_full(c), lambda: None)
+        full = cauldron_full(c)
+        if uses["full"] and not full:
+            uses["n"] += 1
+        uses["full"] = full
+        t.fire_when(lambda: not full, lambda: None)
         settled = t.at is not None and t.since() > 20 and c.holding() == 0
-        return [(settled, "cauldron used, then 20s with empty hands"), expect(c, "fuelchest", "lava_bucket", 1),
-                expect(c, "fuelchest", "bucket", 1), expect(c, "buckets", "bucket", 1), no_errors(c)]
+        lava = min(uses["n"], 2)
+        return [(settled, "cauldron used, then 20s with empty hands"), expect(c, "fuelchest", "lava_bucket", lava),
+                expect(c, "fuelchest", "bucket", 2 - lava), expect(c, "buckets", "bucket", 1), no_errors(c)]
     return check
 
 
