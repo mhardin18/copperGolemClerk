@@ -31,7 +31,7 @@ final class StaleChestOpens {
 
     /** How often notes are read (1 s). */
     static final int SWEEP_TICKS = 20;
-    /** A note this old is stale: a use takes 60 ticks (5 s). */
+    /** A note this old is stale: 5 s; a use takes 60 ticks (3 s). */
     static final int STALE_TICKS = 100;
 
     /** The golem's note: read it, and clear it. Reflection on the server's own class by default. */
