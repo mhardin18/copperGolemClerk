@@ -1245,6 +1245,42 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aBucketWhoseCauldronHasNoPathJustNowWaitsInFuelInsteadOfGoingBack() {
+        // A dripstone cauldron, full: one bucket goes straight there. If the pathfinder finds no
+        // way there just then, the bucket waits in [Fuel] (it used to be sorted back into
+        // [Overflow], which isn't fetched from again for homeless-retry-minutes).
+        Block cauldron = world.getBlockAt(8, FLOOR, 8);
+        cauldron.setType(Material.LAVA_CAULDRON);
+        FurnaceFeeder.dripsThrough = b -> !b.getType().isSolid();
+        for (int y = 1; y <= 2; y++) {
+            world.getBlockAt(8, FLOOR + y, 8).setType(Material.AIR);
+        }
+        world.getBlockAt(8, FLOOR + 3, 8).setType(Material.POINTED_DRIPSTONE);
+        world.getBlockAt(8, FLOOR + 4, 8).setType(Material.DRIPSTONE_BLOCK);
+        world.getBlockAt(8, FLOOR + 5, 8).setType(Material.LAVA);
+        CauldronIndex.clear();
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - 8) <= 1 && Math.abs(l.getBlockZ() - 8) <= 1;
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
+        assertEquals(FurnaceFeeder.Refill.FILL, feeder.refillPlan(golem, 1));
+        assertTrue(feeder.offer(golem, hand()), "taken on: stored to wait, not sorted");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(1, count(inv(fuel), Material.BUCKET));
+        assertTrue(hand().isEmpty());
+    }
+
+    @Test
+    void aBucketWhosePlainCauldronHasNoPathIsSortedAsBefore() {
+        // No dripstone: nothing would refill a cauldron, so there's nothing to wait for.
+        world.getBlockAt(8, FLOOR, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - 8) <= 1 && Math.abs(l.getBlockZ() - 8) <= 1;
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
+        assertFalse(feeder.offer(golem, hand()));
+        assertNull(kind());
+    }
+
+    @Test
     void offerOfABucketWithNothingNearIsDeclinedAndNotAskedAgain() {
         golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
         assertFalse(feeder.offer(golem, hand()));
