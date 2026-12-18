@@ -67,7 +67,7 @@ final class DataFiles {
      * on its first start) gets config.yml's permissions and group, so the same account can edit it.
      */
     static void writeAtomically(File target, String text) throws IOException {
-        Path dest = target.toPath();
+        Path dest = followLink(target.toPath());
         Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
         try {
             Files.createDirectories(dest.toAbsolutePath().getParent());
@@ -99,25 +99,34 @@ final class DataFiles {
      * account, so it's written in place instead, with the full copy kept until that write is done.
      * If the in-place write fails part way (a full disk), the full copy is moved over it after
      * all: the right settings matter more than who owns the file. The log says so.
+     *
+     * A symbolic link (one config.yml shared by several servers, say) is followed: the file it
+     * points to is written, and the link stays. If the rename can't be done at all (a config.yml
+     * mounted on its own into a container can't be replaced: "device or resource busy"), the
+     * file is written in place, as 3.4.1 and earlier always did.
      */
     static void writeKeepingOwner(File target, String text, Logger log) throws IOException {
-        Path dest = target.toPath();
+        Path dest = followLink(target.toPath());
         if (!Files.exists(dest)) {
-            writeAtomically(target, text);
+            writeAtomically(dest.toFile(), text);
             return;
         }
-        Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
+        Path tmp = dest.resolveSibling("." + dest.getFileName() + "-" + System.nanoTime() + ".tmp");
         try {
             Files.writeString(tmp, text, StandardOpenOption.CREATE_NEW);
             keepAttributes(dest, tmp);
             if (sameOwner.test(dest, tmp)) {
-                replace(tmp, dest);
-                return;
+                try {
+                    rename.move(tmp, dest);
+                    return;
+                } catch (IOException renameFailed) {
+                    // can't be replaced (a mount point, say): write it in place below
+                }
             }
             try {
                 Files.writeString(dest, text); // in place: its owner stays
             } catch (IOException e) {
-                replace(tmp, dest);
+                rename.move(tmp, dest);
                 log.warning("Couldn't write " + target.getName() + " in place (" + e.getMessage() + "), so it was replaced"
                         + " with a new copy instead: its settings are right, but it now belongs to the server's account.");
             }
@@ -135,6 +144,27 @@ final class DataFiles {
         } catch (IOException | UnsupportedOperationException | SecurityException e) {
             return true; // no owners to keep (or can't tell): the rename is the safe write
         }
+    }
+
+    /** Moves the full copy over the file; tests swap it to act out a file that can't be replaced. */
+    interface Rename {
+        void move(Path tmp, Path dest) throws IOException;
+    }
+
+    static Rename rename = DataFiles::replace;
+
+    /** The file a symbolic link points to (followed to the end), so writing it keeps the link; else the path itself. */
+    static Path followLink(Path path) {
+        Path at = path;
+        for (int hops = 0; hops < 40 && Files.isSymbolicLink(at); hops++) {
+            try {
+                Path to = Files.readSymbolicLink(at);
+                at = at.toAbsolutePath().getParent().resolve(to).normalize();
+            } catch (IOException | UnsupportedOperationException | SecurityException e) {
+                return at;
+            }
+        }
+        return at;
     }
 
     private static void replace(Path tmp, Path dest) throws IOException {

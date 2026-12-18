@@ -110,11 +110,11 @@ public final class ItemGroups {
                         }
                     }
                 }
-                if (!any) {
+                if (!any && !onlyNewerItems(entry.trim())) {
                     log.warning("Group '" + groupName + "': " + entry.trim() + " matches no items.");
                 }
             }
-            if (matched == 0) {
+            if (matched == 0 && !allNewer(CopperGolemClerk.stringList(section, groupName))) {
                 log.warning("Group '" + groupName + "' matches no items.");
             }
             if (groupName.equalsIgnoreCase("overflow")) {
@@ -220,7 +220,9 @@ public final class ItemGroups {
         }
         Material exact = Material.matchMaterial(name);
         if (exact == null) {
-            warn(log, "Group '" + group + "': unknown item " + entry);
+            if (!NEWER_ITEMS.contains(name)) { // a newer Minecraft's item on an older server: not a mistake
+                warn(log, "Group '" + group + "': unknown item " + entry);
+            }
             return null;
         }
         return m -> m == exact;
@@ -264,6 +266,47 @@ public final class ItemGroups {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /**
+     * Items Minecraft added after the oldest version the plugin runs on (26.3). The built-in
+     * groups name them, and a server without them skips them quietly instead of warning that
+     * the item is unknown or that an entry matches nothing.
+     */
+    static final java.util.Set<String> NEWER_ITEMS = java.util.Set.of(
+            // 26.4
+            "BRITTLE_ICE", "CALCITE_PILLAR", "CALCITE_SLAB", "CALCITE_STAIRS", "CALCITE_WALL",
+            "CHISELED_PACKED_ICE", "CHISELED_SOULSHALE", "FROSTBITE_SPAWN_EGG", "ICE_BALL", "ICE_CRYSTAL", "ICICLE",
+            "MUSIC_DISC_FLURRY", "PACKED_ICE_BRICKS", "PACKED_ICE_BRICK_SLAB", "PACKED_ICE_BRICK_STAIRS",
+            "PACKED_ICE_BRICK_WALL", "POLISHED_CALCITE", "POLISHED_CALCITE_BRICKS", "POLISHED_CALCITE_BRICK_SLAB",
+            "POLISHED_CALCITE_BRICK_STAIRS", "POLISHED_CALCITE_BRICK_WALL", "POLISHED_CALCITE_SLAB",
+            "POLISHED_CALCITE_STAIRS", "POLISHED_CALCITE_WALL", "SNOW_BRICKS", "SNOW_BRICK_SLAB",
+            "SNOW_BRICK_STAIRS", "SNOW_BRICK_WALL");
+
+    /** True if this entry names, or as a pattern matches, only items from {@link #NEWER_ITEMS}. */
+    static boolean onlyNewerItems(String entry) {
+        if (entry.startsWith("#") || entry.startsWith("@")) {
+            return false;
+        }
+        String name = stripNamespace(entry).toUpperCase(Locale.ROOT);
+        if (!name.contains("*")) {
+            return NEWER_ITEMS.contains(name);
+        }
+        for (String newer : NEWER_ITEMS) {
+            if (globMatches(name, newer)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean allNewer(List<String> entries) {
+        for (String e : entries) {
+            if (!onlyNewerItems(e.trim())) {
+                return false;
+            }
+        }
+        return !entries.isEmpty();
     }
 
     private static void warn(Logger log, String message) {
