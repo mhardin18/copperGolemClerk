@@ -25,6 +25,7 @@ class LidWatch:
         if "Unknown" in c.r.cmd(self.query) or "Usage" in c.r.cmd(self.query):
             raise Skip("needs GolemTestHooks with /golemlids on pluginDev")
         self.since, self.found, self.golems, self.opened, self.left = {}, {}, [], 0, []
+        self.holders = {}  # lid -> ids of the golems holding it when last sampled
 
     def sample(self):
         out = self.c.r.cmd(self.query).strip()
@@ -39,14 +40,34 @@ class LidWatch:
         for pos in list(self.since):
             if pos not in lids:
                 del self.since[pos]
+                self.holders.pop(pos, None)
         for pos, line in lids.items():
+            holding = self.holding(pos)
             if pos not in self.since:
                 self.since[pos] = now
                 self.opened += 1
+            elif holding - self.holders.get(pos, set()):
+                # Another golem began a use of this chest: busy, not stuck. A lid is stuck
+                # when one golem (or none) has held it up for STUCK seconds.
+                self.since[pos] = now
+            self.holders[pos] = holding
             held = now - self.since[pos]
             if held > STUCK:
                 self.found[pos] = (held, line, [g for g in self.golems if g.split("-> ")[1].split()[0] == pos])
         return lids
+
+    def holding(self, pos):
+        """Ids of the golems noted as having this chest open, or its other half (GolemTestHooks
+        before ids: none, so the clock never restarts)."""
+        x, y, z = (int(v) for v in pos.split(","))
+        ids = set()
+        for g in self.golems:
+            if " id=" not in g:
+                continue
+            cx, cy, cz = (int(v) for v in g.split("-> ")[1].split()[0].split(","))
+            if cy == y and abs(cx - x) + abs(cz - z) <= 1:
+                ids.add(g.split(" id=")[1].split()[0])
+        return ids
 
     def results(self, extra=()):
         self.sample()
@@ -256,20 +277,19 @@ def _(c):
     return check
 
 
-@scenario("lids-golem-frozen-mid-open", "lids", 120, "Vanilla: a golem whose AI is switched off (NoAI) while its chest lid is open keeps the lid open. This is how an interrupted visit leaves a lid up, and what greetings must not do.")
+@scenario("lids-golem-frozen-mid-open", "lids", 120, "A golem whose AI is switched off (NoAI) while its chest lid is open: vanilla keeps the lid up for good, as when any visit is cut short. CGC clears the golem's note of the open chest about 5 s later, and the lid closes.")
 def _(c):
     c.chest("copper", 2, 10, [("birch_log", 64)], block="waxed_copper_chest")
     c.chest("logs", 12, 10)
     c.sign(12, 10, "[logs]")
     c.golem(4, 10)
-    w, t = LidWatch(c, 0), Trigger()
+    w, t = LidWatch(c, 60), Trigger()
     sel = c.selector("copper_golem")
 
     def check():
         t.fire_when(lambda: w.sample() and w.golems,
                     lambda: c.r.cmd(f"data merge entity {sel[:-1]},limit=1] {{NoAI:1b}}"))
-        w.sample()
-        held = [f"{line} ({held:.0f}s; {', '.join(g)})" for held, line, g in w.found.values()]
-        return [(t.at is not None, "froze the golem while it held a lid open"),
-                (bool(held), f"the lid stayed open over {STUCK}s: {'; '.join(held) or 'not yet'}")]
+        cleared = [l for l in c.cell_lines() if "still had the chest at" in l]
+        return w.results([(t.at is not None, "froze the golem while it held a lid open"),
+                          (bool(cleared), "logged clearing the frozen golem's open chest" if cleared else "no clearing logged yet")])
     return check

@@ -293,6 +293,9 @@ It also adds `/golemlids x1 y1 z1 x2 y2 z2`, which lists the open chest, barrel 
 lids in a box (vanilla's opener count and the `Lidded.open()` flag) and the copper golems
 there that vanilla still counts as holding a chest open. It reads server internals by
 reflection, so a new Paper version may break it.
+Each golem line carries `id=` and the first 8 characters of the golem's UUID, so the `lids`
+suite can tell one golem from another; rebuild the hooks jar and copy it to the plugins
+folder, or an older jar leaves the suite unable to tell golems apart.
 
 `/golemstates x1 y1 z1 x2 y2 z2` records the state of every copper golem in a box each tick
 (`IDLE`, or the chest animation: `GETTING_ITEM`, `DROPPING_ITEM` and their `_NO_ITEM`

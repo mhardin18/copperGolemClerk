@@ -99,8 +99,41 @@ class LidWatchPaperTest extends PaperTest {
     void playersAndOtherEntitiesAreIgnored() {
         Block chest = chest(3, 3);
         fire(GameEvent.CONTAINER_OPEN, chest, server.addPlayer());
-        fire(GameEvent.CONTAINER_OPEN, chest, null);
         assertEquals(0, watch.recorded());
+    }
+
+    @Test
+    void aLidVanillasRecheckRaisedIsWatchedAndNamesTheGolemsNearIt() {
+        // A golem that still counts as having the chest open came back within 3 blocks: vanilla
+        // raises the lid again with no entity, so there is no golem to name, only those near it.
+        Block chest = chest(3, 3);
+        PathGolem near = golemAt(3, 5);
+        golemAt(12, 3); // too far to be holding it
+        fire(GameEvent.CONTAINER_OPEN, chest, null);
+        assertEquals(1, watch.recorded());
+        server.getScheduler().performTicks(LidWatch.STUCK_TICKS + LidWatch.SWEEP_TICKS);
+        List<String> stuck = lines("is still open");
+        assertEquals(1, stuck.size(), log.toString());
+        String line = stuck.get(0);
+        assertTrue(line.contains("after vanilla's recheck"), line);
+        assertTrue(line.contains("Golems near it now: golem " + near.getUniqueId().toString().substring(0, 8)
+                + " 2.1 blocks away, holding -, state IDLE, at 3,64,5, jobs: none"), line);
+        assertTrue(!line.contains(";"), "only the near golem: " + line);
+        fire(GameEvent.CONTAINER_CLOSE, chest, null);
+        assertEquals(0, watch.recorded());
+        assertEquals(1, lines("closed after").size(), log.toString());
+    }
+
+    @Test
+    void aRecheckDoesNotReplaceTheGolemThatOpenedIt() {
+        Block chest = chest(3, 3);
+        PathGolem golem = golemAt(3, 4);
+        fire(GameEvent.CONTAINER_OPEN, chest, golem);
+        fire(GameEvent.CONTAINER_OPEN, chest, null);
+        server.getScheduler().performTicks(LidWatch.STUCK_TICKS + LidWatch.SWEEP_TICKS);
+        List<String> stuck = lines("is still open");
+        assertEquals(1, stuck.size(), log.toString());
+        assertTrue(stuck.get(0).contains("after golem " + golem.getUniqueId().toString().substring(0, 8)), stuck.get(0));
     }
 
     @Test
