@@ -42,7 +42,8 @@ group-aliases: {}
 #   @edible            items you can eat
 #   @fuel              items that burn in a furnace
 #   @record            music discs
-# The default groups cover nearly every item you can get in survival on 26.3.
+# The default groups cover nearly every item you can get in survival on 26.3 and 26.4.
+# Items new in 26.4 (ICICLE, for one) are skipped quietly on 26.3.
 groups:
   # Music discs (23 items)
   music-discs:
@@ -498,6 +499,7 @@ groups:
     - "POLISHED_BLACKSTONE_BRICK_*"
     - BLACKSTONE
     - CHISELED_NETHER_BRICKS
+    - CHISELED_SOULSHALE
     - CRACKED_NETHER_BRICKS
     - CRACKED_POLISHED_BLACKSTONE_BRICKS
     - CRIMSON_FUNGUS
@@ -577,9 +579,14 @@ groups:
     - SAND
   # Ice & snow (6 items)
   ice-and-snow:
+    - "*PACKED_ICE*"
+    - "SNOW_BRICK*"
     - BLUE_ICE
+    - BRITTLE_ICE
     - ICE
-    - PACKED_ICE
+    - ICE_BALL
+    - ICE_CRYSTAL
+    - ICICLE
     - SNOW
     - SNOWBALL
     - SNOW_BLOCK
@@ -618,7 +625,7 @@ groups:
     - "*ANDESITE*"
     - "COBBLESTONE*"
     - "STONE_BRICK_*"
-    - CALCITE
+    - "*CALCITE*"
     - DRIPSTONE_BLOCK
     - POINTED_DRIPSTONE
     - SMOOTH_STONE

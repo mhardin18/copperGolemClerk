@@ -8,7 +8,7 @@ trip ends up in a dozen tidy chests. Label a chest with a sign like `[logs]` or 
 or put one item in it to say what it's for. Golems pick the right chest, walk straight to
 it, keep the chests tidy, and tell you when one is full.
 
-This is a Paper plugin for **Paper 26.3**, build 190 or newer (Java 25). It works out of
+This is a Paper plugin for **Paper 26.3**, build 190 or newer, or **Paper 26.4** (Java 25). It works out of
 the box with 58 item groups that cover nearly every survival item. Everything else
 is optional.
 
@@ -90,8 +90,8 @@ Every feature has a setting. See [Settings reference](#settings-reference).
 
 ## Requirements
 
-- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, build **190** or newer.
-  That build added the golem sorting event. On older builds the plugin logs why and turns itself off.
+- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, build **190** or newer, or version **26.4**.
+  Build 190 of 26.3 added the golem sorting event. On older builds the plugin logs why and turns itself off.
 - Java **25**
 
 Spigot and Bukkit aren't supported. The plugin uses Paper-only golem events.
@@ -197,7 +197,7 @@ The same forms work on signs. See [`*` patterns, `#` tags and `@` properties](#-
 ### The default groups
 
 A fresh `groups.yml` has 58 groups. They cover nearly every item you can get in survival on
-Paper 26.3, and every name fits on one sign line. An item can be in more than one group.
+Paper 26.3 and 26.4, and every name fits on one sign line. Items that are new in 26.4 are skipped without warnings on a 26.3 server. An item can be in more than one group.
 
 **[GROUPS.md](GROUPS.md)** lists every built-in group: its sign label, its entries and every
 item in it. It also covers what changed in the built-in groups in each release, and what an

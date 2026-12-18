@@ -56,6 +56,16 @@ Performance tests measure what golems cost in server time, not what they do. The
 separate set: see [tools/perf/README.md](../perf/README.md). They also use pluginDev, so
 they can't run alongside these.
 
+### Another server
+
+`run.py` reads everything from `/opt/minecraft/pluginDev` unless `CGC_ITEST_SERVER` names another server directory. Use it to test against a server you start and stop yourself, such as a separate Paper 26.4 test server. `run-tests.sh` always uses pluginDev, so with another server copy the jar into its `plugins/` and restart it yourself.
+
+```
+CGC_ITEST_SERVER=/path/to/server python3 -I tools/itest/run.py core reach   # no arguments = the full run
+```
+
+The server needs the same `level-name` (`pluginDev_world`) and RCON enabled. For the suites that use them it also needs GolemTestHooks, GriefPrevention and LuckPerms. `claims_fixture.py` follows `CGC_ITEST_SERVER` too.
+
 ### Before you start
 
 - **Test the right code.** The script tests the checkout it lives in. For a feature
@@ -228,7 +238,7 @@ error or exception in the server log during a scenario fails it.
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
-| hunt | edge cases from the 2026-12-13 bug hunt: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, and fuel for a furnace no golem can reach |
+| hunt | edge cases from the 2026-12-13 bug hunt: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, and fuel for a furnace no golem can reach; and (3.5.0) `hunt-paper-26-4-items`, which checks that Paper 26.4's new items go to `[ice and snow]`, `[stone]` and `[nether]` chests (skipped on Paper 26.3 or with a `groups.yml` older than 3.5.0) |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
 time after the others. The runner restores `config.yml` and `groups.yml` after each.

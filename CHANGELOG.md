@@ -1,6 +1,6 @@
 # Changelog
 
-All versions are for **Paper 26.3** (Java 25). Version 2.6.0 and later need Paper 26.3 build 190 or newer. Versions before 2.0 were called SmartCopperGolems.
+All versions are for **Paper 26.3** (Java 25), and 3.5.0 and later also run on **Paper 26.4**. Version 2.6.0 and later need Paper 26.3 build 190 or newer. Versions before 2.0 were called SmartCopperGolems.
 
 To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new one and restart. Your `config.yml` is kept. From 3.0.0 on, settings new in a version are added to it at startup, with their explanations, and the explanations of the settings you have are updated. Before 3.0.0, new settings used their defaults until you added them.
 
@@ -18,7 +18,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - Locked chests in `/cgc route`, `/cgc overflow`, `/cgc check` and `/cgc find` are named to a player who has opened them with their key since the server started, or when they're in a GriefPrevention claim the player owns. Before, every locked chest showed as "a chest you can't open (someone else's claim, or locked)", even to the player who locked it. Everyone else still sees that line. Container trust alone doesn't count for a locked chest.
 - A dropper or a crafter pushing into a chest now counts as filling it, so it is a hopper-fed chest (`hopper-fed-chests`), like one a hopper fills. A smelter line (chest, hopper, furnace) is followed through droppers and through up to 2 containers between hoppers (chest, hopper, chest, hopper, furnace), so those chests are no longer sorted into. A longer line is treated as a storage line. Hopper minecarts are not followed, since they never push into a block.
 - When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
-- Built against the newest Paper API (26.3 build 277). It still runs on build 190 and later.
+- Runs on Paper 26.4 as well as Paper 26.3 build 190 and later. It is built against the Paper 26.4 API (build 71-alpha). `avoid-trapdoors` works on 26.4 too (26.4 renamed the pathfinding types it sets; both names are recognised).
+- The built-in groups cover the new items of Paper 26.4, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. On a Paper 26.3 server these items are skipped without warnings. Upgrading never changes your groups, so on an existing server add the new entries to `groups.yml` yourself (see [GROUPS.md](GROUPS.md)), then run `/cgc reload`; `/cgc groups` shows the differences.
 
 ### Fixed
 - **Chests above vanilla's reach**
