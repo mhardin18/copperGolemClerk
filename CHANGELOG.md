@@ -39,6 +39,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - **Config files**
   - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
   - A `config.yml` or `groups.yml` that is a symbolic link (one file shared by several servers, say) stays a link: the file it points to is written. A `config.yml` that can't be replaced, such as one mounted on its own into a container, is written in place, as in 3.4.1. In earlier 3.5.0 builds the link was replaced by a plain file, and a mounted `config.yml` couldn't be written at all, so new settings and `/cgc config` changes weren't saved.
+- **`/cgc config` and words that look like numbers or dates**
+  - A word YAML reads as a number or a date was written bare and came back changed: `/cgc config disabled-worlds 007` stored the world as 7, `0x1f` as 31, `1_000` as 1000, `1:30` as 90, and `2026-12-20` became a date that `disabled-worlds` dropped without a warning. Such a word is now written in quotes, so it stays the text that was typed. Other words are still written bare. This was so in 3.4.x as well.
 
 ## 3.4.1 (2026-12-13)
 
