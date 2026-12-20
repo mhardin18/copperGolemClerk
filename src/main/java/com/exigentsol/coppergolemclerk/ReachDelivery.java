@@ -173,6 +173,14 @@ final class ReachDelivery {
                 it.remove();
                 continue;
             }
+            if (golem.isLeashed() || golem.isInsideVehicle()) {
+                // A player took it on a lead or put it in a boat or cart: let it go, as every other
+                // job does. Walked on, it pulled against the lead until the walk stalled. Not a failed
+                // walk: once it's free, its next check sends it again.
+                golem.getPathfinder().stopPathfinding();
+                it.remove();
+                continue;
+            }
             if (!HomeFinder.allLoaded(golem.getWorld(), job.halves())) {
                 // The chest's chunk unloaded (players moved away): reading it would load it again.
                 golem.getPathfinder().stopPathfinding();

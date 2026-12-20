@@ -352,6 +352,19 @@ class ClaimsPaperTest extends PaperTest {
     }
 
     @Test
+    void aSpectatorLookingIntoALockedContainerHasNoKey() {
+        // Vanilla lets spectators look into any locked container; that says nothing about a key.
+        PlayerMock spectator = server.addPlayer();
+        spectator.setGameMode(org.bukkit.GameMode.SPECTATOR);
+        Block block = chest(50, 50);
+        lock(block.getState());
+        var view = spectator.openInventory(((Chest) block.getState()).getInventory());
+        claims.onOpen(new org.bukkit.event.inventory.InventoryOpenEvent(view));
+        spectator.setGameMode(org.bukkit.GameMode.SURVIVAL);
+        assertFalse(claims.mayOpen(spectator, block), "looked in as a spectator, so no key");
+    }
+
+    @Test
     void aLockedContainerInTheirOwnClaimIsTheirs() {
         PlayerMock owner = server.addPlayer();
         PlayerMock trusted = server.addPlayer();

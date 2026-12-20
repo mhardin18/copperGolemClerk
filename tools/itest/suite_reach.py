@@ -288,3 +288,26 @@ def _(c):
         return [(last, "logged the third try"), expect(c, "overflow", "tuff", 16), expect(c, "top", "tuff", 0),
                 conserved(c, "tuff", 16)]
     return check
+
+
+@scenario("deliver-high-leashed-mid-walk", "reach", 240, "deliver-reach: 4: a golem walking birch logs to the [logs] chest at the top of a 4-high stack is tied to a fence post on the way. The walk is let go at once, not given up after a stall against the lead; untied, it sets off again and the logs go into [logs].", alone=True)
+def _(c):
+    set_options(c, deliver_reach="4")
+    deliver_scene(c)
+    c.block(4, 4, "oak_fence")
+    post = c.abs(4, 4)
+    golem = c.selector("copper_golem")[:-1] + ",limit=1]"
+    tied, untied = Trigger(), Trigger()
+
+    def check():
+        lines = c.cell_lines()
+        tied.fire_when(lambda: any("heads for the chest" in l for l in lines),
+                       lambda: c.run(f"data merge entity {golem} {{leash:[I;{post[0]},{post[1]},{post[2]}]}}"))
+        gave_up = [l for l in lines if "couldn't get within reach" in l]
+        untied.fire_when(lambda: tied.since() > 15,
+                         lambda: c.run(f"data remove entity {golem} leash"))
+        return [(tied.at is not None, "tied to the post mid-walk"),
+                (untied.at is not None, "untied 15 s later"),
+                (not gave_up, f"the walk wasn't given up against the lead (got {gave_up[:1]})"),
+                expect(c, "top", "birch_log", 8), expect(c, "overflow", "birch_log", 0)]
+    return check

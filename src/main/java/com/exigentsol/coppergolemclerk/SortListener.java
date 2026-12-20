@@ -394,7 +394,9 @@ public final class SortListener implements Listener {
                 }
             }
             if (plugin.stats() != null) {
-                plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(), held.getAmount(), true);
+                // Only what fits goes in: the golem keeps the rest and takes it on, where it's counted then.
+                plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(),
+                        ChestMatcher.roomFor(held, container), true);
             }
         }
 
