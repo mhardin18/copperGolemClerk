@@ -230,8 +230,8 @@ final class ConfigCommand {
         YamlConfiguration y = new YamlConfiguration();
         try {
             y.loadFromString("v: " + s + "\n");
-        } catch (InvalidConfigurationException e) {
-            return false;
+        } catch (InvalidConfigurationException | RuntimeException e) {
+            return false; // "._" is resolved as a float and then fails to parse: a NumberFormatException
         }
         return s.equals(y.get("v"));
     }

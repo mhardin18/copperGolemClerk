@@ -309,6 +309,11 @@ class ParserFuzzPaperTest extends PaperTest {
                 try {
                     yaml = ConfigCommand.yamlValue(def, raw);
                 } catch (IllegalArgumentException e) {
+                    if (e.getClass() != IllegalArgumentException.class) {
+                        // A refusal is a plain IllegalArgumentException; a NumberFormatException
+                        // (one is) escaping from a YAML parse is a crash the player sees as its message.
+                        record("yamlValue(" + def.getClass().getSimpleName() + "): " + e.getClass().getSimpleName(), raw);
+                    }
                     continue;
                 }
                 // What it returns is written as "key: <yaml>": YAML must read back the same type.

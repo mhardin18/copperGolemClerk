@@ -337,8 +337,9 @@ class ConfigCommandPaperTest extends PaperTest {
 
     @Test
     void worldNamesYamlWouldReadAsNumbersOrDatesStayText() throws Exception {
-        // Written bare, YAML read these back as 7, 31, 1000, 90 and a date (dropped by getStringList).
-        String[] names = {"007", "0x1f", "1_000", "1:30", "2026-12-20", "16", ".inf", "1.5"};
+        // Written bare, YAML read these back as 7, 31, 1000, 90 and a date (dropped by getStringList);
+        // "._" (found by a longer fuzz run) wasn't valid YAML at all.
+        String[] names = {"007", "0x1f", "1_000", "1:30", "2026-12-20", "16", ".inf", "1.5", "._"};
         String list = ConfigCommand.yamlValue(java.util.List.of(), String.join(" ", names));
         org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
         y.loadFromString("k: " + list + "\n");
