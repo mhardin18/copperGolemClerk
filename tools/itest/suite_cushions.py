@@ -86,10 +86,12 @@ def _(c):
     return check
 
 
-@scenario("cushion-up-to-greet", "cushions", 150, "greet-cooldown-minutes: 0.75: a seated golem gets up to say hello again once its cooldown is over.", alone=True)
+@scenario("cushion-up-to-greet", "cushions", 240, "greet-cooldown-minutes: 0.75: a seated golem gets up to say hello again once its cooldown is over.", alone=True)
 def _(c):
     # Not 0.5: sitting needs 20 s idle after the walk back, plus up to 5 s for the next look and
     # the walk to the cushion, so with a 30 s cooldown the next hello often came first, every time.
+    # Even at 0.75 the hello sometimes still comes first, and the golem sits only after the next one:
+    # each such round costs 45 s. Passes took 57-108 s; one at 153 s failed the old 150 s limit.
     set_options(c, greet_cooldown_minutes="0.75")
     boxed(c, "iron_golem", 14, 14)
     cushion(c, 10, 6)
