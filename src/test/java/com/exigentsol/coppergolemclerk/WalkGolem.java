@@ -24,6 +24,7 @@ final class WalkGolem extends CopperGolemMock {
 
     WalkGolem(ServerMock server) {
         super(server, UUID.randomUUID());
+        setOnGround(true); // standing, as a golem mostly is (MockBukkit starts entities in the air)
     }
 
     Location lastMove() {
@@ -63,7 +64,9 @@ final class WalkGolem extends CopperGolemMock {
                             return reachable;
                         }
                         case "findPath" -> {
-                            return reachable && !(args[0] instanceof Location l && noPathTo.test(l)) ? path() : null;
+                            // Like vanilla's ground navigation: no path at all for a golem in the air.
+                            boolean canPlan = isOnGround() || isInsideVehicle();
+                            return canPlan && reachable && !(args[0] instanceof Location l && noPathTo.test(l)) ? path() : null;
                         }
                         default -> { }
                     }
