@@ -127,6 +127,35 @@ def _(c):
     return lambda: [expect(c, "fed", "dirt", 17), expect(c, "empty", "dirt", 0), no_errors(c)]
 
 
+# ---- 2026-12-20 hunt: crafters and droppers beside a chest (the real server's block states)
+
+def _fed_from_side(c, block):
+    """A chest holding one dirt with `block` east of it, and an empty chest."""
+    c.chest("copper", 2, 10, [("dirt", 16)], block="waxed_copper_chest")
+    c.chest("fed", 8, 10, [("dirt", 1)])
+    c.block(9, 10, block)
+    c.chest("empty", 16, 10)
+    c.golem(4, 10)
+
+
+@scenario("hunt-crafter-beside-fills-chest", "hunt", 150, "A crafter beside a chest of dirt, its front facing west into it (orientation west_up): hopper-fed, so the dirt goes to the empty chest.")
+def _(c):
+    _fed_from_side(c, "crafter[orientation=west_up]")
+    return lambda: [expect(c, "empty", "dirt", 16), expect(c, "fed", "dirt", 1), no_errors(c)]
+
+
+@scenario("hunt-dropper-beside-fills-chest", "hunt", 150, "A dropper beside a chest of dirt, facing west into it: hopper-fed, so the dirt goes to the empty chest.")
+def _(c):
+    _fed_from_side(c, "dropper[facing=west]")
+    return lambda: [expect(c, "empty", "dirt", 16), expect(c, "fed", "dirt", 1), no_errors(c)]
+
+
+@scenario("hunt-crafter-beside-facing-up", "hunt", 150, "The control: a crafter beside a chest of dirt with its front facing up (orientation up_west): it fills nothing, so the dirt joins the dirt there.")
+def _(c):
+    _fed_from_side(c, "crafter[orientation=up_west]")
+    return lambda: [expect(c, "fed", "dirt", 17), expect(c, "empty", "dirt", 0), no_errors(c)]
+
+
 # ---- 2026-12-17 hunt: 3.5.0's full-chest alerts on a real server
 
 def _two_logs_chests(c, second_full):

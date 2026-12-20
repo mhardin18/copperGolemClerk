@@ -27,7 +27,7 @@ import org.bukkit.plugin.Plugin;
  * "theirs to open" if, with GriefPrevention, it's unclaimed or in a claim where they have
  * container trust; and, if it's locked, they hold its key. The API can't test an item against a
  * lock, so a locked container counts as theirs once they've opened it (since the server
- * started), or if it's in a claim they own.
+ * started; not as a spectator, who can look into any), or if it's in a claim they own.
  */
 final class Claims implements Listener {
 
@@ -56,8 +56,8 @@ final class Claims implements Listener {
     /** A player opened a locked container: they have its key, so reports may name it to them. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
-        if (!(event.getPlayer() instanceof Player player)) {
-            return;
+        if (!(event.getPlayer() instanceof Player player) || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+            return; // vanilla lets a spectator look into any locked container: that's no key
         }
         InventoryHolder holder = event.getInventory().getHolder(); // a snapshot: opening one is rare
         Set<BlockState> blocks = new HashSet<>();

@@ -131,6 +131,30 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aSortIntoAChestWithRoomForSomeCountsOnlyWhatFits() {
+        // Vanilla puts in what fits and the golem keeps the rest: counting the whole stack here
+        // and the rest again where it ends up counted those items twice.
+        ScriptGolem g = new ScriptGolem(server);
+        g.setLocation(new Location(world, 0.5, FLOOR, 0.5));
+        server.registerEntity(g);
+        g.getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4));
+        org.bukkit.inventory.ItemStack[] nearlyFull = new org.bukkit.inventory.ItemStack[27];
+        java.util.Arrays.fill(nearlyFull, new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 64));
+        nearlyFull[26] = new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 62); // room for 2
+        org.bukkit.inventory.ItemStack[] full = nearlyFull.clone();
+        full[26] = new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 64);
+        sortInto(g, chest(10, 0, nearlyFull));
+        sortInto(g, chest(10, 5, full)); // no room at all: nothing counted
+        assertTrue(report(plugin.stats()).contains("all time 2"), report(plugin.stats()));
+    }
+
+    private void sortInto(ScriptGolem g, org.bukkit.block.Block dest) {
+        server.getPluginManager().callEvent(new io.papermc.paper.event.entity.ItemTransportingEntitySortEvent(
+                g, new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4),
+                ((org.bukkit.block.Container) dest.getState()).getInventory()));
+    }
+
+    @Test
     void deliveriesInAnotherWorldAreNotDuplicates() {
         var other = server.addSimpleWorld("other");
         GolemStats stats = new GolemStats(plugin);
