@@ -157,6 +157,26 @@ final class ChestMatcher {
     }
 
     /** True if at least some of the held stack fits (an empty slot, or a matching stack with space). */
+    /**
+     * How many of the held items the container takes: vanilla puts in what fits (empty slots
+     * and stacks of the same item that aren't full) and the golem keeps the rest.
+     */
+    static int roomFor(ItemStack held, Inventory container) {
+        int max = held.getMaxStackSize();
+        int room = 0;
+        for (ItemStack stack : container.getStorageContents()) {
+            if (stack == null || stack.isEmpty()) {
+                room += max;
+            } else if (stack.isSimilar(held)) {
+                room += Math.max(0, stack.getMaxStackSize() - stack.getAmount());
+            }
+            if (room >= held.getAmount()) {
+                return held.getAmount();
+            }
+        }
+        return room;
+    }
+
     static boolean hasRoom(ItemStack held, Inventory container) {
         for (ItemStack stack : container.getStorageContents()) {
             if (stack == null || stack.isEmpty()) {
