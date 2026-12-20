@@ -390,7 +390,15 @@ def _(c):
     bucket_home(c)
     c.golem(8, 10)
     t = Trigger()
-    return lambda: [expect(c, "fuelchest", "bucket", 1), expect(c, "buckets", "bucket", 1), settled(c, t), no_errors(c)]
+
+    def check():
+        # The dripstone may fill the cauldron before the golem fetches the bucket (a single one in
+        # [Overflow] can wait up to overflow-fetch-wait-seconds): then it's filled at once and goes
+        # to [Fuel] as lava, which is right too. Either way it's in [Fuel], not the [bucket] chest.
+        in_fuel = c.count("fuelchest", "bucket") + c.count("fuelchest", "lava_bucket")
+        return [(in_fuel == 1, f"[Fuel] has {in_fuel} bucket, empty or filled (want 1)"),
+                expect(c, "buckets", "bucket", 1), settled(c, t), no_errors(c)]
+    return check
 
 
 @scenario("bucket-copper-chest-two", "cauldrons", 240, "Two empty buckets in a copper chest, one full lava cauldron, [Fuel] and [bucket] chests: they go to [Fuel], one is filled: [Fuel] ends with 1 lava bucket and 1 empty one.")

@@ -30,6 +30,8 @@ Versions are the plugin release each change came out with.
 ### Changed
 - `lids`: `lids-golem-frozen-mid-open` now expects the lid to close, with the plugin clearing the frozen golem's note of the open chest and logging it. Before, it checked that vanilla's stuck lid stays open.
 - `lids`: a lid now counts as stuck only when one golem, or none, has held it up for 20 seconds. If a different golem starts holding that chest (or its other half), the 20 seconds start over, so a double chest kept busy by deliveries is no longer a false failure (seen in `lids-crowded-chests`). GolemTestHooks' `/golemlids` now gives each golem's `id=` (the first 8 characters of its UUID) for this. With an older hooks jar, lids are judged as before.
+- `cushion-up-to-greet` gets 240 seconds instead of 150. Even at 0.75 minutes the next hello sometimes still comes before the golem sits, and it sits only after the following one, which costs another 45 seconds. Passes took 57 to 108 seconds, and one took 153 seconds and failed.
+- `bucket-overflow-drip-waits` also passes when the bucket ends up in `[Fuel]` filled. The dripstone can fill the cauldron before the golem fetches the single bucket from `[Overflow]` (it may wait up to `overflow-fetch-wait-seconds` for more), and then the golem fills it at once and stores it as lava, which is right too.
 
 ## 3.4.1 (2026-12-13)
 
