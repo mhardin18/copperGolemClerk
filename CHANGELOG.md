@@ -39,6 +39,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - **Config files**
   - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
   - A `config.yml` or `groups.yml` that is a symbolic link (one file shared by several servers, say) stays a link: the file it points to is written. A `config.yml` that can't be replaced, such as one mounted on its own into a container, is written in place, as in 3.4.1. In earlier 3.5.0 builds the link was replaced by a plain file, and a mounted `config.yml` couldn't be written at all, so new settings and `/cgc config` changes weren't saved.
+- **The join summary after a server crash**
+  - After a crash (no clean stop), a player who was online saw a join summary that also counted everything golems sorted during the session the crash cut short: it counted from their quit before that session. The stats save every 5 minutes now notes everyone online, so after a crash the summary counts from the last save.
 
 ## 3.4.1 (2026-12-13)
 
