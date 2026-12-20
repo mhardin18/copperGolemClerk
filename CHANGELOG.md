@@ -44,6 +44,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A word YAML reads as a number or a date was written bare and came back changed: `/cgc config disabled-worlds 007` stored the world as 7, `0x1f` as 31, `1_000` as 1000, `1:30` as 90, and `2026-12-20` became a date that `disabled-worlds` dropped without a warning. Such a word is now written in quotes, so it stays the text that was typed. Other words are still written bare. This was so in 3.4.x as well.
 - **Stats**
   - When a golem sorted items into a chest that only had room for some of them, `/cgc stats` (and the summary players get on joining) counted the whole stack the golem was holding. Vanilla only puts in what fits, and the golem carries the rest on to another chest, where it was counted again, so those items were counted twice. A chest with no room at all still counted the whole stack. Now only the items that actually go in are counted.
+- **The join summary after a server crash**
+  - After a crash (no clean stop), a player who was online saw a join summary that also counted everything golems sorted during the session the crash cut short: it counted from their quit before that session. The stats save every 5 minutes now notes everyone online, so after a crash the summary counts from the last save.
 
 ## 3.4.1 (2026-12-13)
 

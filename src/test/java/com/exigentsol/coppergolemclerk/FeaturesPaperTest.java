@@ -324,6 +324,27 @@ class FeaturesPaperTest extends PaperTest {
         assertTrue(said.contains("While you were away, golems sorted 3 items on the server."), said);
     }
 
+    @Test
+    void joinSummaryAfterACrashCountsFromTheLastSave() {
+        PlayerMock staff = server.addPlayer();
+        staff.setOp(true); // has coppergolemclerk.alerts, and keeps it across a reconnect
+        var golem = server.addPlayer(); // stands in for a golem: only its id matters here (MockBukkit can't tick golems)
+        Location chest = new Location(world, 5, FLOOR, 5);
+        staff.disconnect(); // an earlier session's quit
+        staff.reconnect();
+        plugin.stats().delivered(golem, chest, Material.OAK_LOG, 100, false); // sorted while they were online
+        plugin.stats().checkpoint(); // the 5-minute save
+        // The server crashes: no quit, no onDisable. It starts again from stats.yml.
+        GolemStats restarted = new GolemStats(plugin);
+        restarted.delivered(golem, chest, Material.DIRT, 3, false); // sorted after the restart
+        server.getScheduler().performTicks(61);
+        drain(staff);
+        restarted.onJoin(new org.bukkit.event.player.PlayerJoinEvent(staff, net.kyori.adventure.text.Component.empty()));
+        server.getScheduler().performTicks(61);
+        String said = drain(staff);
+        assertTrue(said.contains("While you were away, golems sorted 3 items on the server."), said);
+    }
+
     // ---- alerts
 
     @Test

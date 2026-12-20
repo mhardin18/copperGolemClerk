@@ -264,6 +264,18 @@ final class GolemStats implements Listener {
         }
     }
 
+    /**
+     * Every 5 minutes: note everyone online as leaving now, then save. A crash (or a kill) runs
+     * neither onQuit nor everyoneLeaves, so a player online then kept the leave noted before that
+     * session, and their next join summary counted everything sorted while they were online too.
+     * Now it counts from the last save before the crash. Harmless while they stay: their leave
+     * is read only when they join again, and their real quit replaces it.
+     */
+    void checkpoint() {
+        everyoneLeaves();
+        save();
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         if (!plugin.joinSummary()) {
