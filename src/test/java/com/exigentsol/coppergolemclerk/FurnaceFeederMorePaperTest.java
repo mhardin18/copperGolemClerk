@@ -602,6 +602,34 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void bucketsOfferedWhileTheGolemIsInTheAirWaitForItToLand() {
+        at(8, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 3));
+        golem.setOnGround(false); // a step up: vanilla plans no path for it this tick
+        assertTrue(feeder.offer(golem, hand()), "held off, not left to vanilla to sort into [Overflow]");
+        assertNull(kind(), "nothing started yet");
+        assertFalse(logged("has no path"), "and the [Fuel] chest isn't skipped for it");
+        golem.setOnGround(true);
+        assertTrue(feeder.offer(golem, hand()), "landed: off to wait in [Fuel]");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+    }
+
+    @Test
+    void supplyItemsOfferedWhileTheGolemIsInTheAirWaitForItToLand() {
+        Block copper = copperChest(-8, 4, item(Material.RAW_IRON, 8));
+        sign(copper, "[Furnace Supply]");
+        golem.getEquipment().setItemInMainHand(item(Material.RAW_IRON, 8));
+        plugin.sortListener().homes().startSearch(golem, Material.RAW_IRON, copper);
+        golem.setOnGround(false);
+        assertTrue(feeder.offer(golem, item(Material.RAW_IRON, 8)), "held off, not declined");
+        assertNull(kind());
+        golem.setOnGround(true);
+        assertTrue(feeder.offer(golem, item(Material.RAW_IRON, 8)), "asked again at once once it lands");
+        assertEquals(FurnaceFeeder.Kind.FEED, kind());
+    }
+
+    @Test
     void offerNotFromASupplyIsRefused() {
         golem.getEquipment().setItemInMainHand(item(Material.RAW_IRON, 8));
         assertFalse(feeder.offer(golem, item(Material.RAW_IRON, 8)));

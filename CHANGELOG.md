@@ -46,6 +46,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - When a golem sorted items into a chest that only had room for some of them, `/cgc stats` (and the summary players get on joining) counted the whole stack the golem was holding. Vanilla only puts in what fits, and the golem carries the rest on to another chest, where it was counted again, so those items were counted twice. A chest with no room at all still counted the whole stack. Now only the items that actually go in are counted.
 - **The join summary after a server crash**
   - After a crash (no clean stop), a player who was online saw a join summary that also counted everything golems sorted during the session the crash cut short: it counted from their quit before that session. The stats save every 5 minutes now notes everyone online, so after a crash the summary counts from the last save.
+- **Empty buckets sent back to [Overflow]**
+  - If a golem was stepping up or down a block at the moment it chose where to take items it carried (empty buckets for a [Fuel] chest, or items from a [Furnace Supply] for a furnace), the plugin found no way there, because Minecraft plans no path for a golem in the air. The items were then sorted like anything else: empty buckets went back into [Overflow], and weren't fetched again for a few minutes. The plugin now waits for the golem to land and asks again.
 
 ## 3.4.1 (2026-12-13)
 

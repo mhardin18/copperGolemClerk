@@ -410,6 +410,9 @@ final class FurnaceFeeder {
             return false;
         }
         List<HomeFinder.Pos> stops = feedStops(golem, held, now);
+        if (!canPlanPaths(golem) && (!stops.isEmpty() || fromSupply.contains(id))) {
+            return true; // in the air this tick: held off, not declined, and asked again once it lands
+        }
         if (!stops.isEmpty() && startFeed(golem, held.getType(), stops, now)) {
             fromSupply.add(id);
             return true;
@@ -454,7 +457,11 @@ final class FurnaceFeeder {
     }
 
     private boolean offerBucket(CopperGolem golem, ItemStack held, long now) {
-        return switch (refillPlan(golem, held.getAmount())) {
+        Refill plan = refillPlan(golem, held.getAmount());
+        if ((plan == Refill.FILL || plan == Refill.WAIT_IN_FUEL) && !canPlanPaths(golem)) {
+            return true; // in the air this tick: held off, not declined, and asked again once it lands
+        }
+        return switch (plan) {
             // No way to the cauldron just now (the pathfinder can miss one under load): wait in
             // [Fuel] like a second bucket would, rather than going back to [Overflow], which
             // isn't fetched from again for homeless-retry-minutes.
@@ -1545,6 +1552,18 @@ final class FurnaceFeeder {
         EntityEquipment equipment = golem.getEquipment();
         equipment.setItemInMainHand(item);
         equipment.setItemInMainHandDropChance(GolemCarry.GUARANTEED_DROP);
+    }
+
+    /**
+     * Whether vanilla plans a path for this golem now. A ground mob gets none while it's in the air
+     * (stepping up or down a block, a hop), so every furnace, cauldron and [Fuel] container then
+     * reads as having no way to it: it was skipped for SKIP_AFTER_NO_PATH_MILLIS and the item
+     * sorted instead. Empty buckets bound for [Fuel] went back to [Overflow] that way, not
+     * fetched again for homeless-retry-minutes.
+     */
+    static boolean canPlanPaths(org.bukkit.entity.Entity golem) {
+        // In water or lava it may (vanilla swims); the block at its feet tells, without isInWater/isInLava.
+        return golem.isOnGround() || golem.isInsideVehicle() || golem.getLocation().getBlock().isLiquid();
     }
 
     /** No walkable spot by this block right now: skip it briefly (SKIP_AFTER_NO_PATH_MILLIS). */
