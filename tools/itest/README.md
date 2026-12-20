@@ -211,7 +211,7 @@ error or exception in the server log during a scenario fails it.
 | lifecycle | reloads mid-task, reload spam; manual server restart |
 | perf | hundreds of chests in range, many golems: tick time stays healthy |
 | dimensions | sorting, overflow, fetching, returns, giving way and `/cgc check` in the Nether and the End |
-| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default; a delivery spot another golem is on, and one no golem can get to |
+| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default; a delivery spot another golem is on, one no golem can get to, and a golem tied to a fence post mid-walk (the walk is let go at once) |
 | cushions | idle copper golems sitting on cushions: sitting down, one golem per cushion, getting up for work and sitting again, greetings first (and getting up to greet), `sit-on-cushions: false`, turning it off stands golems up but not one put there with `/ride` |
 | greet | idle copper golems greeting iron and snow golems: cooldown, not while sorting, off, vanilla mode, unreachable, another floor, no way back, crowds, work interrupting a visit, a golem that dies on the way, no visits far from the copper chest |
 | limits | `max-golems-per-claim` / `claim-blocks-per-extra-golem`: the newest golem over a limit sorts like vanilla and the owner is told; each claim on its own, admin claims, bigger claims get more, under the limit, unclaimed land not limited, vanilla-mode golems not counted, the removed `max-golems-outside-claims` warned about, bad values |
