@@ -148,6 +148,19 @@ def _(c):
                     (after_default == before, "default put the file back as it was")]
 
 
+@scenario("config-command-number-like-words", "config", 30, "/cgc config disabled-worlds 007 0x1f 2026-12-20: the world names are written as text, not read back as 7, 31 and a date.", alone=True)
+def _(c):
+    try:
+        reply = re.sub(r"§.", "", c.r.cmd("coppergolemclerk config disabled-worlds 007 0x1f 2026-12-20"))
+        written = [l for l in open(CONFIG).read().split("\n") if l.startswith("disabled-worlds:")]
+        shown = re.sub(r"§.", "", c.r.cmd("coppergolemclerk settings disabled-worlds"))
+    finally:
+        restore(c)
+    return lambda: [("Set disabled-worlds to [007, 0x1f, 2026-12-20]" in reply, f"reply: {reply.strip()[:120]}"),
+                    (written == ["disabled-worlds: ['007', '0x1f', '2026-12-20']"], f"config.yml: {written}"),
+                    ("007" in shown and "0x1f" in shown and "2026-12-20" in shown, f"settings: {shown.strip()[:120]}")]
+
+
 @scenario("config-command-linked", "config", 30, "A config.yml that is a symbolic link (to config-linked-target.yml) stays a link after /cgc config: the file it points to gets the change.", alone=True)
 def _(c):
     target = os.path.join(os.path.dirname(CONFIG), "config-linked-target.yml")
