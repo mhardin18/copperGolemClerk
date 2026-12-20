@@ -39,6 +39,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - **Config files**
   - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
   - A `config.yml` or `groups.yml` that is a symbolic link (one file shared by several servers, say) stays a link: the file it points to is written. A `config.yml` that can't be replaced, such as one mounted on its own into a container, is written in place, as in 3.4.1. In earlier 3.5.0 builds the link was replaced by a plain file, and a mounted `config.yml` couldn't be written at all, so new settings and `/cgc config` changes weren't saved.
+- **Stats**
+  - When a golem sorted items into a chest that only had room for some of them, `/cgc stats` (and the summary players get on joining) counted the whole stack the golem was holding. Vanilla only puts in what fits, and the golem carries the rest on to another chest, where it was counted again, so those items were counted twice. A chest with no room at all still counted the whole stack. Now only the items that actually go in are counted.
 
 ## 3.4.1 (2026-12-13)
 
