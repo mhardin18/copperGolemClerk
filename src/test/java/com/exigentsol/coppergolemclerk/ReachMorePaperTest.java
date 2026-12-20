@@ -403,6 +403,37 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aLeashedGolemStopsWalkingAndKeepsNoMark() {
+        // Every other plugin job lets a leashed golem go: walking it on fought the lead until the walk stalled.
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        int stops = g.stops;
+        g.leashed = true; // a player took it on a lead
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(stops + 1, g.stops, "stopped, not walked on against the lead");
+        assertFalse(reach().holdsSearch(g.getUniqueId()), "no try to come back for");
+        assertFalse(reach().recentlyFailed(g.getUniqueId(), HomeFinder.Pos.of(c)), "the chest isn't marked as unreachable");
+    }
+
+    @Test
+    void aGolemPutInABoatStopsWalking() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        org.bukkit.entity.Cow cow = world.spawn(new Location(world, 1.5, FLOOR, 1.5), org.bukkit.entity.Cow.class);
+        cow.addPassenger(g);
+        assertTrue(g.isInsideVehicle());
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+    }
+
+    @Test
     void deadGolemDropsTheJob() {
         assertNull(setting("deliver-reach", "4"));
         Block c = highChest(3, 0, "[dirt]");
