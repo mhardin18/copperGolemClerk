@@ -334,4 +334,16 @@ class ConfigCommandPaperTest extends PaperTest {
         assertEquals("barrel", ConfigCommand.yamlValue("text", "barrel"), "ordinary words stay unquoted");
         assertEquals("minecraft:stone", ConfigCommand.yamlValue("text", "minecraft:stone"));
     }
+
+    @Test
+    void worldNamesYamlWouldReadAsNumbersOrDatesStayText() throws Exception {
+        // Written bare, YAML read these back as 7, 31, 1000, 90 and a date (dropped by getStringList).
+        String[] names = {"007", "0x1f", "1_000", "1:30", "2026-12-20", "16", ".inf", "1.5"};
+        String list = ConfigCommand.yamlValue(java.util.List.of(), String.join(" ", names));
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.loadFromString("k: " + list + "\n");
+        assertEquals(java.util.List.of(names), y.getStringList("k"), "written as " + list);
+        assertEquals("world_nether", ConfigCommand.yamlValue("text", "world_nether"), "ordinary names stay unquoted");
+        assertEquals("[world, world_the_end]", ConfigCommand.yamlValue(java.util.List.of(), "world world_the_end"));
+    }
 }
