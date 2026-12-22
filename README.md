@@ -658,6 +658,8 @@ smoker can cook. Group labels can cover more than you expect (`[ores]` also cove
 you mined with Silk Touch). `/cgc check` on the furnace lists exactly which items golems will
 put in, and points out label entries that add nothing.
 
+If the input slot holds something that kind of furnace can't cook (cooked chicken a hopper pushed in, say), it never cooks and blocks the furnace for good. `/cgc check` on the furnace says so in red, and with `debug: true` the console logs it once.
+
 **What comes out.** An idle golem takes out what the furnace has made and sorts it like
 anything else. The exception is a furnace with a hopper (or hopper minecart) under it that
 collects the output.
