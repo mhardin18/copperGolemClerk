@@ -401,6 +401,25 @@ class ChestReportsMorePaperTest extends PaperTest {
     // ---- furnaces
 
     @Test
+    void furnaceWithAnItemItCantCookInItsInputSlot() {
+        Block f = container(0, FLOOR, 0, Material.FURNACE);
+        ((org.bukkit.block.Furnace) f.getState(false)).getInventory().setSmelting(new ItemStack(Material.COOKED_CHICKEN, 12));
+        String out = check(f);
+        assertTrue(out.contains("Its input slot holds 12 cooked chicken, which a furnace can't cook. Hoppers and golems never"
+                + " take items out of the input slot, so it blocks the furnace until you take it out."), out);
+        assertTrue(out.contains("No label: golems leave this furnace alone"), "the rest of the report follows: " + out);
+        setting("furnace-feeding", "false");
+        assertTrue(check(f).contains("Its input slot holds 12 cooked chicken"), "said with furnace feeding off too");
+    }
+
+    @Test
+    void furnaceWithSomethingItCanCookHasNoInputWarning() {
+        Block f = container(0, FLOOR, 0, Material.FURNACE);
+        ((org.bukkit.block.Furnace) f.getState(false)).getInventory().setSmelting(new ItemStack(Material.RAW_IRON, 4));
+        assertFalse(check(f).contains("input slot holds"));
+    }
+
+    @Test
     void furnaceWithFeedingOff() {
         Block f = container(0, FLOOR, 0, Material.FURNACE);
         setting("furnace-feeding", "false");

@@ -124,6 +124,8 @@ final class FurnaceFeeder {
     private final Map<UUID, Map.Entry<Material, Long>> declined = new HashMap<>();
     /** What each kind of furnace can cook, worked out once per item. */
     private final Map<Material, Map<Material, Boolean>> smeltable = new EnumMap<>(Material.class);
+    /** Furnaces already reported with a stuck input, and the item: reported again only if it changes. */
+    private final Map<List<Object>, Material> stuckReported = new HashMap<>();
 
     FurnaceFeeder(CopperGolemClerk plugin, HomeFinder homes, Returns returns) {
         this.plugin = plugin;
@@ -588,11 +590,56 @@ final class FurnaceFeeder {
     private List<Furnace> usableFurnaces(CopperGolem golem, long now) {
         List<Furnace> furnaces = new ArrayList<>();
         for (BlockState state : HomeFinder.containersInRange(golem, FurnaceFeeder::isFurnace)) {
-            if (state instanceof Furnace furnace && usable(golem, furnace, now)) {
-                furnaces.add(furnace);
+            if (state instanceof Furnace furnace) {
+                if (plugin.debug()) {
+                    noteStuckInput(furnace);
+                }
+                if (usable(golem, furnace, now)) {
+                    furnaces.add(furnace);
+                }
             }
         }
         return furnaces;
+    }
+
+    /**
+     * The item in the furnace's input slot if this kind of furnace can't cook it (cooked chicken a
+     * hopper pushed in, say), else null. It stays there for good: it never cooks, so it never
+     * reaches the output slot, and neither hoppers nor golems take anything out of the input slot.
+     */
+    ItemStack stuckInput(Furnace furnace) {
+        ItemStack in = furnace.getInventory().getSmelting();
+        return isEmpty(in) || canSmelt(furnace.getType(), in.getType()) ? null : in;
+    }
+
+    /**
+     * Debug: say once when a labelled furnace, or one a hopper feeds (a hand-built smelter), has
+     * an item in its input slot it can't cook. Unlabelled furnaces nothing feeds are left out.
+     */
+    private void noteStuckInput(Furnace furnace) {
+        Block block = furnace.getBlock();
+        List<Object> key = List.of(block.getWorld().getUID(), HomeFinder.Pos.of(block));
+        ItemStack stuck = stuckInput(furnace);
+        if (stuck == null) {
+            stuckReported.remove(key);
+            return;
+        }
+        if (stuckReported.get(key) == stuck.getType()) {
+            return;
+        }
+        boolean fed = HopperLines.fedByHopper(block.getWorld(), Set.of(HomeFinder.Pos.of(block)));
+        if (!fed && !labelsOf(furnace.getInventory()).hasItemRules()) {
+            return;
+        }
+        if (stuckReported.size() >= 1024) {
+            stuckReported.clear();
+        }
+        stuckReported.put(key, stuck.getType());
+        String kind = pretty(block.getType()).toLowerCase(java.util.Locale.ROOT);
+        plugin.getLogger().info(String.format("The %s at %s has %d %s in its input slot%s. A %s can't cook it, and"
+                + " hoppers and golems never take items out of the input slot, so it stays there and blocks the %s"
+                + " until a player takes it out.", kind, at(block), stuck.getAmount(), stuck.getType(),
+                fed ? " (a hopper feeds it)" : "", kind, kind));
     }
 
     /**
