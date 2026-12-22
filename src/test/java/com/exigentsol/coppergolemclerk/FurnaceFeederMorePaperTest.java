@@ -1464,6 +1464,57 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         assertFalse(feeder.offer(golem, hand()), "buckets stay in [Overflow] for now: sorted as usual");
     }
 
+    long stuckLines(String where) {
+        return log.stream().filter(l -> l.contains(" at " + where + " has ") && l.contains("in its input slot")).count();
+    }
+
+    @Test
+    void anItemAFurnaceCantCookInItsInputSlotIsLoggedOnceWithDebugOn() {
+        setting("debug", "true");
+        inv(supply).clear();
+        // A hand-built smelter: a hopper above feeds an unlabelled furnace, which got cooked chicken.
+        Block smelter = container(6, FLOOR, 0, Material.FURNACE);
+        hopper(6, FLOOR + 1, 0, org.bukkit.block.BlockFace.DOWN);
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 12));
+        // An unlabelled furnace nothing feeds: left out.
+        Block bare = container(8, FLOOR, 0, Material.FURNACE);
+        fi(bare).setSmelting(item(Material.COOKED_CHICKEN, 3));
+        // The labelled furnace: something it can't cook, then something it can.
+        fi(furnace).setSmelting(item(Material.COOKED_BEEF, 2));
+
+        feeder.findUpkeep(walker(0, 1));
+        feeder.findUpkeep(walker(0, 2));
+        String s = String.valueOf(FLOOR);
+        assertEquals(1, stuckLines("6," + s + ",0"), log.toString());
+        assertTrue(log.stream().anyMatch(l -> l.equals("The furnace at 6," + s + ",0 has 12 COOKED_CHICKEN in its input slot"
+                + " (a hopper feeds it). A furnace can't cook it, and hoppers and golems never take items out of the input"
+                + " slot, so it stays there and blocks the furnace until a player takes it out.")), log.toString());
+        assertEquals(0, stuckLines("8," + s + ",0"), "unlabelled, and no hopper feeds it");
+        assertEquals(1, stuckLines("4," + s + ",4"), "labelled");
+        assertFalse(log.stream().anyMatch(l -> l.contains(" at 4," + s + ",4 has ") && l.contains("a hopper feeds it")));
+
+        // Taken out, then back: reported again. Something it can cook: not reported.
+        fi(smelter).setSmelting(null);
+        fi(furnace).setSmelting(item(Material.RAW_IRON, 2));
+        feeder.findUpkeep(walker(0, 3));
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 1));
+        feeder.findUpkeep(walker(0, 5));
+        assertEquals(2, stuckLines("6," + s + ",0"), log.toString());
+        assertEquals(1, stuckLines("4," + s + ",4"), "raw iron cooks: nothing new");
+
+        assertNull(feeder.stuckInput((Furnace) furnace.getState(false)));
+        assertEquals(Material.COOKED_CHICKEN, feeder.stuckInput((Furnace) smelter.getState(false)).getType());
+    }
+
+    @Test
+    void aStuckInputIsNotLoggedWithDebugOff() {
+        Block smelter = container(6, FLOOR, 0, Material.FURNACE);
+        hopper(6, FLOOR + 1, 0, org.bukkit.block.BlockFace.DOWN);
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 12));
+        feeder.findUpkeep(golem);
+        assertEquals(0, log.stream().filter(l -> l.contains("in its input slot")).count(), log.toString());
+    }
+
     void hopper(int x, int y, int z, org.bukkit.block.BlockFace facing) {
         Block b = world.getBlockAt(x, y, z);
         b.setType(Material.HOPPER);

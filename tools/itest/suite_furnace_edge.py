@@ -290,3 +290,25 @@ def _(c):
         return [(c.elapsed() > 60, "watched 60s"), expect(c, "supply", "*", 27), (not lag, f"server kept up; got: {lag[:1]}"),
                 no_errors(c)]
     return check
+
+
+@scenario("furnace-edge-input-cant-cook", "furnace-edge", 60, "A hand-built smelter (chest, hopper, unlabelled furnace) with 12 cooked chicken in the furnace's input slot: the debug log says so once, /cgc check on the furnace says so, and the chicken stays put.")
+def _(c):
+    furnace(c, "furnace", 8, 10, input=("cooked_chicken", 12))
+    hopper(c, "hopper", 8, 10, "down")
+    c.chest("feeder", 8, 10, dy=2)
+    c.golem(4, 10)
+    x, y, z = c.abs(8, 10)
+    line = f"The furnace at {x},{y},{z} has 12 COOKED_CHICKEN in its input slot (a hopper feeds it)."
+
+    def check():
+        seen = [l for l in c.cell_lines() if line in l]
+        reply = re.sub(r"§.", "", c.r.cmd(f"cgc check {x} {y} {z}"))
+        return [(c.elapsed() > 20, "waited 20s"),
+                (len(seen) == 1, f"the debug line once (got {len(seen)}): {line}"),
+                ("Its input slot holds 12 cooked chicken, which a furnace can't cook." in reply,
+                 f"/cgc check says so; got: {reply.strip()[:300]}"),
+                (c.r.cmd(f"data get block {x} {y} {z} Items[{{Slot:0b}}].count").strip().endswith("12"),
+                 "the 12 cooked chicken are still in the input slot"),
+                no_errors(c)]
+    return check

@@ -18,6 +18,7 @@ Versions are the plugin release each change came out with.
 - `config`: a new scenario `config-command-linked`. It makes `config.yml` a symbolic link to another file, runs `/coppergolemclerk config tidy-chests false`, and checks that `config.yml` is still a link and the target file got exactly that change. It puts the files back afterwards.
 - `config`: a new scenario `config-command-number-like-words`. It runs `/cgc config disabled-worlds 007 0x1f 2026-12-20` and checks the reply, that the `config.yml` line is `disabled-worlds: ['007', '0x1f', '2026-12-20']`, and that `/cgc settings` shows the three worlds as typed.
 - `stats`: a new scenario `stats-partial-fit-counted-once`. A golem carries 16 birch logs to a `[logs]` chest with room for only 4, and takes the other 12 to a second `[logs]` chest. It checks that `/cgc stats` raises the count for today by exactly 16, each item counted once, not 28.
+- `furnace-edge`: a new scenario `furnace-edge-input-cant-cook`. A hand-built smelter (chest, hopper, unlabelled furnace) has 12 cooked chicken in the furnace's input slot. It checks that the debug log says so once, that `/cgc check` on the furnace says so, and that the chicken stays put. `impact.py` maps the new class `LogThrottle` to the sorting suites and adds `furnace-edge` to `ChestReports`.
 
 ### Changed
 - The itest hooks plugin (`tools/itest/hooks`) is built against Paper API 26.4 (build 71-alpha), the same API as the plugin. It still runs on Paper 26.3 servers.

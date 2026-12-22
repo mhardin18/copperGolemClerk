@@ -46,6 +46,13 @@ final class ChestReports {
     /** /cgc check on a furnace, smoker or blast furnace: exactly what golems put in, take out and burn. */
     private void furnaceReport(CommandSender player, org.bukkit.block.Furnace furnace) {
         String kind = pretty(furnace.getType()).toLowerCase(java.util.Locale.ROOT);
+        ItemStack stuck = plugin.sortListener().furnaces().stuckInput(furnace);
+        if (stuck != null) {
+            say(player, NamedTextColor.RED, "Its input slot holds " + stuck.getAmount() + " "
+                    + pretty(stuck.getType()).toLowerCase(java.util.Locale.ROOT) + ", which a " + kind
+                    + " can't cook. Hoppers and golems never take items out of the input slot, so it blocks the "
+                    + kind + " until you take it out.");
+        }
         if (!plugin.furnaceFeeding()) {
             say(player, NamedTextColor.YELLOW, "Furnace feeding is off (furnace-feeding: false): golems leave furnaces alone.");
             return;
