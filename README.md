@@ -661,7 +661,7 @@ smoker can cook. Group labels can cover more than you expect (`[ores]` also cove
 you mined with Silk Touch). `/cgc check` on the furnace lists exactly which items golems will
 put in, and points out label entries that add nothing.
 
-If the input slot holds something that kind of furnace can't cook (cooked chicken a hopper pushed in, say), it never cooks and blocks the furnace for good. `/cgc check` on the furnace says so in red, and with `debug: true` the console logs it once.
+If the input slot holds something that kind of furnace can't cook (cooked chicken a hopper pushed in, say), it never cooks and blocks the furnace for good. `/cgc check` on the furnace says so in red, even for an unlabelled furnace or with `furnace-feeding` off, and with `debug: true` the console logs it once per furnace and item.
 
 **What comes out.** An idle golem takes out what the furnace has made and sorts it like
 anything else. The exception is a furnace with a hopper (or hopper minecart) under it that
@@ -797,9 +797,9 @@ around lava cauldrons, but nothing stops one that slips at the edge of its path 
 pushed. Water and powder snow cauldrons count as floor to vanilla, so a golem walks across
 one set into the floor and drops in. With `avoid-cauldrons` (on by default), golems never
 step into or onto a cauldron holding lava, water or powder snow. Golems don't walk onto a filled
-cauldron's rim on their own, and one turned back at a cauldron again and again is set down
-beside it. The step is undone, and the
-golem is walked around the cauldron to where it was going, if there's a way within 24 blocks.
+cauldron's rim on their own. A step toward one is undone, and the golem is walked around the
+cauldron to where it was going, if there's a way within 24 blocks. A golem turned back at a
+cauldron again and again is set down beside it.
 One falling into a cauldron from above is set down beside it. A golem that touches a lava
 cauldron anyway (thrown in, say) isn't hurt or set alight. Golems filling buckets at a lava
 cauldron stand beside it, as before. A golem whose only way to a chest is across a filled
@@ -1204,7 +1204,9 @@ covers every plugin on the server that uses bStats. There's no setting for it in
 
 Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage` and `stats`. They can
 use `golems` too if `golems-command-for-players` is on. Players only ever see their own
-claims or containers they could open. See [Permissions](#permissions).
+claims or containers they could open. A locked container counts as one they could open when it
+is in a claim they own, or once they have opened it with its key since the server started
+(opening it as a spectator doesn't count). See [Permissions](#permissions).
 
 Everything else, and the forms with a position or `all`, is for admins
 (`coppergolemclerk.admin`, op by default).
@@ -1467,7 +1469,7 @@ line number, and the old settings are kept.
 | `return-unsortable-items` | `true` | After the last step, put the item back into the copper chest it came from (or the nearest one with room), instead of carrying it around for ever. |
 | `homeless-retry-minutes` | `5` | Items put back are marked "no home" in that copper chest for this long. Golems take other items first and skip a chest with only those left (a book is marked by its first enchantment). A new or changed sign or item frame label nearby clears the marks within `search-distance`. `/cgc reload` clears them all. |
 | `allow-empty-chests` | `true` | Golems may use an empty chest as a last resort. `false`: only labelled chests, chests already holding the item or its group, and `[Overflow]` chests. |
-| `hopper-fed-chests` | `labels-only` | A chest a hopper fills (a hopper above it facing down, or beside it facing in), such as a farm's collection chest. `labels-only`: golems use it only through its labels, because what's inside came from the hopper, not from you. A `[Bone*]` chest a composter fills with bone meal still gets bones. Add a label to let golems fill it too. `any`: treated like any other chest. |
+| `hopper-fed-chests` | `labels-only` | A chest a hopper fills (a hopper above it facing down, or beside it facing in), such as a farm's collection chest. `labels-only`: golems use it only through its labels, because what's inside came from the hopper, not from you. A dropper or crafter pushing into the chest counts too. A `[Bone*]` chest a composter fills with bone meal still gets bones. Add a label to let golems fill it too. `any`: treated like any other chest. |
 | `overflow-before-empty` | `true` | When no matching chest has room, try `[Overflow]` chests before empty ones. `false` fills empty chests first. |
 | `item-frame-labels` | `true` | An item in a frame on a chest means "only this item goes here". |
 | `sign-labels` | `true` | Sign labels (`[logs]`, `[Overflow]`, `[No Golems]`, `[Only ...]`, and enchantment labels such as `[Mending]` and `[Books: Silk, Aqua]`). |

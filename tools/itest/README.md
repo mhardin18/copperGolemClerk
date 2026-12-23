@@ -36,7 +36,7 @@ python3 -I tools/itest/run.py --keep              # leave the arenas up to inspe
 2. Deploys it to pluginDev.
 3. Starts (or restarts) the server and waits for it to answer.
 4. Runs the tests.
-5. Stops the server again if it was stopped before.
+5. Stops the server again when it ends, even if it was running before or the run fails.
 
 The last line it prints says where the results were saved.
 
@@ -354,5 +354,5 @@ unimplemented call shows up as a skipped test, which the build turns into a fail
 
 ## RCON access
 
-`run.py` reads `/opt/minecraft/pluginDev/server.properties` for the RCON port and password,
-so run it as a user in the `minecraft` group. It uses the Python standard library only.
+`run.py` reads `server.properties` in the server directory (`/opt/minecraft/pluginDev`, or
+`CGC_ITEST_SERVER`) for the RCON port and password, so run it as a user in the `minecraft` group. It uses the Python standard library only.
