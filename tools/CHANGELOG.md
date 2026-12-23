@@ -27,7 +27,8 @@ Versions are the plugin release each change came out with.
 - `edge`: a new scenario `unreachable-copper-chest-overflow-still-fetched`. One copper chest is walled in with glass and one is under a stone block, both with dirt, and the scenario checks that an idle golem still fetches granite from `[Overflow]` into the stone chest.
 
 ### Changed
-- The `greet` scenarios put a glass roof over the iron or snow golem, because rain hurts a snow golem and it could be gone before the hello.
+- The `greet` and `lids` scenarios give the iron or snow golem fire resistance. A test platform can be in a desert, where a snow golem melts within 2 seconds, and `greet-snow-golem` failed when new scenarios moved it onto one.
+- `greet-not-another-floor` no longer fails when the copper golem wanders onto the steps before it greets. From the first step up, the iron golem is only 2 blocks higher, so a visit is allowed.
 - The itest hooks plugin (`tools/itest/hooks`) is built against Paper API 26.4 (build 71-alpha), the same API as the plugin. It still runs on Paper 26.3 servers.
 - `arena.py`: the server directory the tests read (`server.properties`, `logs/latest.log`, the plugin's `config.yml` and `groups.yml`) can be set with the environment variable `CGC_ITEST_SERVER`. The default is still `/opt/minecraft/pluginDev`. `claims_fixture.py` follows it too. This is for running the tests against another server you start and stop yourself, such as a separate Paper 26.4 test server.
 - `hunt`: a new scenario `hunt-paper-26-4-items` puts 26.4's new items (icicle, ice ball, packed ice bricks, snow bricks, polished calcite, calcite pillar, chiseled soulshale) in a copper chest and checks that golems take them to `[ice and snow]`, `[stone]` and `[nether]` chests. It is skipped on Paper 26.3, and when the server's `groups.yml` predates 3.4.2.
