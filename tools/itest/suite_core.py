@@ -2,7 +2,7 @@
 
 Layout: copper chest at (2,10), golem at (4,10); other chests further along +x.
 """
-from arena import expect, scenario
+from arena import Trigger, expect, scenario
 
 
 @scenario("group-match", "core", 150, "Birch logs go to the chest holding an oak log, past a nearer empty chest.")
@@ -119,6 +119,43 @@ def _(c):
     c.chest("logs", 14, 10, [("oak_log", 1)])
     c.golem(4, 10, awake=False)
     return lambda: [expect(c, "logs", "birch_log", 16), expect(c, "logs", "spruce_log", 16), expect(c, "empty", "*", 0)]
+
+
+def sleepy_put(c, put, name, item, amount):
+    """Once the golem has long been paused (Paper always runs a new mob for its first 10 seconds)."""
+    x, y, z = c.abs(*name)
+    put.fire_when(lambda: c.elapsed() > 90, lambda: c.run(f"item replace block {x} {y} {z} container.0 with minecraft:{item} {amount}"))
+
+
+@scenario("sleepy-golem-fetches", "core", 400, "With no player nearby, granite turns up in [Overflow] long after Paper paused the idle golem: it still fetches it into the stone chest, in its next waking spell or two (its walk isn't given up on while it's paused).")
+def _(c):
+    c.chest("copper", 2, 2, block="waxed_copper_chest")
+    c.chest("overflow", 18, 10)
+    c.sign(18, 10, "[Overflow]")
+    c.chest("stone", 2, 18, [("andesite", 1)])
+    c.golem(3, 10, awake=False)
+    put = Trigger()
+
+    def check():
+        sleepy_put(c, put, (18, 10), "granite", 16)
+        return [(put.at is not None, "granite put in"), expect(c, "stone", "granite", 16), expect(c, "overflow", "granite", 0)]
+    return check
+
+
+@scenario("sleepy-golem-feeds-furnace", "core", 500, "With no player nearby, raw iron turns up in [Furnace Supply] long after Paper paused the idle golem: it still takes it to the [Raw Iron] furnace.")
+def _(c):
+    c.chest("copper", 2, 2, block="waxed_copper_chest")
+    c.chest("supply", 18, 10)
+    c.sign(18, 10, "[Furnace Supply]")
+    c.chest("furnace", 2, 18, block="furnace")
+    c.sign(2, 18, "[Raw Iron]")
+    c.golem(3, 10, awake=False)
+    put = Trigger()
+
+    def check():
+        sleepy_put(c, put, (18, 10), "raw_iron", 16)
+        return [(put.at is not None, "raw iron put in"), expect(c, "furnace", "raw_iron", 16), expect(c, "supply", "raw_iron", 0)]
+    return check
 
 
 @scenario("sleepy-golem-return", "core", 600, "With no player nearby, a no-home item is still returned, after 30 seconds of the golem actually being active.")
