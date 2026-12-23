@@ -35,8 +35,6 @@ Versions are the plugin release each change came out with.
 - Two flaky scenarios, in `lava` and `options`, are steadier (0075ca8):
   - `lava-two-golems-one-cauldron` counts each time the cauldron empties. A dripstone refill during the test used to fail it, though the second golem filling the refilled cauldron is correct.
   - `option-unlimited-fetchers` fills `[Overflow]` 3 s after the golems are summoned. A golem summoned that tick can have no path yet; it skipped the chest and started late, so the test saw only 4 fetching at once.
-
-### Changed
 - `lids`: `lids-golem-frozen-mid-open` now expects the lid to close, with the plugin clearing the frozen golem's note of the open chest and logging it. Before, it checked that vanilla's stuck lid stays open.
 - `lids`: a lid now counts as stuck only when one golem, or none, has held it up for 20 seconds. If a different golem starts holding that chest (or its other half), the 20 seconds start over, so a double chest kept busy by deliveries is no longer a false failure (seen in `lids-crowded-chests`). GolemTestHooks' `/golemlids` now gives each golem's `id=` (the first 8 characters of its UUID) for this. With an older hooks jar, lids are judged as before.
 - `cushion-up-to-greet` gets 240 seconds instead of 150. Even at 0.75 minutes the next hello sometimes still comes before the golem sits, and it sits only after the following one, which costs another 45 seconds. Passes took 57 to 108 seconds, and one took 153 seconds and failed.

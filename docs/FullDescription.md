@@ -12,8 +12,9 @@ cobblestone.
 
 ## Fixed in 3.4.2
 
-- **Golems no longer get stuck at a cauldron.** A golem beside a filled cauldron set into the floor
-  could be pinned at the edge and set down on the same block again and again. It now slides past.
+- **Golems no longer get stuck at a cauldron.** A golem beside a filled cauldron set into the
+  floor could be pinned at the edge and set down on the same block again and again, and one
+  in a row of lava cauldrons under a low ledge could be stuck for good. Both now get free.
 - **`/cgc stats` counts each delivery once.** A delivery could be counted twice, and a quick second
   load not at all. Each load is counted once now.
 - **Golems that Paper pauses far from players still do their jobs.** An idle golem that was paused
@@ -21,7 +22,16 @@ cobblestone.
 - **Fuel gets through.** A golem that can't get to the nearest `[Fuel]` container now tries again,
   then uses another one, instead of sending a lava bucket to `[Overflow]`.
 - **Copper chests golems can't reach or open** no longer stop golems from fetching from `[Overflow]`.
-- **Full-chest alerts** come only when an item has nowhere to go but `[Overflow]`.
+- **High chests.** With `deliver-reach` above 2, a golem whose walk to a high chest stalled could
+  send its item to `[Overflow]` while the right chest had room. It now tries again first.
+- **Chest lids** a golem left up, or that the plugin opened when it stopped or reloaded, now close.
+- **Full-chest alerts** are sent only when an item has nowhere to go but `[Overflow]`, and one alert
+  names all the full chests for it.
+- **Droppers and crafters** that push into a chest count as filling it, like a hopper, so
+  `hopper-fed-chests` covers them too.
+- **Preparing for Paper 26.4**, which isn't officially supported yet. The built-in groups cover its
+  new items (see [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)).
+  3.4.2 is still for Paper 26.3 only.
 
 The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
 
