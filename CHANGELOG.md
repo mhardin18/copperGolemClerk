@@ -52,6 +52,10 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - After a crash (no clean stop), a player who was online saw a join summary that also counted everything golems sorted during the session the crash cut short: it counted from their quit before that session. The stats save every 5 minutes now notes everyone online, so after a crash the summary counts from the last save.
 - **Empty buckets sent back to [Overflow]**
   - If a golem was stepping up or down a block at the moment it chose where to take items it carried (empty buckets for a [Fuel] chest, or items from a [Furnace Supply] for a furnace), the plugin found no way there, because Minecraft plans no path for a golem in the air. The items were then sorted like anything else: empty buckets went back into [Overflow], and weren't fetched again for a few minutes. The plugin now waits for the golem to land and asks again.
+- **Golems that Paper pauses far from players**
+  - With no player within about 32 blocks, Paper pauses an idle golem and runs it only about 5 seconds a minute, but the plugin's timers kept running. A paused golem sent to fetch from `[Overflow]`, or on a furnace job, was given up on after 10 seconds without having moved and tried again about a minute later, again while paused. In a test it was sent 6 times in 6 minutes and never moved, so items that turned up while it slept stayed where they were until a player came near. Now timers only run while the golem is running, and jobs are only given to golems that are awake, so a paused golem starts the job in its next waking spell. A paused walk is still dropped after about 5 extra minutes.
+  - A golem carrying something could run out of search time while paused and put the item back too early. It no longer does.
+  - A lost golem paused on its way home could set off a false "can't find a way back" alert. It no longer does.
 
 ## 3.4.1 (2026-12-13)
 

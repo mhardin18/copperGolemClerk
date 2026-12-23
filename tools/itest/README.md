@@ -197,7 +197,7 @@ error or exception in the server log during a scenario fails it.
 
 | Suite | What it covers |
 |---|---|
-| core | groups, frame and sign labels, plurals, most-specific chest, overflow, returns, fetching, golems far from players |
+| core | groups, frame and sign labels, plurals, most-specific chest, overflow, returns, fetching, golems far from players (`sleepy-golem-fetches`, `sleepy-golem-feeds-furnace`: a paused idle golem still fetches and feeds in its next waking spell) |
 | world | the world changing mid-task: chests or signs destroyed or edited, golem killed, chunk unloaded, double chest split |
 | setup | blocked chests, trapped chests and barrels, enchanted items, partial deliveries, crowds |
 | edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |

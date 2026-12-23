@@ -552,7 +552,9 @@ To give the item a home, add a sign or item frame label. Golems within `search-d
 it try again right away. `/cgc reload` clears every mark.
 
 Steps count only time the golem is likely active: walking, or a player within the server's
-entity activation range. So golems that Paper pauses far from players don't run out of time.
+entity activation range. So golems that Paper pauses far from players don't run out of time. The same goes for
+fetching from `[Overflow]` and furnace jobs: those go only to golems that are awake, so a paused
+golem starts in its next waking spell, and a paused walk is dropped after about 5 extra minutes.
 A golem waiting its turn next to a chest that takes its item isn't sent back, unless it is
 still waiting a minute after the last step. That means it can't use that chest.
 
