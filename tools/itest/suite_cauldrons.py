@@ -366,6 +366,8 @@ def _(c):
     for dx, dz in ((18, 10), (18, 9), (17, 8)):  # no way round to the chest's other sides
         for dy in range(3):
             c.block(dx, dz, "glass", dy=dy)
+    for dx in range(12, 15):
+        c.block(dx, 10, "glass", dy=1)  # a low roof, or the golem hops over the shulker
     x, y, z = c.abs(13, 10)
     c.cleanup.append(f"kill {c.selector('shulker')}")
     c.run(f"summon shulker {x + 0.5} {y} {z + 0.5} {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}}")
