@@ -51,6 +51,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - After a crash (no clean stop), a player who was online saw a join summary that also counted everything golems sorted during the session the crash cut short: it counted from their quit before that session. The stats save every 5 minutes now notes everyone online, so after a crash the summary counts from the last save.
 - **Empty buckets sent back to [Overflow]**
   - If a golem was stepping up or down a block at the moment it chose where to take items it carried (empty buckets for a [Fuel] chest, or items from a [Furnace Supply] for a furnace), the plugin found no way there, because Minecraft plans no path for a golem in the air. The items were then sorted like anything else: empty buckets went back into [Overflow], and weren't fetched again for a few minutes. The plugin now waits for the golem to land and asks again.
+- **Fuel and lava buckets bound for [Fuel]**
+  - A golem that couldn't get to a `[Fuel]` container in time (a crowded spot, say) gave up after one walk, and the item was sorted like anything else. For a lava bucket the golem had just filled, that usually meant `[Overflow]`, and nothing takes fuel from there back to `[Fuel]`. Now the golem tries up to 3 times, 5 seconds apart, going to another `[Fuel]` container if there is one, and only then is the item sorted.
 
 ## 3.4.1 (2026-12-13)
 
