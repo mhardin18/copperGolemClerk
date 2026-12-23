@@ -10,6 +10,21 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
+## Fixed in 3.4.2
+
+- **Golems no longer get stuck at a cauldron.** A golem beside a filled cauldron set into the floor
+  could be pinned at the edge and set down on the same block again and again. It now slides past.
+- **`/cgc stats` counts each delivery once.** A delivery could be counted twice, and a quick second
+  load not at all. Each load is counted once now.
+- **Golems that Paper pauses far from players still do their jobs.** An idle golem that was paused
+  is no longer sent to fetch from `[Overflow]` or to a furnace, and given up on, over and over.
+- **Fuel gets through.** A golem that can't get to the nearest `[Fuel]` container now tries again,
+  then uses another one, instead of sending a lava bucket to `[Overflow]`.
+- **Copper chests golems can't reach or open** no longer stop golems from fetching from `[Overflow]`.
+- **Full-chest alerts** come only when an item has nowhere to go but `[Overflow]`.
+
+The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+
 ## Fixed in 3.4.1
 
 - **A sign with many stars could stall the server.** A sign like `[*******q]` (several stars in
