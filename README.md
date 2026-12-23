@@ -562,7 +562,8 @@ still waiting a minute after the last step. That means it can't use that chest.
 
 With `fetch-from-overflow` (on by default), a golem with nothing to do walks to an
 `[Overflow]` chest. "Nothing to do" means an empty hand and nothing to take from any copper
-chest in range. It takes up to `carry-amount` (default 16) of an item that now has a home, then
+chest in range that it can open and walk to (one that is walled off, locked, covered or
+waterlogged doesn't count; golems remember the answer for up to a minute). It takes up to `carry-amount` (default 16) of an item that now has a home, then
 sorts it. So when you add a chest for something that was piling up in overflow, golems move
 it over on their own.
 
