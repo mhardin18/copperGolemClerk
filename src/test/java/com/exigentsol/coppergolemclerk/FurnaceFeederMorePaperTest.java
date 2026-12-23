@@ -799,6 +799,113 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         assertEquals(0, count(inv(overflow), Material.COAL));
     }
 
+    /** Hold coal bound for [Fuel], with the walk there just timed out. */
+    private void storeWalkTimedOut() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        step();
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        golem.setLocation(new Location(world, 0.5, FLOOR, 0.5));
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+    }
+
+    /** Make the next try at a [Fuel] container due now. */
+    @SuppressWarnings("unchecked")
+    private void retryNow() {
+        Map<UUID, Object> storing = (Map<UUID, Object>) get(feeder, "storing");
+        storing.computeIfPresent(id, (k, v) -> {
+            try {
+                var make = v.getClass().getDeclaredConstructors()[0];
+                make.setAccessible(true);
+                return make.newInstance(call(v, "type"), call(v, "given"), 0L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        feeder.tick();
+    }
+
+    @Test
+    void fuelThatCouldntBeStoredIsTriedAgainNotSorted() {
+        debug();
+        storeWalkTimedOut();
+        assertNull(kind());
+        assertTrue(feeder.isBusy(id), "waiting to try again");
+        assertTrue(feeder.holdsSearch(id));
+        assertEquals("putting coal back with the fuel", feeder.statusOf(id));
+        assertTrue(logged("try 1 of 3, trying again in 5s"), log.toString());
+        assertTrue(feeder.offer(golem, hand()), "vanilla doesn't sort it into [Overflow] meanwhile");
+        feeder.tick();
+        assertNull(kind(), "not before its 5 seconds");
+        retryNow();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind(), "the only [Fuel] chest again");
+        step();
+        assertTrue(hand().isEmpty());
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertFalse(feeder.isBusy(id));
+    }
+
+    @Test
+    void fuelThatCouldntBeStoredGoesToAnotherFuelChest() {
+        Block other = container(-8, FLOOR, -8, Material.CHEST);
+        sign(other, "[Fuel]");
+        storeWalkTimedOut();
+        retryNow();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(4, count(inv(other), Material.COAL), "the one it couldn't reach is passed over");
+    }
+
+    @Test
+    void fuelThatCanNeverBeStoredIsSortedAfterThreeTries() {
+        debug();
+        storeWalkTimedOut();
+        for (int i = 0; i < 2; i++) {
+            assertTrue(feeder.isBusy(id));
+            retryNow();
+            changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+            feeder.tick();
+        }
+        assertFalse(feeder.isBusy(id));
+        assertFalse(feeder.holdsSearch(id));
+        assertTrue(logged("sorting the coal instead"), log.toString());
+        assertEquals(4, hand().getAmount());
+    }
+
+    @Test
+    void tryingToStoreEndsWhenTheHandIsEmptiedOrNoFuelChestHasRoom() {
+        storeWalkTimedOut();
+        ItemStack held = hand().clone();
+        golem.getEquipment().setItemInMainHand(ItemStack.empty());
+        feeder.tick();
+        assertFalse(feeder.isBusy(id), "a player took it");
+        golem.getEquipment().setItemInMainHand(held);
+        storeWalkTimedOutAgain();
+        for (int i = 0; i < inv(fuel).getSize(); i++) {
+            inv(fuel).setItem(i, item(Material.COBBLESTONE, 64));
+        }
+        retryNow();
+        assertFalse(feeder.isBusy(id), "no [Fuel] container has room: sorted");
+        assertEquals(4, hand().getAmount());
+    }
+
+    /** The golem is waiting to try again with the coal in its hand. */
+    @SuppressWarnings("unchecked")
+    private void storeWalkTimedOutAgain() {
+        try {
+            var make = Class.forName(FurnaceFeeder.class.getName() + "$StoreTry").getDeclaredConstructors()[0];
+            make.setAccessible(true);
+            ((Map<UUID, Object>) get(feeder, "storing")).put(id, make.newInstance(Material.COAL, 1, 0L));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     @Test
     void fuelPutWithNoFuelChestRoomLeavesItToSorting() {
         inv(supply).clear();
