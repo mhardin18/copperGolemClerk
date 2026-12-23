@@ -327,7 +327,11 @@ def _(c):
     for dx in range(12, 18):
         for dy in range(3):
             c.block(dx, 9, "glass", dy=dy)
-            c.block(dx, 11, "glass", dy=dy)
+            if (dx, dy) != (17, 0):  # the sign's place
+                c.block(dx, 11, "glass", dy=dy)
+    for dx, dz in ((18, 10), (18, 11), (17, 12)):  # no way round to the chest's other sides
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
     x, y, z = c.abs(13, 10)
     c.cleanup.append(f"kill {c.selector('shulker')}")
     c.run(f"summon shulker {x + 0.5} {y} {z + 0.5} {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}}")
