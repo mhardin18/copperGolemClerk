@@ -14,6 +14,8 @@ def boxed(c, kind, dx, dz):
     """An iron or snow golem kept in place by a fence ring (copper golems can still get next to it)."""
     x, y, z = c.abs(dx, dz)
     c.run(f"fill {x - 1} {y} {z - 1} {x + 1} {y} {z + 1} minecraft:oak_fence hollow")
+    # A roof: rain hurts a snow golem, and in a downpour it was gone before the hello.
+    c.run(f"fill {x - 1} {y + 3} {z - 1} {x + 1} {y + 3} {z + 1} minecraft:glass")
     c.run(f"summon minecraft:{kind} {x + 0.5} {y} {z + 0.5} {{Tags:[\"itest_other\"]}}")
 
 

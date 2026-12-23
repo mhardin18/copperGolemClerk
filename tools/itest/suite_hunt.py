@@ -209,7 +209,7 @@ def _(c):
     if "Replaced" not in c.r.cmd(f"item replace block {x} {y} {z} container.0 with minecraft:icicle 8"):
         raise Skip("the server isn't Paper 26.4 or later (it has no icicle)")
     if "none of your groups" in c.r.cmd("cgc groups item icicle"):
-        raise Skip("the server's groups.yml predates 3.5.0: add its 26.4 entries (GROUPS.md, 3.5.0)")
+        raise Skip("the server's groups.yml predates 3.4.2: add its 26.4 entries (GROUPS.md, 3.4.2)")
     for slot_, (item, n) in enumerate([("ice_ball", 8), ("packed_ice_bricks", 8), ("snow_bricks", 8),
                                        ("polished_calcite", 8), ("calcite_pillar", 8), ("chiseled_soulshale", 8)], 1):
         c.run(f"item replace block {x} {y} {z} container.{slot_} with minecraft:{item} {n}")
