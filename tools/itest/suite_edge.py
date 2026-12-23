@@ -368,6 +368,22 @@ def _(c):
     return lambda: [expect(c, "logs", "birch_log", 16), expect(c, "empty", "*", 0)]
 
 
+@scenario("unreachable-copper-chest-overflow-still-fetched", "edge", 200, "Two copper chests with items golems can't take: one walled in with glass, one under a stone block. An idle golem still fetches granite from [Overflow] into the stone chest.")
+def _(c):
+    c.chest("walled", 6, 4, [("dirt", 16)], block="waxed_copper_chest")
+    for dx, dz in ((5, 4), (7, 4), (6, 3), (6, 5), (5, 3), (7, 3), (5, 5), (7, 5)):
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
+    c.chest("covered", 14, 4, [("dirt", 16)], block="waxed_copper_chest")
+    c.block(14, 4, "stone", dy=1)
+    c.chest("overflow", 8, 14, [("granite", 16)])
+    c.sign(8, 14, "[Overflow]")
+    c.chest("stone", 14, 14, [("andesite", 1)])
+    c.golem(8, 9)
+    return lambda: [expect(c, "stone", "granite", 16), expect(c, "overflow", "granite", 0),
+                    expect(c, "walled", "dirt", 16), expect(c, "covered", "dirt", 16)]
+
+
 @scenario("unreachable-home-no-ping-pong", "edge", 150, "Granite's only home is walled off: an idle golem fetches it from overflow at most twice in two minutes, not over and over.")
 def _(c):
     c.chest("copper", 2, 10, block="waxed_copper_chest")

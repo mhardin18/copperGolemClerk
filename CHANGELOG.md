@@ -61,6 +61,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A golem carrying something could run out of search time while paused and put the item back too early. It no longer does.
   - A lost golem paused on its way home could set off a false "can't find a way back" alert. It no longer does.
   - With `deliver-reach` above 2, a golem that failed 3 walks to a high chest (walled off, say) skips that chest for a minute and takes its item to another chest or `[Overflow]`. For a golem Paper had paused, that minute ran out while it slept, so it could go back to the same chest over and over and hold its item until a player came near. Now the minute counts only time the golem is running.
+- **Copper chests a golem can't reach or open**
+  - An idle golem fetches from `[Overflow]` only when there is nothing to take from any copper chest in range. A copper chest with items counted even when the golem couldn't get to it (walled off, on another floor with no way there, in a neighbour's closed base) or couldn't open it (locked, covered by a block, waterlogged). Golems near one never fetched from `[Overflow]` at all. With `take-reach` or `search-distance` raised, one high or far copper chest they couldn't walk to also kept them from the other high or far ones. Now only copper chests a golem can open and walk to count. The answer is remembered for up to a minute, so after you open a way it can take about a minute for golems to notice.
 
 ## 3.4.1 (2026-12-13)
 

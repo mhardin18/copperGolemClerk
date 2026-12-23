@@ -24,6 +24,7 @@ Versions are the plugin release each change came out with.
 - `cauldrons`: a new scenario `bucket-lava-fuel-way-blocked-a-while`. The way to the `[Fuel]` chest is a one-wide corridor with a shulker in it, so a golem with a bucket it just filled with lava can't get there in time. Then the shulker goes. The scenario checks that the golem tries again and the lava bucket ends in `[Fuel]`, not `[Overflow]`.
 - `furnace-edge`: a new scenario `furnace-edge-nearest-fuel-walled-off`. It sets up two `[Fuel]` chests with coal, the nearer one walled in with glass, and checks that the golem fuels the furnace from the farther one and still brings raw iron from `[Furnace Supply]`.
 - `core`: two new scenarios, with no player nearby so Paper pauses the golem. `sleepy-golem-fetches` puts granite in `[Overflow]` long after the idle golem was paused, and checks that the golem still fetches it into the stone chest in its next waking spell. `sleepy-golem-feeds-furnace` puts raw iron in `[Furnace Supply]` long after that, and checks that the golem still takes it to the `[Raw Iron]` furnace.
+- `edge`: a new scenario `unreachable-copper-chest-overflow-still-fetched`. One copper chest is walled in with glass and one is under a stone block, both with dirt, and the scenario checks that an idle golem still fetches granite from `[Overflow]` into the stone chest.
 
 ### Changed
 - The itest hooks plugin (`tools/itest/hooks`) is built against Paper API 26.4 (build 71-alpha), the same API as the plugin. It still runs on Paper 26.3 servers.
