@@ -136,6 +136,7 @@ final class OverflowFetcher {
         // Forget golems that no longer exist.
         fetching.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
         nextCheck.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
+        ways.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
     }
 
     /**
@@ -184,6 +185,8 @@ final class OverflowFetcher {
         // (take-reach raised) or past its 32 blocks (search-distance raised).
         int takeReach = plugin.takeReach();
         boolean vanillaTakes = false;
+        // Only copper chests it can open and get to count: one on another floor or in a neighbour's
+        // walled base used to keep golems from ever fetching from [Overflow].
         BlockState high = null;
         Set<HomeFinder.Pos> highHalves = null;
         for (BlockState state : HomeFinder.containersInRange(golem, Returns::isCopperChest)) {
@@ -192,18 +195,28 @@ final class OverflowFetcher {
                 continue;
             }
             Set<HomeFinder.Pos> halves = HomeFinder.halvesOf(inventory, state.getBlock());
+            if (HomeFinder.isLocked(state) || HomeFinder.isBlocked(golem.getWorld(), halves)
+                    || HomeFinder.isWaterlogged(golem.getWorld(), halves)) {
+                continue; // golems can't open it
+            }
             boolean far = HomeFinder.beyondVanilla(golem, halves);
             if (!far && takeReach <= Reach.VANILLA) {
+                if (!hasWayTo(golem, halves, Reach.VANILLA, now)) {
+                    continue;
+                }
                 vanillaTakes = true; // vanilla takes from this one
                 break;
             }
             int row = Reach.rowFor(golem, halves);
             if (!far && (Reach.vanillaReaches(row) || row == Integer.MAX_VALUE)) {
+                if (!hasWayTo(golem, halves, Reach.VANILLA, now)) {
+                    continue;
+                }
                 vanillaTakes = true; // vanilla takes from this one (or tries to)
                 break;
             }
-            if (high == null && row <= Math.max(Reach.VANILLA, takeReach) && !HomeFinder.isLocked(state)
-                    && !HomeFinder.isBlocked(golem.getWorld(), halves)) {
+            if (high == null && row <= Math.max(Reach.VANILLA, takeReach)
+                    && hasWayTo(golem, halves, Math.max(Reach.VANILLA, takeReach), now)) {
                 high = state;
                 highHalves = halves;
             }
@@ -288,6 +301,38 @@ final class OverflowFetcher {
         return spot == null ? null : spot.target();
     }
 
+    /** Whether a golem could get to a copper chest, and until when that answer is used again. */
+    private record Way(boolean there, long until) {
+    }
+
+    /** golem -> a copper chest's halves -> whether it can get there. */
+    private final Map<UUID, Map<Set<HomeFinder.Pos>, Way>> ways = new HashMap<>();
+    /** Planning a path to somewhere out of reach is the slowest kind, so the answer is kept a while. */
+    private static final long NO_WAY_MILLIS = 60_000;
+    private static final long WAY_MILLIS = 30_000;
+
+    /** True if the golem can walk to a spot it can use this copper chest from. */
+    private boolean hasWayTo(CopperGolem golem, Set<HomeFinder.Pos> halves, int maxRow, long now) {
+        Map<Set<HomeFinder.Pos>, Way> known = ways.computeIfAbsent(golem.getUniqueId(), k -> new HashMap<>());
+        known.values().removeIf(w -> w.until() <= now);
+        Way way = known.get(halves);
+        if (way != null) {
+            return way.there();
+        }
+        if (!FurnaceFeeder.canPlanPaths(golem)) {
+            return true; // in the air this tick: vanilla plans no path at all, so don't judge by it
+        }
+        boolean there = Reach.reachableSpot(golem, golem.getWorld(), halves, maxRow) != null;
+        known.put(Set.copyOf(halves), new Way(there, now + (there ? WAY_MILLIS : NO_WAY_MILLIS)));
+        return there;
+    }
+
+    /** This golem couldn't get to this copper chest: other work comes first for a while. */
+    private void noWay(CopperGolem golem, Set<HomeFinder.Pos> halves, long now) {
+        ways.computeIfAbsent(golem.getUniqueId(), k -> new HashMap<>())
+                .put(Set.copyOf(halves), new Way(false, now + WAIT_AFTER_GIVING_UP_MILLIS + NO_WAY_MILLIS));
+    }
+
     /** Send an idle golem to a copper chest vanilla can't use (too high or too far), for its first item with a chance of a home. */
     private void startCopperFetch(CopperGolem golem, BlockState state, Set<HomeFinder.Pos> halves, long now) {
         Inventory inventory = ((Container) state).getInventory();
@@ -304,7 +349,8 @@ final class OverflowFetcher {
         Block block = state.getBlock();
         Location target = targetFor(golem, halves);
         if (target == null) {
-            return; // no way to walk there from here
+            noWay(golem, halves, now); // it had a way there a moment ago
+            return;
         }
         fetching.put(golem.getUniqueId(), new Fetch(block.getWorld().getUID(), HomeFinder.Pos.of(block), halves,
                 type, target, true, now, new WalkClock(target, now)));
@@ -407,6 +453,7 @@ final class OverflowFetcher {
     /** Settings changed: start the waits over. */
     void clear() {
         waitingSince.clear();
+        ways.clear();
     }
 
     private void continueFetch(CopperGolem golem, Fetch fetch, long now) {
@@ -458,6 +505,9 @@ final class OverflowFetcher {
             if (plugin.debug()) {
                 plugin.getLogger().info(golem.getType() + " couldn't reach the " + (fetch.copper() ? "copper" : "overflow")
                         + " chest for " + fetch.type() + " (" + fetch.clock().reason(now) + "); trying again later");
+            }
+            if (fetch.copper()) {
+                noWay(golem, fetch.halves(), now); // past the wait below, so other work gets its turn
             }
             endFetch(golem, now, true);
             return;
