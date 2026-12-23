@@ -10,12 +10,16 @@ import org.bukkit.entity.Mob;
  * it gives up when it has stopped getting closer ({@link #STALL_MILLIS} without gaining a block,
  * straight-line or along its path), so a slow golem that keeps moving gets there and a stuck one
  * quits early. A ceiling that grows with search-distance ends walks that creep forward forever.
- * Time in a chunk the server isn't ticking doesn't count as stalling (the golem is frozen there).
+ * Only time the golem is running counts: not while Paper has it paused (Awake) or its chunk isn't
+ * ticked. A walk still ends after the ceiling and PAUSED_MILLIS in all, so a golem that never wakes
+ * doesn't keep what it was sent for from the others.
  */
 final class WalkClock {
     /** How long a golem may go without getting {@link #PROGRESS_BLOCKS} closer. */
     static final long STALL_MILLIS = 10_000;
     static final double PROGRESS_BLOCKS = 1.0;
+    /** The most paused time a walk may have on top of its ceiling (Paper wakes a paused golem about once a minute). */
+    static final long PAUSED_MILLIS = 5 * 60_000L;
 
     private final Location target;
     private final long startedMillis;
@@ -23,6 +27,7 @@ final class WalkClock {
     private double bestStraight = Double.MAX_VALUE;
     private double bestPath = Double.MAX_VALUE;
     private long stalledMillis;
+    private long awakeMillis;
     private long lastCheck;
 
     WalkClock(Location target, long now) {
@@ -49,13 +54,16 @@ final class WalkClock {
         Location at = golem.getLocation();
         double straight = at.getWorld() == null || at.getWorld().equals(target.getWorld())
                 ? at.distance(target) : Double.MAX_VALUE;
-        return expired(straight, pathLeft(golem, at), golem.isTicking(), now);
+        return expired(straight, pathLeft(golem, at), Awake.is(golem), now);
     }
 
     /** The same, from measurements (unit tests). path: blocks left along its path, or NaN if it has none. */
-    boolean expired(double straight, double path, boolean ticking, long now) {
+    boolean expired(double straight, double path, boolean awake, long now) {
         long passed = Math.max(0, now - lastCheck);
         lastCheck = now;
+        if (awake) {
+            awakeMillis += passed;
+        }
         boolean progress = false;
         if (straight <= bestStraight - PROGRESS_BLOCKS || bestStraight == Double.MAX_VALUE) {
             bestStraight = straight;
@@ -67,10 +75,14 @@ final class WalkClock {
         }
         if (progress) {
             stalledMillis = 0;
-        } else if (ticking) {
+        } else if (awake) {
             stalledMillis += passed;
         }
-        return stalledMillis > STALL_MILLIS || now - startedMillis > ceilingMillis;
+        return stalledMillis > STALL_MILLIS || tooLong(now);
+    }
+
+    private boolean tooLong(long now) {
+        return awakeMillis > ceilingMillis || now - startedMillis > ceilingMillis + PAUSED_MILLIS;
     }
 
     /** Time up to now doesn't count as stalling (the golem is waiting its turn, not stuck). */
@@ -81,8 +93,8 @@ final class WalkClock {
 
     /** Why it gave up, for debug logs. */
     String reason(long now) {
-        return now - startedMillis > ceilingMillis
-                ? "still not there after " + ceilingMillis / 1000 + "s"
+        return tooLong(now)
+                ? "still not there after " + (now - startedMillis) / 1000 + "s"
                 : "no closer in " + STALL_MILLIS / 1000 + "s";
     }
 

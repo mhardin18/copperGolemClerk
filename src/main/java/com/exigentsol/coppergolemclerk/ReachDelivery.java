@@ -74,6 +74,8 @@ final class ReachDelivery {
     /** Chests a golem couldn't reach, so it doesn't try again straight away: golem -> chest -> until. */
     private final Map<UUID, Map<HomeFinder.Pos, Long>> failed = new HashMap<>();
     private final Map<UUID, Tries> tries = new HashMap<>();
+    /** When tick last ran (clock), or 0. */
+    private long lastTick;
     /** Milliseconds each walk has spent waiting for another golem to clear its spot. */
     private final Map<UUID, Long> busyWaited = new HashMap<>();
 
@@ -149,6 +151,7 @@ final class ReachDelivery {
     /** Runs every 10 ticks. */
     void tick() {
         long now = clock.getAsLong();
+        skipLongerWhilePaused(now);
         failed.values().forEach(m -> m.values().removeIf(t -> t <= now));
         failed.values().removeIf(Map::isEmpty);
         // A try that never started again in time (the golem took up something else): forgotten.
@@ -234,6 +237,26 @@ final class ReachDelivery {
                 continue;
             }
             PluginPaths.moveTo(golem, job.target()); // vanilla AI may have redirected it
+        }
+    }
+
+    /**
+     * A chest skipped after MAX_TRIES is skipped for a minute of the golem running. One Paper has
+     * paused (Awake) runs a few seconds a minute, too little for its search to get to another chest
+     * before a minute on the wall clock was up: it went back to the same chest for good. The short
+     * wait between tries (the golem has a note in `tries`) isn't stretched.
+     */
+    private void skipLongerWhilePaused(long now) {
+        long passed = lastTick == 0 ? 0 : Math.max(0, now - lastTick);
+        lastTick = now;
+        if (passed == 0 || failed.isEmpty()) {
+            return;
+        }
+        for (var e : failed.entrySet()) {
+            if (!tries.containsKey(e.getKey()) && plugin.getServer().getEntity(e.getKey()) instanceof CopperGolem golem
+                    && golem.isValid() && !Awake.is(golem)) {
+                e.getValue().replaceAll((chest, until) -> until + passed);
+            }
         }
     }
 

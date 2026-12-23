@@ -197,6 +197,10 @@ final class HomeFinder {
         if (!golem.isTicking()) {
             return false; // in a chunk the server isn't ticking (far from players): frozen, whatever its path
         }
+        Boolean awake = Awake.known(golem);
+        if (awake != null) {
+            return awake; // Paper's own word for it; the rest is a guess for when that can't be read
+        }
         if (golem instanceof Mob mob && mob.getPathfinder().hasPath()) {
             return true; // walking mobs are kept active
         }

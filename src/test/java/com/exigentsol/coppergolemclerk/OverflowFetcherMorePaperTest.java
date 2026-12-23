@@ -85,6 +85,24 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aPausedGolemIsNotSentUntilItWakesAndKeepsNothingFromOthers() throws ReflectiveOperationException {
+        overflow(3, 0, item(Material.OAK_LOG, 40));
+        home(-3, 0, "[logs]");
+        PathGolem asleep = pg(1, 0);
+        asleep.ticking = false;
+        check();
+        assertFalse(fetcher().isFetching(asleep.getUniqueId()));
+        PathGolem awake = pg(0, 0);
+        check();
+        assertTrue(fetcher().isFetching(awake.getUniqueId()), "the awake one gets it");
+        fetching().clear();
+        awake.remove();
+        asleep.ticking = true;
+        check();
+        assertTrue(fetcher().isFetching(asleep.getUniqueId()), "sent as soon as it wakes: it was still due");
+    }
+
+    @Test
     void idleGolemFetchesAndTakesCarryAmount() {
         debugLog();
         Block of = overflow(3, 0, item(Material.OAK_LOG, 40));

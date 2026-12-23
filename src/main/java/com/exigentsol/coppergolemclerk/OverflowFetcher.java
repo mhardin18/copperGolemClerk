@@ -142,13 +142,15 @@ final class OverflowFetcher {
      * Runs every tick: checks the golems that are due, longest overdue first. A check reads every
      * container in range, so a tick takes one golem in CHECK_EVERY_TICKS (rounded up). Golems that
      * came due together (a reload, a start-up) end up spread over the 5 s instead of sharing one long tick.
+     * One that Paper has paused can't set off, and what it was sent for would be kept from golems
+     * that can: it stays due, and is checked as soon as it wakes.
      */
     void startChecks() {
         long now = System.currentTimeMillis();
         int most = Math.ceilDiv(waiting.size(), CHECK_EVERY_TICKS);
         List<CopperGolem> due = new ArrayList<>();
         for (CopperGolem golem : waiting) {
-            if (golem.isValid() && now >= nextCheck.getOrDefault(golem.getUniqueId(), 0L)) {
+            if (golem.isValid() && now >= nextCheck.getOrDefault(golem.getUniqueId(), 0L) && Awake.is(golem)) {
                 due.add(golem);
             }
         }
