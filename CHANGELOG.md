@@ -1,12 +1,14 @@
 # Changelog
 
-All versions are for **Paper 26.3** (Java 25), and 3.5.0 and later also run on **Paper 26.4**. Version 2.6.0 and later need Paper 26.3 build 190 or newer. Versions before 2.0 were called SmartCopperGolems.
+All versions are for **Paper 26.3** (Java 25). Version 2.6.0 and later need Paper 26.3 build 190 or newer. Versions before 2.0 were called SmartCopperGolems.
 
 To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new one and restart. Your `config.yml` is kept. From 3.0.0 on, settings new in a version are added to it at startup, with their explanations, and the explanations of the settings you have are updated. Before 3.0.0, new settings used their defaults until you added them.
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
-## 3.5.0 (in progress)
+## 3.4.2 (2026-12-23)
+
+Bug fixes and small improvements: no new settings or commands. Upgrading is recommended for every server, especially for the fixes for golems stuck at a cauldron, items counted twice (or not at all) in `/cgc stats`, and golems that Paper pauses far from players not doing their jobs.
 
 ### Changed
 - `/cgc check` on a furnace, smoker or blast furnace starts with a red line when its input slot holds something that kind of furnace can't cook, such as cooked chicken a hopper pushed in. It does this for unlabelled furnaces too, and with furnace feeding off. That item never cooks, so it blocks the furnace for good: hoppers and golems never take items out of the input slot.
@@ -22,8 +24,8 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 - Locked chests in `/cgc route`, `/cgc overflow`, `/cgc check` and `/cgc find` are named to a player who has opened them with their key since the server started (opening one as a spectator doesn't count, because spectators can look into any locked chest), or when they're in a GriefPrevention claim the player owns. Before, every locked chest showed as "a chest you can't open (someone else's claim, or locked)", even to the player who locked it. Everyone else still sees that line. Container trust alone doesn't count for a locked chest.
 - A dropper or a crafter pushing into a chest now counts as filling it, so it is a hopper-fed chest (`hopper-fed-chests`), like one a hopper fills. A smelter line (chest, hopper, furnace) is followed through droppers and through up to 2 containers between hoppers (chest, hopper, chest, hopper, furnace), so those chests are no longer sorted into. A longer line is treated as a storage line. Hopper minecarts are not followed, since they never push into a block.
 - When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
-- Runs on Paper 26.4 as well as Paper 26.3 build 190 and later. It is built against the Paper 26.4 API (build 71-alpha). `avoid-trapdoors` works on 26.4 too (26.4 renamed the pathfinding types it sets; both names are recognised).
-- The built-in groups cover the new items of Paper 26.4, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. On a Paper 26.3 server these items are skipped without warnings. Upgrading never changes your groups, so on an existing server add the new entries to `groups.yml` yourself (see [GROUPS.md](GROUPS.md)), then run `/cgc reload`; `/cgc groups` shows the differences.
+- Preparation for Paper 26.4, which isn't officially supported yet. The plugin is built against the Paper 26.4 API (build 71-alpha) and `avoid-trapdoors` recognises both names of the pathfinding types 26.4 renamed. Nothing changes on Paper 26.3 build 190 and later, which is still the only version this release is for.
+- Preparation for Paper 26.4, which isn't officially supported yet: the built-in groups cover its new items, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. Nothing changes on a Paper 26.3 server, where these items are skipped without warnings. Upgrading never changes your groups, so on an existing server add the new entries to `groups.yml` yourself (see [GROUPS.md](GROUPS.md)), then run `/cgc reload`; `/cgc groups` shows the differences.
 
 ### Fixed
 - **Chests above vanilla's reach**
@@ -43,7 +45,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A chest lid a golem left up after its use of the chest was cut short now closes within about 5 seconds. Before, it stayed up while the golem stood nearby and opened again whenever the golem came back.
 - **Config files**
   - `config.yml` and `groups.yml` are never left cut short by a failed write, such as a full disk. If the server's account owns the file, it is replaced whole. If another account owns it, it is written in place, keeping the owner. If that write fails, the full copy replaces it and a warning says the file now belongs to the server's account.
-  - A `config.yml` or `groups.yml` that is a symbolic link (one file shared by several servers, say) stays a link: the file it points to is written. A `config.yml` that can't be replaced, such as one mounted on its own into a container, is written in place, as in 3.4.1. In earlier 3.5.0 builds the link was replaced by a plain file, and a mounted `config.yml` couldn't be written at all, so new settings and `/cgc config` changes weren't saved.
+  - A `config.yml` or `groups.yml` that is a symbolic link (one file shared by several servers, say) stays a link: the file it points to is written. A `config.yml` that can't be replaced, such as one mounted on its own into a container, is written in place, as in 3.4.1.
 - **`/cgc config` and words that look like numbers or dates**
   - A word YAML reads as a number or a date was written bare and came back changed: `/cgc config disabled-worlds 007` stored the world as 7, `0x1f` as 31, `1_000` as 1000, `1:30` as 90, and `2026-12-20` became a date that `disabled-worlds` dropped without a warning. Such a word is now written in quotes, so it stays the text that was typed. Other words are still written bare. This was so in 3.4.x as well.
 - **Stats**
@@ -60,7 +62,6 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - With no player within about 32 blocks, Paper pauses an idle golem and runs it only about 5 seconds a minute, but the plugin's timers kept running. A paused golem sent to fetch from `[Overflow]`, or on a furnace job, was given up on after 10 seconds without having moved and tried again about a minute later, again while paused. In a test it was sent 6 times in 6 minutes and never moved, so items that turned up while it slept stayed where they were until a player came near. Now timers only run while the golem is running, and jobs are only given to golems that are awake, so a paused golem starts the job in its next waking spell. A paused walk is still dropped after about 5 extra minutes.
   - A golem carrying something could run out of search time while paused and put the item back too early. It no longer does.
   - A lost golem paused on its way home could set off a false "can't find a way back" alert. It no longer does.
-  - With `deliver-reach` above 2, a golem that failed 3 walks to a high chest (walled off, say) skips that chest for a minute and takes its item to another chest or `[Overflow]`. For a golem Paper had paused, that minute ran out while it slept, so it could go back to the same chest over and over and hold its item until a player came near. Now the minute counts only time the golem is running.
 - **Copper chests a golem can't reach or open**
   - An idle golem fetches from `[Overflow]` only when there is nothing to take from any copper chest in range. A copper chest with items counted even when the golem couldn't get to it (walled off, on another floor with no way there, in a neighbour's closed base) or couldn't open it (locked, covered by a block, waterlogged). Golems near one never fetched from `[Overflow]` at all. With `take-reach` or `search-distance` raised, one high or far copper chest they couldn't walk to also kept them from the other high or far ones. Now only copper chests a golem can open and walk to count. The answer is remembered for up to a minute, so after you open a way it can take about a minute for golems to notice.
 
