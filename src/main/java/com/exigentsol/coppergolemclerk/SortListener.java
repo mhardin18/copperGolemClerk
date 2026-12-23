@@ -188,6 +188,9 @@ public final class SortListener implements Listener {
         if (held.isEmpty()) {
             // Looking for a copper chest to take from: its next item starts a fresh search.
             homes.forget(golem);
+            if (plugin.stats() != null) {
+                plugin.stats().newLoad(golem.getUniqueId());
+            }
             if (fetcher.isFetching(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
                 event.setAllowed(false); // walking to an overflow chest or a furnace; don't get pulled away
             } else if (Returns.isCopperChest(block.getType()) && block.getState(false) instanceof Container c
