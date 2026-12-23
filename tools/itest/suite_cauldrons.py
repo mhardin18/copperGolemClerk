@@ -360,10 +360,10 @@ def _(c):
     c.sign(17, 10, "[Fuel]")
     for dx in range(12, 18):
         for dy in range(3):
-            c.block(dx, 9, "glass", dy=dy)
-            if (dx, dy) != (17, 0):  # the sign's place
-                c.block(dx, 11, "glass", dy=dy)
-    for dx, dz in ((18, 10), (18, 11), (17, 12)):  # no way round to the chest's other sides
+            c.block(dx, 11, "glass", dy=dy)
+            if (dx, dy) != (17, 0):  # the sign's place: signs go on a chest's north side
+                c.block(dx, 9, "glass", dy=dy)
+    for dx, dz in ((18, 10), (18, 9), (17, 8)):  # no way round to the chest's other sides
         for dy in range(3):
             c.block(dx, dz, "glass", dy=dy)
     x, y, z = c.abs(13, 10)
@@ -375,7 +375,8 @@ def _(c):
     def check():
         opened.fire_when(lambda: any("couldn't get to the chest" in l for l in c.cell_lines()),
                          lambda: c.run(f"kill {c.selector('shulker')}"))
-        return [(opened.at is not None, "the first walk to [Fuel] failed"), expect(c, "fuelchest", "lava_bucket", 1),
+        return [("passed" in c.r.cmd("execute if block {} {} {} minecraft:oak_wall_sign".format(*c.abs(17, 9))).lower(), "the [Fuel] sign is there"),
+                (opened.at is not None, "the first walk to [Fuel] failed"), expect(c, "fuelchest", "lava_bucket", 1),
                 expect(c, "overflow", "lava_bucket", 0), no_errors(c)]
     return check
 
