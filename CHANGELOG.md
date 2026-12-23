@@ -57,6 +57,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - With no player within about 32 blocks, Paper pauses an idle golem and runs it only about 5 seconds a minute, but the plugin's timers kept running. A paused golem sent to fetch from `[Overflow]`, or on a furnace job, was given up on after 10 seconds without having moved and tried again about a minute later, again while paused. In a test it was sent 6 times in 6 minutes and never moved, so items that turned up while it slept stayed where they were until a player came near. Now timers only run while the golem is running, and jobs are only given to golems that are awake, so a paused golem starts the job in its next waking spell. A paused walk is still dropped after about 5 extra minutes.
   - A golem carrying something could run out of search time while paused and put the item back too early. It no longer does.
   - A lost golem paused on its way home could set off a false "can't find a way back" alert. It no longer does.
+  - With `deliver-reach` above 2, a golem that failed 3 walks to a high chest (walled off, say) skips that chest for a minute and takes its item to another chest or `[Overflow]`. For a golem Paper had paused, that minute ran out while it slept, so it could go back to the same chest over and over and hold its item until a player came near. Now the minute counts only time the golem is running.
 
 ## 3.4.1 (2026-12-13)
 
