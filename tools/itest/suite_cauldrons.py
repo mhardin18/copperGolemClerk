@@ -351,6 +351,38 @@ def _(c):
                                expect(c, "buckets", "bucket", 1), (cauldron_is(c, "cauldron"), "the cauldron was used")] + w.checks())[1]
 
 
+@scenario("bucket-lava-fuel-way-blocked-a-while", "cauldrons", 180, "The way to the [Fuel] chest is a one-wide corridor with a shulker in it (solid, but paths are planned straight through it, as with a crowd of golems): a golem with a bucket it just filled with lava can't get there in time. Then the shulker goes: the golem tries again and the lava bucket ends in [Fuel], not [Overflow].")
+def _(c):
+    c.chest("overflow", 8, 4, [("bucket", 1)])
+    c.sign(8, 4, "[Overflow]")
+    full_cauldron(c, 4, 4)
+    c.chest("fuelchest", 17, 10)
+    c.sign(17, 10, "[Fuel]")
+    for dx in range(12, 18):
+        for dy in range(3):
+            c.block(dx, 11, "glass", dy=dy)
+            if (dx, dy) != (17, 0):  # the sign's place: signs go on a chest's north side
+                c.block(dx, 9, "glass", dy=dy)
+    for dx, dz in ((18, 10), (18, 9), (17, 8)):  # no way round to the chest's other sides
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
+    for dx in range(12, 15):
+        c.block(dx, 10, "glass", dy=1)  # a low roof, or the golem hops over the shulker
+    x, y, z = c.abs(13, 10)
+    c.cleanup.append(f"kill {c.selector('shulker')}")
+    c.run(f"summon shulker {x + 0.5} {y} {z + 0.5} {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}}")
+    c.golem(8, 8)
+    opened = Trigger()
+
+    def check():
+        opened.fire_when(lambda: any("couldn't get to the chest" in l for l in c.cell_lines()),
+                         lambda: c.run(f"kill {c.selector('shulker')}"))
+        return [("passed" in c.r.cmd("execute if block {} {} {} minecraft:oak_wall_sign".format(*c.abs(17, 9))).lower(), "the [Fuel] sign is there"),
+                (opened.at is not None, "the first walk to [Fuel] failed"), expect(c, "fuelchest", "lava_bucket", 1),
+                expect(c, "overflow", "lava_bucket", 0), no_errors(c)]
+    return check
+
+
 @scenario("bucket-overflow-no-home-still-fetched", "cauldrons", 180, "As bucket-overflow-one-filled but with no [bucket] chest (no chest would take a bucket): it's fetched from [Overflow] anyway, filled and put in [Fuel].")
 def _(c):
     overflow(c, 1)
