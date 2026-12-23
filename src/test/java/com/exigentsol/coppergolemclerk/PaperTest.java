@@ -54,6 +54,7 @@ abstract class PaperTest {
         ChestLabels.locationOf = inv -> inv.getHolder() instanceof BlockState s ? s.getLocation() : inv.getLocation();
         GolemTraffic.passable = b -> !b.getType().isSolid();
         GolemTraffic.collisionTop = b -> b.getType().isSolid() ? 1.0 : -1;
+        GolemCauldrons.fits = (g, at) -> true;
         GolemCauldrons.boxOf = g -> BoundingBox.of(g.getLocation().clone().add(0, 0.5, 0), 0.25, 0.5, 0.25);
         FurnaceFeeder.dripsThrough = b -> !b.getType().isSolid();
         CauldronIndex.clear();
@@ -98,6 +99,7 @@ abstract class PaperTest {
         ChestLabels.locationOf = org.bukkit.inventory.Inventory::getLocation;
         GolemTraffic.passable = org.bukkit.block.Block::isPassable;
         GolemTraffic.collisionTop = TRAFFIC_TOP;
+        GolemCauldrons.fits = (g, at) -> !g.collidesAt(at);
         GolemCauldrons.boxOf = org.bukkit.entity.CopperGolem::getBoundingBox;
         CauldronIndex.clear();
         ItemFinder.hideFromOthers = d -> d.setVisibleByDefault(false);

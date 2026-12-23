@@ -222,6 +222,40 @@ def _(c):
     return check
 
 
+def nudged_in_nook(c, mob, px, pz):
+    """A golem carrying birch logs in a dead end beside a row of sunken lava cauldrons, where the
+    only way out is along their edge, past a mob that stands still and nudges it toward them."""
+    for dx in range(4, 9):
+        sunken(c, dx, 9, "lava_cauldron")
+        c.block(dx, 8, "stone")
+        c.block(dx, 8, "stone", dy=1)
+    for dx, dz in [(3, dz) for dz in range(8, 13)] + [(4, 11)]:
+        c.block(dx, dz, "stone")
+        c.block(dx, dz, "stone", dy=1)
+    c.chest("logs", 14, 14)
+    c.sign(14, 14, "[logs]")
+    x, y, z = c.abs(0, 0)
+    c.run(f"summon minecraft:{mob} {x + px} {y} {z + pz} {{NoAI:1b,Silent:1b,Invulnerable:1b}}")
+    c.run(f"summon minecraft:copper_golem {x + 4.5} {y} {z + 10.2} {{active_effects:[{LUCK}],"
+          'equipment:{mainhand:{id:"minecraft:birch_log",count:8}}}')
+    w = Watch(c)
+
+    def check():
+        w.poll()
+        return [expect(c, "logs", "birch_log", 8)] + w.checks()
+    return check
+
+
+@scenario("cauldron-lava-nudged-along-edge", "cauldrons", 90, "A golem carrying logs in a dead end beside a row of lava cauldrons set into the floor, with a villager standing where it nudges the golem toward them (on a survival server a golem stood like that for two minutes, set down on its own block every 4 seconds): it slides out along the edge and delivers.")
+def _(c):
+    return nudged_in_nook(c, "villager", 5.0, 10.7)
+
+
+@scenario("cauldron-lava-wedged-set-down-elsewhere", "cauldrons", 90, "The same dead end with an iron golem filling most of the way out, so the golem can't slide past: turned back again on the block it was set down on, it's set down past the obstacle and delivers.")
+def _(c):
+    return nudged_in_nook(c, "iron_golem", 5.5, 10.9)
+
+
 # ---- giving way next to them
 
 @scenario("cauldron-give-way-corridor", "cauldrons", 360, "A one-wide corridor with lava cauldrons set into the floor on both sides (glass beyond): two golems carrying in opposite directions meet nose to nose. They sort it out without stepping into a cauldron and both deliver.")
