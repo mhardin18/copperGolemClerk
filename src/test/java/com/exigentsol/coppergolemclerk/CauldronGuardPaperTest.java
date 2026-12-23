@@ -306,7 +306,7 @@ class CauldronGuardPaperTest extends PaperTest {
             CopperGolem golem = golem(0, 0);
             Location pinned = new Location(world, 0.98, FLOOR, 0.66); // on the empty one's rim, at the lava one's edge
             golem.teleport(pinned);
-            Location on = new Location(world, 1.02, FLOOR, 0.67); // vanilla pushing it on toward the next one
+            Location on = new Location(world, 1.02, FLOOR, 0.66); // vanilla pushing it on toward the next one
             for (int i = 1; i < GolemCauldrons.PINNED_MOVES; i++) {
                 EntityMoveEvent event = new EntityMoveEvent(golem, golem.getLocation(), on);
                 server.getPluginManager().callEvent(event);
@@ -337,7 +337,7 @@ class CauldronGuardPaperTest extends PaperTest {
             CopperGolem golem = golem(0, 0);
             Location pinned = new Location(world, 0.98, FLOOR, 0.66);
             golem.teleport(pinned);
-            Location on = new Location(world, 1.02, FLOOR, 0.67);
+            Location on = new Location(world, 1.02, FLOOR, 0.66);
             for (int i = 0; i < GolemCauldrons.PINNED_MOVES * 2; i++) {
                 server.getPluginManager().callEvent(new EntityMoveEvent(golem, golem.getLocation(), on));
                 now[0] += GolemCauldrons.PINNED_GAP_MILLIS + 1; // each long after the last: it got going in between
@@ -376,5 +376,67 @@ class CauldronGuardPaperTest extends PaperTest {
         assertEquals(null, GolemCauldrons.endsOn(new Location(world, 1.5, FLOOR, 0.5)), "beside it");
         world.getBlockAt(0, FLOOR, 0).setType(Material.STONE);
         assertEquals(null, GolemCauldrons.endsOn(new Location(world, 0.5, FLOOR + 1, 0.5)), "on a block over it");
+    }
+
+    // ---- nudged toward a cauldron while walking along its edge (seen on a survival server)
+
+    private EntityMoveEvent move(CopperGolem golem, double x, double z) {
+        EntityMoveEvent event = new EntityMoveEvent(golem, golem.getLocation(), new Location(world, x, FLOOR, z));
+        server.getPluginManager().callEvent(event);
+        return event;
+    }
+
+    @Test
+    void aNudgeTowardACauldronKeepsTheStepAlongItsEdge() {
+        sunken(0, Material.LAVA_CAULDRON);
+        CopperGolem golem = golem(0, 1);
+        golem.teleport(new Location(world, 0.40, FLOOR, 1.01));
+        EntityMoveEvent event = move(golem, 0.50, 0.97);
+        assertFalse(event.isCancelled(), "the step along the edge stands");
+        assertEquals(0.50, event.getTo().getX(), 1e-9);
+        assertEquals(1.01, event.getTo().getZ(), 1e-9, "the part over the cauldron is undone");
+        assertTrue(move(golem, 0.40, 0.97).isCancelled(), "straight at it: nothing is left of the move");
+    }
+
+    @Test
+    void noStepAlongTheEdgeIntoAWallOrAnotherCauldron() {
+        sunken(0, Material.LAVA_CAULDRON);
+        CopperGolem golem = golem(0, 1);
+        golem.teleport(new Location(world, 0.40, FLOOR, 1.01));
+        GolemCauldrons.fits = (g, at) -> false;
+        assertTrue(move(golem, 0.50, 0.97).isCancelled(), "no room there");
+        GolemCauldrons.fits = (g, at) -> true;
+        sunken(1, Material.LAVA_CAULDRON);
+        world.getBlockAt(1, FLOOR - 1, 1).setType(Material.LAVA_CAULDRON);
+        golem.teleport(new Location(world, 0.99, FLOOR, 1.01));
+        assertTrue(move(golem, 1.03, 0.97).isCancelled(), "over the next cauldron");
+    }
+
+    @Test
+    void pinnedAgainWhereItWasSetDownItGoesElsewhere() {
+        long[] now = {1_000_000};
+        GolemCauldrons.clock = () -> now[0];
+        try {
+            sunken(0, Material.LAVA_CAULDRON);
+            CopperGolem golem = golem(0, 1);
+            Block spot = world.getBlockAt(0, FLOOR, 1);
+            for (int round = 0; round < 2; round++) {
+                golem.teleport(new Location(world, 0.5, FLOOR, 1.01));
+                for (int i = 0; i < GolemCauldrons.PINNED_MOVES; i++) {
+                    move(golem, 0.5, 0.97);
+                    now[0] += 50;
+                }
+                server.getScheduler().performOneTick();
+                if (round == 0) {
+                    assertEquals(spot, golem.getLocation().getBlock(), "first back to the middle of its block");
+                }
+            }
+            Block feet = golem.getLocation().getBlock();
+            assertFalse(spot.equals(feet), "then off it: " + golem.getLocation());
+            assertFalse(GolemCauldrons.onOrIn(feet));
+            assertTrue(GolemTraffic.canStandIn(feet));
+        } finally {
+            GolemCauldrons.clock = System::currentTimeMillis;
+        }
     }
 }
