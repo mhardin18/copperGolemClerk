@@ -43,7 +43,6 @@ final class GolemStats implements Listener {
     static final String UNCLAIMED = "unclaimed";
     private static final long HOUR = 3_600_000L;
     private static final int KEEP_HOURS = 8 * 24;
-    private static final long DEDUPE_MILLIS = 10_000;
     private static final long FULL_WINDOW_MILLIS = 24 * HOUR;
 
     /** Counts for one owner. */
@@ -52,7 +51,7 @@ final class GolemStats implements Listener {
         long total;
     }
 
-    private record Last(Location chest, long millis) {
+    private record Last(Location chest, Material type) {
     }
 
     private final CopperGolemClerk plugin;
@@ -62,6 +61,7 @@ final class GolemStats implements Listener {
     private final Map<UUID, Long> leftAt = new HashMap<>();
     /** Running totals when a player left: [their claims' total, the whole server's total]. */
     private final Map<UUID, long[]> totalsAtLeave = new HashMap<>();
+    /** Each golem's last counted delivery, until it has a new load (newLoad). */
     private final Map<UUID, Last> lastDelivery = new HashMap<>();
     /** Full-chest alerts by owner: alert key -> when. */
     private final Map<String, Map<String, Long>> fullChests = new HashMap<>();
@@ -76,29 +76,36 @@ final class GolemStats implements Listener {
     // ---- counting
 
     /**
-     * A golem put items into a chest. Paper asks about a delivery twice (on arrival and a few
-     * seconds later), so a second report for the same golem and chest within 10 seconds is ignored.
+     * A golem put items into a chest. Paper asks about a delivery twice (on arrival, and when the
+     * items go in), so a second report for the same golem, chest and item is ignored until the
+     * golem has a new load. Time can't tell them apart: they are 3 seconds apart for a golem near
+     * a player, up to a minute for one Paper has paused, and a quick golem is back at the same
+     * chest with its next load within 10 seconds.
      */
     void delivered(Entity golem, Location chest, Material type, int amount, boolean mayRepeat) {
         if (amount <= 0 || chest == null) {
             return;
         }
-        long now = System.currentTimeMillis();
         if (mayRepeat) {
             Last last = lastDelivery.get(golem.getUniqueId());
-            if (last != null && now - last.millis() < DEDUPE_MILLIS && last.chest().getWorld().equals(chest.getWorld())
+            if (last != null && last.type() == type && last.chest().getWorld().equals(chest.getWorld())
                     && last.chest().getBlockX() == chest.getBlockX() && last.chest().getBlockY() == chest.getBlockY()
                     && last.chest().getBlockZ() == chest.getBlockZ()) {
                 return;
             }
         }
-        lastDelivery.put(golem.getUniqueId(), new Last(chest.clone(), now));
+        lastDelivery.put(golem.getUniqueId(), new Last(chest.clone(), type));
         String owner = ownerKey(chest);
         Counts counts = owners.computeIfAbsent(owner, k -> new Counts());
-        counts.hourly.merge(now / HOUR, amount, Integer::sum);
+        counts.hourly.merge(System.currentTimeMillis() / HOUR, amount, Integer::sum);
         counts.total += amount;
         items.merge(type, (long) amount, Long::sum);
         dirty = true;
+    }
+
+    /** This golem's hand is empty, or it was just handed something: its next delivery is a new one. */
+    void newLoad(UUID golem) {
+        lastDelivery.remove(golem);
     }
 
     /** A full-chest alert was sent about a chest in this owner's claim (null: unclaimed). */
@@ -378,11 +385,11 @@ final class GolemStats implements Listener {
     /** Write stats.yml if anything changed (old hourly buckets are dropped). */
     void save() {
         // Neither map is saved, but both grow with every golem and every chest alerted about:
-        // drop what can no longer matter. A delivery is only compared with the golem's last one
-        // within DEDUPE_MILLIS, and a full-chest alert only counts for FULL_WINDOW_MILLIS
+        // drop what can no longer matter. A golem's last delivery goes with the golem (one in an
+        // unloaded chunk may count a delivery cut off there again), and a full-chest alert only counts for FULL_WINDOW_MILLIS
         // (fullFor). An owner's empty map is kept: its key says the owner has had alerts (onJoin).
         long now = System.currentTimeMillis();
-        lastDelivery.values().removeIf(last -> now - last.millis() >= DEDUPE_MILLIS);
+        lastDelivery.keySet().removeIf(id -> plugin.getServer().getEntity(id) == null);
         fullChests.values().forEach(keys -> keys.values().removeIf(t -> t < now - FULL_WINDOW_MILLIS));
         if (!dirty) {
             return;
