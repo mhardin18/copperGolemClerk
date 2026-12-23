@@ -564,6 +564,45 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void theSkipAfterTheLastTryDoesNotRunOutWhileTheGolemIsPaused() throws Exception {
+        long[] now = {System.currentTimeMillis()};
+        ReachDelivery.clock = () -> now[0];
+        try {
+            assertNull(setting("deliver-reach", "4"));
+            Block c = highChest(3, 0, "[dirt]");
+            PathGolem g = pg(0, 0);
+            UUID id = g.getUniqueId();
+            carry(g, Material.DIRT, 3);
+            for (int t = 1; t <= ReachDelivery.MAX_TRIES; t++) {
+                assertTrue(reach().start(g, halves(c), Material.DIRT), "try " + t);
+                stall(g);
+                reach().tick();
+                if (t < ReachDelivery.MAX_TRIES) {
+                    now[0] += ReachDelivery.RETRY_AFTER_MILLIS + 1;
+                    g.ticking = false; // the short wait between tries isn't stretched
+                    reach().tick();
+                    g.ticking = true;
+                    assertFalse(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "free to try again");
+                }
+            }
+            g.ticking = false;
+            for (int i = 0; i < 300; i++) { // 5 minutes paused
+                now[0] += 1000;
+                reach().tick();
+            }
+            g.ticking = true;
+            assertTrue(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "still skipped: it had no time to look elsewhere");
+            for (int i = 0; i < 61; i++) {
+                now[0] += 1000;
+                reach().tick();
+            }
+            assertFalse(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "a minute of running later, free to try again");
+        } finally {
+            ReachDelivery.clock = System::currentTimeMillis;
+        }
+    }
+
+    @Test
     void theHoldEndsIfNoTryFollows() throws Exception {
         long[] now = {System.currentTimeMillis()};
         ReachDelivery.clock = () -> now[0];
