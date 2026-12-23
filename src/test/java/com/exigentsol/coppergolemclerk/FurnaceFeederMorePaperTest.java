@@ -799,6 +799,54 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         assertEquals(0, count(inv(overflow), Material.COAL));
     }
 
+    /** No path to any spot within 2 blocks of this one: it's walled off. */
+    private void walledOff(Block block) {
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - block.getX()) <= 2 && Math.abs(l.getBlockZ() - block.getZ()) <= 2;
+    }
+
+    @Test
+    void fuelComesFromAnotherFuelChestWhenTheNearestIsWalledOff() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        Block other = chest(-9, -9, item(Material.COAL, 30));
+        sign(other, "[Fuel]");
+        needFuel();
+        walledOff(fuel);
+        feeder.findUpkeep(golem);
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        step();
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertEquals(26, count(inv(other), Material.COAL));
+    }
+
+    @Test
+    void aFuelChestTheGolemCannotGetToDoesNotHoldUpOtherFurnaceWork() {
+        inv(fuel).addItem(item(Material.COAL, 30));
+        fi(furnace).setSmelting(item(Material.RAW_IRON, 1));
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertNull(kind());
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.SUPPLY_TAKE, kind(), "not the same [Fuel] chest again and again");
+    }
+
+    @Test
+    void fuelIsStoredInAnotherFuelChestWhenTheNearestIsWalledOff() {
+        at(8, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        Block other = chest(-9, -9);
+        sign(other, "[Fuel]");
+        walledOff(fuel);
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 3));
+        assertTrue(feeder.offer(golem, hand()), "not left to vanilla to sort into [Overflow]");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(3, count(inv(other), Material.BUCKET));
+    }
+
     /** Hold coal bound for [Fuel], with the walk there just timed out. */
     private void storeWalkTimedOut() {
         inv(supply).clear();

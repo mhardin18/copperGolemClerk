@@ -485,7 +485,7 @@ final class FurnaceFeeder {
             // isn't fetched from again for homeless-retry-minutes.
             case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now)
                     || storeToWait(golem, held, now);
-            case WAIT_IN_FUEL -> start(golem, Kind.FUEL_STORE, fuelStore(golem, held), null, Material.BUCKET, null, now);
+            case WAIT_IN_FUEL -> startStore(golem, held, now);
             default -> false; // sorted like anything else
         };
     }
@@ -567,13 +567,9 @@ final class FurnaceFeeder {
                 continue;
             }
             ItemStack held = golem.getEquipment().getItemInMainHand();
-            Block store = fuelStore(golem, held, now); // another one, if there is
-            if (store == null) {
-                store = fuelStore(golem, held);
-            }
-            if (store == null) {
+            if (fuelStore(golem, held) == null) {
                 storing.remove(id); // no room in any: sorted like anything else
-            } else if (!start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now)) {
+            } else if (!startStore(golem, held, now)) {
                 storeFailed(golem, null, held.getType(), now);
             }
         }
@@ -772,9 +768,12 @@ final class FurnaceFeeder {
                 continue; // burning a fuel lower on the list: let it run out, then switch
             }
             HomeFinder.Pos pos = HomeFinder.Pos.of(furnace.getBlock());
-            if (fuelNeeded(furnace, pick.type()) > 0 && !takenByOther(id, pos, Kind.FUEL_TAKE, Kind.FUEL_PUT)
-                    && start(golem, Kind.FUEL_TAKE, pick.source(), pos, pick.type(), null, now)) {
-                return;
+            if (fuelNeeded(furnace, pick.type()) > 0
+                    && !takenByOther(id, pos, Kind.FUEL_TAKE, Kind.FUEL_PUT)) {
+                if (start(golem, Kind.FUEL_TAKE, pick.source(), pos, pick.type(), null, now)) {
+                    return;
+                }
+                sources = null; // no way to that [Fuel] container: look again without it
             }
         }
         // 4. Items to cook from a [Furnace Supply], for furnaces running low.
@@ -1013,10 +1012,15 @@ final class FurnaceFeeder {
         return total;
     }
 
-    /** The nearest container in range with a [Fuel] sign holding this fuel (not locked or [No Golems]). */
+    /**
+     * The nearest container in range with a [Fuel] sign holding this fuel (not locked or [No Golems]),
+     * passing over ones this golem just failed to reach. Without that, one walled-off or crowded
+     * [Fuel] chest kept golems from a farther one, and from the furnace work after fuel.
+     */
     private Block fuelSource(CopperGolem golem, Location at, boolean riding, Material type) {
         for (BlockState state : HomeFinder.containersInRange(at, riding, t -> !isFurnace(t) && !HopperLines.isHopper(t))) {
-            if (!(state instanceof Container container) || HomeFinder.isLocked(state)) {
+            if (!(state instanceof Container container) || HomeFinder.isLocked(state) || (golem != null
+                    && gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(state.getBlock()), System.currentTimeMillis()))) {
                 continue;
             }
             Inventory inventory = container.getInventory();
@@ -1057,6 +1061,23 @@ final class FurnaceFeeder {
             }
         }
         return null;
+    }
+
+    /**
+     * Send the golem to the nearest [Fuel] container it can get to with what it holds. One it just
+     * failed to reach is only tried when there's no other. False if there's none, or no way to any.
+     */
+    private boolean startStore(CopperGolem golem, ItemStack held, long now) {
+        for (Block store = fuelStore(golem, held, now); store != null; store = fuelStore(golem, held, now)) {
+            if (start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now)) {
+                return true;
+            }
+            if (!gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(store), now)) {
+                return false; // can't happen (start notes it), but never loop on the same one
+            }
+        }
+        Block any = fuelStore(golem, held);
+        return any != null && start(golem, Kind.FUEL_STORE, any, null, held.getType(), null, now);
     }
 
     /**
@@ -1171,10 +1192,8 @@ final class FurnaceFeeder {
                           List<HomeFinder.Pos> stops, long now) {
         Reach.Spot spot = spotFor(golem, walkTo);
         if (spot == null) {
-            if (kind != Kind.FUEL_TAKE) {
-                noPath(golem, walkTo, now);
-            }
-            return false; // try another source or furnace next time
+            noPath(golem, walkTo, now);
+            return false; // the caller tries another, or the next check does
         }
         jobs.put(golem.getUniqueId(), new Job(kind, golem.getWorld().getUID(), HomeFinder.Pos.of(walkTo), furnace, type,
                 spot.target(), now, stops, new WalkClock(spot.target(), now)));
@@ -1462,11 +1481,10 @@ final class FurnaceFeeder {
      * sorted into a [Fuel] container, so without this it would end up in [Overflow].
      */
     private boolean returnFuel(CopperGolem golem, ItemStack held, long now) {
-        Block store = fuelStore(golem, held);
-        if (store == null) {
+        if (fuelStore(golem, held) == null) {
             return false;
         }
-        if (start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now)) {
+        if (startStore(golem, held, now)) {
             return true;
         }
         storeFailed(golem, null, held.getType(), now); // no way there right now (the golem is mid-step, say)
@@ -1628,7 +1646,7 @@ final class FurnaceFeeder {
         Block drip = dripCauldron(golem);
         Block store = drip == null ? null : fuelStore(golem, bucket);
         if (bucketPlan(false, drip != null && claimAllows(golem, drip), store != null) == BucketPlan.STORE) {
-            return start(golem, Kind.FUEL_STORE, store, null, Material.BUCKET, null, now);
+            return startStore(golem, bucket, now);
         }
         return false; // sorted like anything else
     }

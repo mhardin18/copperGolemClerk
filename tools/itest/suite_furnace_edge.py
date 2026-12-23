@@ -312,3 +312,19 @@ def _(c):
                  "the 12 cooked chicken are still in the input slot"),
                 no_errors(c)]
     return check
+
+
+@scenario("furnace-edge-nearest-fuel-walled-off", "furnace-edge", 180, "Two [Fuel] chests with coal, the nearer one walled in with glass: a golem brings the furnace coal from the farther one, and keeps up the other furnace work (raw iron from [Furnace Supply]).")
+def _(c):
+    furnace(c, "furnace", 12, 4, input=("raw_iron", 1), label="[raw iron]")
+    supply(c, dx=16, dz=4)
+    c.chest("near", 6, 10, [("coal", 16)])
+    c.sign(6, 10, "[Fuel]")
+    for dx, dz in ((5, 10), (7, 10), (6, 9), (5, 11), (7, 11), (6, 12)):
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
+    c.chest("far", 4, 18, [("coal", 16)])
+    c.sign(4, 18, "[Fuel]")
+    c.golem(8, 8)
+    return lambda: [expect(c, "near", "coal", 16), (c.count("far", "coal") < 16, f"far has {c.count('far', 'coal')} coal (want under 16)"),
+                    (c.count("supply", "raw_iron") == 0, f"supply has {c.count('supply', 'raw_iron')} raw iron (want 0)"), no_errors(c)]
