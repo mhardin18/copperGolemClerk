@@ -329,6 +329,7 @@ def _(c):
             c.block(dx, 9, "glass", dy=dy)
             c.block(dx, 11, "glass", dy=dy)
     x, y, z = c.abs(13, 10)
+    c.cleanup.append(f"kill {c.selector('shulker')}")
     c.run(f"summon shulker {x + 0.5} {y} {z + 0.5} {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}}")
     c.golem(8, 8)
     opened = Trigger()
