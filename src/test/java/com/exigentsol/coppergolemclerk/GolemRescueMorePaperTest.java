@@ -810,6 +810,21 @@ class GolemRescueMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aGolemPausedOnItsWayHomeDoesNotGiveUp() {
+        PlayerMock admin = admin();
+        copperChest(70, 0);
+        long now = System.currentTimeMillis();
+        ScriptGolem g = walker(-30, new GolemRescue.Home("world", 70, FLOOR, 0), now - 40_000, 100, now - 21_000);
+        g.ticking = false;
+        rescue.tick();
+        assertTrue(rescue.isRescuing(g.getUniqueId()));
+        assertEquals("", heard(admin), "it isn't stuck: no alert");
+        g.ticking = true;
+        rescue.tick();
+        assertTrue(rescue.isRescuing(g.getUniqueId()), "awake again, with its 20 seconds ahead of it");
+    }
+
+    @Test
     void aWalkWhoseHomeStopsBeingAWorkPlaceEndsAndTheHomeIsForgotten() {
         PlayerMock admin = admin();
         Block home = copperChest(70, 0);

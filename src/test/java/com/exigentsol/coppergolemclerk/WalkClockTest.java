@@ -76,4 +76,25 @@ class WalkClockTest {
         assertTrue(clock.expired(left, NO_PATH, true, 82_000));
         assertTrue(clock.reason(82_000).startsWith("still not there"));
     }
+
+    @Test
+    void pausedTimeDoesNotUseUpTheCeilingButCannotLastForever() {
+        WalkClock clock = clock();
+        assertFalse(clock.expired(20, NO_PATH, true, 0));
+        long most = 81_200 + WalkClock.PAUSED_MILLIS;
+        for (long t = 1000; t <= most; t += 1000) {
+            assertFalse(clock.expired(20, NO_PATH, false, t), "at " + t);
+        }
+        assertTrue(clock.expired(20, NO_PATH, false, most + 1000), "what it was sent for is free for others again");
+    }
+
+    @Test
+    void aGolemIsAwakeUpToTheTickPaperNoted() {
+        assertTrue(Awake.awake(5000, 5000, false, 9999), "a player is near: noted afresh every tick");
+        assertTrue(Awake.awake(4999, 5000, false, 9999), "noted last tick, before this one's turn");
+        assertTrue(Awake.awake(5100, 5000, false, 9999), "awake for a while yet");
+        assertFalse(Awake.awake(4990, 5000, false, 9999));
+        assertTrue(Awake.awake(0, 5000, true, 9999), "a world whose activation range is off");
+        assertTrue(Awake.awake(0, 5000, false, 100), "just spawned");
+    }
 }

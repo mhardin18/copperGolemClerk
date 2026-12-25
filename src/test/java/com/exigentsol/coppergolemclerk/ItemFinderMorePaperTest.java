@@ -141,16 +141,34 @@ class ItemFinderMorePaperTest extends PaperTest {
     }
 
     @Test
-    void aLockedContainerIsNeverShownToAPlayerEvenInTheirOwnClaim() {
+    void aLockedContainerIsShownInTheirOwnClaimOnly() {
         GriefPrevention gp = gp();
         PlayerMock p = searcher();
         gp.dataStore.claims = l -> new Claim(p.getUniqueId());
-        Block locked = chest(3, 0, item(Material.DIAMOND, 2));
-        org.bukkit.block.Chest state = (org.bukkit.block.Chest) locked.getState();
-        lock(state);
+        Block locked = chest(3, 0);
+        lock(locked.getState()); // before filling it: the test server's lock writes the snapshot back, empty or not
+        inv(locked).addItem(item(Material.DIAMOND, 2));
         chest(6, 0, item(Material.DIAMOND, 5));
         plugin.findItems(p, "diamond", p.getLocation());
-        assertTrue(said(p).getFirst().startsWith("5 diamond in 1 container"));
+        List<String> lines = said(p);
+        assertTrue(lines.getFirst().startsWith("7 diamond in 2 containers"), lines.toString());
+    }
+
+    @Test
+    void aLockedContainerIsHiddenUntilTheyOpenItWithItsKey() {
+        setting("find-outside-own-claims", "true");
+        PlayerMock p = searcher();
+        Block locked = chest(3, 0);
+        lock(locked.getState()); // before filling it: the test server's lock writes the snapshot back, empty or not
+        inv(locked).addItem(item(Material.DIAMOND, 2));
+        chest(6, 0, item(Material.DIAMOND, 5));
+        plugin.findItems(p, "diamond", p.getLocation());
+        assertTrue(said(p).getFirst().startsWith("5 diamond in 1 container"), "locked: hidden");
+        var view = p.openInventory(((org.bukkit.block.Chest) locked.getState()).getInventory());
+        server.getPluginManager().callEvent(new org.bukkit.event.inventory.InventoryOpenEvent(view));
+        plugin.findItems(p, "diamond", p.getLocation());
+        List<String> after = said(p);
+        assertTrue(after.getFirst().startsWith("7 diamond in 2 containers"), "opened with its key: " + after);
     }
 
     @Test

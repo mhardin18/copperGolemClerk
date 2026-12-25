@@ -118,7 +118,7 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
-    void repeatReportsAreDedupedOnlyWhenAllowedForTheSameChestWithinTenSeconds() {
+    void repeatReportsAreDedupedOnlyWhenAllowedForTheSameChestAndLoad() {
         GolemStats stats = new GolemStats(plugin);
         stats.delivered(golem, chest, Material.DIRT, 3, true);
         stats.delivered(golem, chest, Material.DIRT, 3, true); // duplicate
@@ -128,6 +128,54 @@ class GolemStatsMorePaperTest extends PaperTest {
         stats.delivered(golem, new Location(world, 4, FLOOR + 1, 6), Material.DIRT, 3, true); // other x
         stats.delivered(world.spawn(new Location(world, 1.5, FLOOR, 1.5), org.bukkit.entity.Zombie.class), chest, Material.DIRT, 3, true); // other golem
         assertTrue(report(stats).contains("all time 18"), report(stats));
+    }
+
+    @Test
+    void aSortIntoAChestWithRoomForSomeCountsOnlyWhatFits() {
+        // Vanilla puts in what fits and the golem keeps the rest: counting the whole stack here
+        // and the rest again where it ends up counted those items twice.
+        ScriptGolem g = new ScriptGolem(server);
+        g.setLocation(new Location(world, 0.5, FLOOR, 0.5));
+        server.registerEntity(g);
+        g.getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4));
+        org.bukkit.inventory.ItemStack[] nearlyFull = new org.bukkit.inventory.ItemStack[27];
+        java.util.Arrays.fill(nearlyFull, new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 64));
+        nearlyFull[26] = new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 62); // room for 2
+        org.bukkit.inventory.ItemStack[] full = nearlyFull.clone();
+        full[26] = new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 64);
+        sortInto(g, chest(10, 0, nearlyFull));
+        sortInto(g, chest(10, 5, full)); // no room at all: nothing counted
+        assertTrue(report(plugin.stats()).contains("all time 2"), report(plugin.stats()));
+    }
+
+    private void sortInto(ScriptGolem g, org.bukkit.block.Block dest) {
+        server.getPluginManager().callEvent(new io.papermc.paper.event.entity.ItemTransportingEntitySortEvent(
+                g, new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4),
+                ((org.bukkit.block.Container) dest.getState()).getInventory()));
+    }
+
+    @Test
+    void aNewLoadCountsHoweverSoonAndAPausedDeliveryOnceHoweverLate() {
+        // On a survival server, Paper paused golems halfway through putting items away (no player
+        // near): the second report came up to a minute after the first and was counted again.
+        ScriptGolem g = new ScriptGolem(server);
+        g.setLocation(new Location(world, 0.5, FLOOR, 0.5));
+        server.registerEntity(g);
+        g.getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4));
+        org.bukkit.block.Block logs = chest(10, 0, new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 1));
+        sortInto(g, logs);
+        plugin.stats().save(); // the 5-minute save used to drop what the repeat is compared with
+        sortInto(g, logs);
+        assertTrue(report(plugin.stats()).contains("all time 4"), report(plugin.stats()));
+        g.getEquipment().setItemInMainHand(org.bukkit.inventory.ItemStack.empty());
+        server.getPluginManager().callEvent(new io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent(
+                g, chest(0, 5)));
+        g.getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.BIRCH_LOG, 4));
+        sortInto(g, logs); // the next load, straight away
+        assertTrue(report(plugin.stats()).contains("all time 8"), report(plugin.stats()));
+        plugin.sortListener().homes().startSearch(g, Material.BIRCH_LOG, chest(0, 8)); // handed one by the plugin
+        sortInto(g, logs);
+        assertTrue(report(plugin.stats()).contains("all time 12"), report(plugin.stats()));
     }
 
     @Test
@@ -379,7 +427,7 @@ class GolemStatsMorePaperTest extends PaperTest {
     }
 
     @Test
-    void savingForgetsDedupeEntriesAndFullChestAlertsTooOldToMatter() throws Exception {
+    void savingForgetsGoneGolemsAndFullChestAlertsTooOldToMatter() throws Exception {
         GolemStats stats = new GolemStats(plugin);
         org.bukkit.entity.Entity other = world.spawn(new Location(world, 2.5, FLOOR, 0.5), org.bukkit.entity.Zombie.class);
         stats.delivered(golem, chest, Material.DIRT, 1, true);
@@ -388,10 +436,7 @@ class GolemStatsMorePaperTest extends PaperTest {
         f.setAccessible(true);
         @SuppressWarnings("unchecked")
         Map<UUID, Object> last = (Map<UUID, Object>) f.get(stats);
-        var make = Class.forName(GolemStats.class.getName() + "$Last").getDeclaredConstructor(Location.class, long.class);
-        make.setAccessible(true);
-        // Only used to ignore Paper's second report of a delivery, within 10 seconds.
-        last.put(other.getUniqueId(), make.newInstance(chest, System.currentTimeMillis() - 11_000));
+        other.remove(); // only used to ignore Paper's second report of a delivery: gone with the golem
         stats.noteFull(null, "full:old");
         stats.noteFull(null, "full:new");
         // Only counted in join summaries for the last 24 hours.

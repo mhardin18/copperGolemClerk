@@ -85,6 +85,24 @@ class OverflowFetcherMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aPausedGolemIsNotSentUntilItWakesAndKeepsNothingFromOthers() throws ReflectiveOperationException {
+        overflow(3, 0, item(Material.OAK_LOG, 40));
+        home(-3, 0, "[logs]");
+        PathGolem asleep = pg(1, 0);
+        asleep.ticking = false;
+        check();
+        assertFalse(fetcher().isFetching(asleep.getUniqueId()));
+        PathGolem awake = pg(0, 0);
+        check();
+        assertTrue(fetcher().isFetching(awake.getUniqueId()), "the awake one gets it");
+        fetching().clear();
+        awake.remove();
+        asleep.ticking = true;
+        check();
+        assertTrue(fetcher().isFetching(asleep.getUniqueId()), "sent as soon as it wakes: it was still due");
+    }
+
+    @Test
     void idleGolemFetchesAndTakesCarryAmount() {
         debugLog();
         Block of = overflow(3, 0, item(Material.OAK_LOG, 40));
@@ -702,6 +720,63 @@ class OverflowFetcherMorePaperTest extends PaperTest {
         PathGolem g = pg(0, 0);
         check();
         assertFalse(fetcher().isFetching(g.getUniqueId()), "sorting by vanilla comes before overflow fetching");
+    }
+
+    /** No path to any spot within 2 blocks of this one: it's walled off. */
+    private static java.util.function.Predicate<Location> notNear(Block b) {
+        return l -> Math.abs(l.getBlockX() - b.getX()) > 2 || Math.abs(l.getBlockZ() - b.getZ()) > 2;
+    }
+
+    @Test
+    void aCopperChestWalledOffDoesNotKeepGolemsFromOverflow() {
+        Block copper = copperChest(6, 0, item(Material.DIRT, 20));
+        overflow(0, 5, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        g.reachable = notNear(copper);
+        check();
+        assertEquals(Material.OAK_LOG, fetcher().fetchingType(g.getUniqueId()));
+    }
+
+    @Test
+    void aCopperChestGolemsCannotOpenDoesNotKeepThemFromOverflow() {
+        copperChest(6, 0, item(Material.DIRT, 20)).getRelative(0, 1, 0).setType(Material.STONE);
+        overflow(0, 5, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        check();
+        assertEquals(Material.OAK_LOG, fetcher().fetchingType(g.getUniqueId()));
+    }
+
+    @Test
+    void aHighCopperChestWithNoWayToItLeavesTheNextOneAndOverflow() {
+        assertNull(setting("take-reach", "4"));
+        Block high = highCopper(6, 0, FLOOR + 3, item(Material.DIRT, 20));
+        overflow(0, 5, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        g.reachable = notNear(high);
+        check();
+        assertEquals(Material.OAK_LOG, fetcher().fetchingType(g.getUniqueId()), "[Overflow] gets its turn");
+
+        highCopper(-8, -8, FLOOR + 3, item(Material.GRANITE, 20));
+        PathGolem h = pg(0, 0);
+        h.reachable = notNear(high);
+        check();
+        assertEquals(Material.GRANITE, fetcher().fetchingType(h.getUniqueId()), "the other high copper chest");
+    }
+
+    @Test
+    void aGolemInTheAirIsNotTakenToHaveNoWay() {
+        copperChest(6, 0, item(Material.DIRT, 20));
+        overflow(0, 5, item(Material.OAK_LOG, 4));
+        home(-3, 0, "[logs]");
+        PathGolem g = pg(0, 0);
+        g.onGround = false;
+        java.util.function.Predicate<Location> none = l -> false;
+        g.reachable = none;
+        check();
+        assertFalse(fetcher().isFetching(g.getUniqueId()), "sorting still comes first");
     }
 
     @Test

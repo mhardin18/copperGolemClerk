@@ -2,8 +2,6 @@ package com.exigentsol.coppergolemclerk;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -160,7 +158,7 @@ final class ConfigCommand {
 
     private void write(File file, String text) {
         try {
-            Files.writeString(file.toPath(), text, StandardCharsets.UTF_8); // in place: owner and permissions stay
+            DataFiles.writeKeepingOwner(file, text, plugin.getLogger()); // never cut short; owner kept where it can be
         } catch (IOException e) {
             throw new IllegalArgumentException("config.yml couldn't be written (" + e.getMessage() + ").");
         }
@@ -219,8 +217,23 @@ final class ConfigCommand {
         // YAML would read some of these as something else: #... as a comment (so no value at all),
         // *... as an alias, - and : as syntax, yes/no/on/off as true/false. Quoted, they stay text.
         boolean special = "#*-:".indexOf(s.charAt(0)) >= 0 || s.endsWith(":")
-                || s.matches("(?i)true|false|yes|no|on|off|y|n|~");
+                || s.matches("(?i)true|false|yes|no|on|off|y|n|~") || !readsBackAsText(s);
         return special ? "'" + s + "'" : s; // WORD allows no quote marks, so none to escape
+    }
+
+    /**
+     * True if YAML reads this, written bare, back as the same text. Not so for what it takes as a
+     * number or a date: a world named 007 came back as 7, 0x1f as 31, 1_000 as 1000, 1:30 as 90,
+     * and 2026-12-20 as a date, which disabled-worlds then dropped without a word.
+     */
+    private static boolean readsBackAsText(String s) {
+        YamlConfiguration y = new YamlConfiguration();
+        try {
+            y.loadFromString("v: " + s + "\n");
+        } catch (InvalidConfigurationException | RuntimeException e) {
+            return false; // "._" is resolved as a float and then fails to parse: a NumberFormatException
+        }
+        return s.equals(y.get("v"));
     }
 
     /** A default as YAML text. */

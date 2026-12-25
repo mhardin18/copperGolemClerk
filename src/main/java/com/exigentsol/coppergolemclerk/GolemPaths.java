@@ -30,7 +30,7 @@ import org.bukkit.event.Listener;
 final class GolemPaths implements Listener {
 
     private static final float NEVER = -1f;
-    private static final float VANILLA = 0f; // PathType.TRAPDOOR and ON_TOP_OF_TRAPDOOR default
+    private static final float VANILLA = 0f; // the trapdoor path types' default (TRAPDOOR_TYPES)
 
     /** The golem's own minimum path length (CopperGolem sets requiredPathLength 48). */
     private static final double GOLEM_PATH_LENGTH = 48;
@@ -88,8 +88,8 @@ final class GolemPaths implements Listener {
             Class<?> pathType = Class.forName("net.minecraft.world.level.pathfinder.PathType", true,
                     handle.getClass().getClassLoader());
             Method set = handle.getClass().getMethod("setPathfindingMalus", pathType, float.class);
-            for (String type : new String[] {"TRAPDOOR", "ON_TOP_OF_TRAPDOOR"}) {
-                set.invoke(handle, enumValue(pathType, type), cost);
+            for (String[] names : TRAPDOOR_TYPES) {
+                set.invoke(handle, enumValue(pathType, names), cost);
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             failed = true;
@@ -116,8 +116,22 @@ final class GolemPaths implements Listener {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object enumValue(Class<?> type, String name) {
-        return Enum.valueOf((Class) type, name);
+    /**
+     * The trapdoor path types, by each version's names: 26.3 calls them TRAPDOOR and
+     * ON_TOP_OF_TRAPDOOR; 26.4 renamed them DROP_DOWN and ON_TOP_OF_DROP_DOWN (a trapdoor, and
+     * now any block a mob would drop through).
+     */
+    static final String[][] TRAPDOOR_TYPES = {{"TRAPDOOR", "DROP_DOWN"}, {"ON_TOP_OF_TRAPDOOR", "ON_TOP_OF_DROP_DOWN"}};
+
+    /** The first of these names the enum has; IllegalArgumentException if it has none. */
+    static Object enumValue(Class<?> type, String... names) {
+        for (Object constant : type.getEnumConstants()) {
+            for (String name : names) {
+                if (((Enum<?>) constant).name().equals(name)) {
+                    return constant;
+                }
+            }
+        }
+        throw new IllegalArgumentException(type.getName() + " has none of " + String.join(", ", names));
     }
 }

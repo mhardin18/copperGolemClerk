@@ -18,10 +18,13 @@ final class WalkGolem extends CopperGolemMock {
     final List<Location> moves = new ArrayList<>();
     int stops;
     boolean reachable = true;
+    /** Spots findPath finds no path to even while reachable (a path missed for a moment, say). */
+    java.util.function.Predicate<Location> noPathTo = l -> false;
     private State state = State.IDLE;
 
     WalkGolem(ServerMock server) {
         super(server, UUID.randomUUID());
+        setOnGround(true); // standing, as a golem mostly is (MockBukkit starts entities in the air)
     }
 
     Location lastMove() {
@@ -61,7 +64,9 @@ final class WalkGolem extends CopperGolemMock {
                             return reachable;
                         }
                         case "findPath" -> {
-                            return reachable ? path() : null;
+                            // Like vanilla's ground navigation: no path at all for a golem in the air.
+                            boolean canPlan = isOnGround() || isInsideVehicle();
+                            return canPlan && reachable && !(args[0] instanceof Location l && noPathTo.test(l)) ? path() : null;
                         }
                         default -> { }
                     }

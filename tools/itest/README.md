@@ -16,8 +16,8 @@ anything that changes how tests are run, chosen or reported (`run.py`, `run-test
 ```
 python3 -I tools/itest/run.py smoke               # quick sanity check, ~3 min
 python3 -I tools/itest/run.py --changed --parallel-only   # smoke + what this branch touches, ~15-35 min
-python3 -I tools/itest/run.py --changed           # the same with the one-at-a-time scenarios, up to ~1.5 h
-python3 -I tools/itest/run.py                     # everything except manual scenarios (~1.5 h)
+python3 -I tools/itest/run.py --changed           # the same with the one-at-a-time scenarios, up to ~2 h 10 min
+python3 -I tools/itest/run.py                     # everything except manual scenarios (~2 h 10 min)
 python3 -I tools/itest/run.py core world          # suites or scenario names (substring match)
 python3 -I tools/itest/run.py server-restart      # manual: asks you to restart the server
 python3 -I tools/itest/run.py soak                # manual: ~10-minute soak test (soak-hopper-stream)
@@ -36,15 +36,15 @@ python3 -I tools/itest/run.py --keep              # leave the arenas up to inspe
 2. Deploys it to pluginDev.
 3. Starts (or restarts) the server and waits for it to answer.
 4. Runs the tests.
-5. Stops the server again if it was stopped before.
+5. Stops the server again when it ends, even if it was running before or the run fails.
 
 The last line it prints says where the results were saved.
 
 ```
 tools/itest/run-tests.sh smoke        # ~3 min: one or two scenarios per feature
 tools/itest/run-tests.sh quick        # smoke + what this branch changes (--changed --parallel-only), ~15-35 min
-tools/itest/run-tests.sh changed      # the same with the one-at-a-time scenarios, up to ~1.5 h
-tools/itest/run-tests.sh full         # everything except manual scenarios, ~1.5 h
+tools/itest/run-tests.sh changed      # the same with the one-at-a-time scenarios, up to ~2 h 10 min
+tools/itest/run-tests.sh full         # everything except manual scenarios, ~2 h 10 min
 tools/itest/run-tests.sh core reach   # suites or scenario names (any part of a name matches)
 tools/itest/run-tests.sh --no-deploy smoke   # test the jar pluginDev already has
 ```
@@ -55,6 +55,16 @@ passwordless `sudo systemctl start|restart|stop mcd`.
 Performance tests measure what golems cost in server time, not what they do. They are a
 separate set: see [tools/perf/README.md](../perf/README.md). They also use pluginDev, so
 they can't run alongside these.
+
+### Another server
+
+`run.py` reads everything from `/opt/minecraft/pluginDev` unless `CGC_ITEST_SERVER` names another server directory. Use it to test against a server you start and stop yourself, such as a separate Paper 26.4 test server. `run-tests.sh` always uses pluginDev, so with another server copy the jar into its `plugins/` and restart it yourself.
+
+```
+CGC_ITEST_SERVER=/path/to/server python3 -I tools/itest/run.py core reach   # no arguments = the full run
+```
+
+The server needs the same `level-name` (`pluginDev_world`) and RCON enabled. For the suites that use them it also needs GolemTestHooks, GriefPrevention and LuckPerms. `claims_fixture.py` follows `CGC_ITEST_SERVER` too.
 
 ### Before you start
 
@@ -102,6 +112,13 @@ newest. Older runs are kept.
 - `output.txt` is everything the run printed. Each line starts with the date and time,
   `[2026-12-12 01:23:45]`. Its plain summary line comes just before the `Results saved in`
   line, e.g. `412/414 passed, 0 skipped, in 168.3 min`.
+  - Every run starts with `N scenario(s), M run one at a time: about X minutes`.
+  - Each progress line and each one-at-a-time scenario's start begins with the run's position,
+    e.g. `64% (334/524), about 124 min left: running option-allow-empty-off on its own ...`.
+  - The percentage is by expected time, not by count: the parallel phase is about 5% of a
+    full run's time but 64% of its scenarios. Each scenario is expected to take as long as in
+    the newest earlier run that has it (`summary.json` in `~/claude/itest-results`, newest 30
+    runs), or half its time limit if no run has it.
 - `summary.json` holds:
   - the status (`running`, `finished` or `interrupted`), when it ran and the arguments
   - the git branch and commit, and whether it had uncommitted changes
@@ -145,8 +162,8 @@ were tested. Then it says whether each failure is a plugin bug or a test-timing 
 |---|---|---|
 | After every change | `run.py smoke` | ~3 min |
 | Before opening a PR | `run.py --changed --parallel-only` | ~15-35 min |
-| Before merging a PR that touches sorting code | `run.py --changed` | up to ~1.5 h |
-| Before a release | `run.py` (full) | ~1.5 h |
+| Before merging a PR that touches sorting code | `run.py --changed` | up to ~2 h 10 min |
+| Before a release | `run.py` (full) | ~2 h 10 min |
 
 `smoke` is the list `impact.SMOKE`: one or two quick scenarios per feature, almost all
 run in parallel.
@@ -180,28 +197,28 @@ error or exception in the server log during a scenario fails it.
 
 | Suite | What it covers |
 |---|---|
-| core | groups, frame and sign labels, plurals, most-specific chest, overflow, returns, fetching, golems far from players |
+| core | groups, frame and sign labels, plurals, most-specific chest, overflow, returns, fetching, golems far from players (`sleepy-golem-fetches`, `sleepy-golem-feeds-furnace`: a paused idle golem still fetches and feeds in its next waking spell) |
 | world | the world changing mid-task: chests or signs destroyed or edited, golem killed, chunk unloaded, double chest split |
 | setup | blocked chests, trapped chests and barrels, enchanted items, partial deliveries, crowds |
-| edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits |
+| edge | locked chests, hoppers, shulker/bundle contents, odd sign text and placement, renamed groups and `group-aliases`, range limits, fetch limits, copper chests no golem can reach or open not stopping `[Overflow]` fetching (`unreachable-copper-chest-overflow-still-fetched`) |
 | scenes | whole sorting rooms end to end; a manual 10-minute soak |
 | conflicts | other plugins deciding where golems may put things (needs GolemTestHooks) |
 | commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc route`, `/cgc overflow`, `disabled-worlds` |
-| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports, `/cgc config` (`config-command`) |
+| config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports, `/cgc config` (`config-command`, `config-command-linked` for a symbolic-link `config.yml`, and `config-command-number-like-words` for world names that look like numbers or dates) |
 | books | sign labels naming an enchantment (`[Mending]`, `[Efficiency bks]`, `[Books: Silk, Aqua]` over two lines, ranges like `[Bk: A-E]`) send enchanted books to their own chests; a homeless book doesn't block the others |
 | tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off |
 | options | each config switch changes what golems do |
 | lifecycle | reloads mid-task, reload spam; manual server restart |
 | perf | hundreds of chests in range, many golems: tick time stays healthy |
 | dimensions | sorting, overflow, fetching, returns, giving way and `/cgc check` in the Nether and the End |
-| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default |
+| reach | chests stacked above vanilla's reach: delivering and taking with `deliver-reach` / `take-reach` raised, and at the default; a delivery spot another golem is on, one no golem can get to, and a golem tied to a fence post mid-walk (the walk is let go at once) |
 | cushions | idle copper golems sitting on cushions: sitting down, one golem per cushion, getting up for work and sitting again, greetings first (and getting up to greet), `sit-on-cushions: false`, turning it off stands golems up but not one put there with `/ride` |
 | greet | idle copper golems greeting iron and snow golems: cooldown, not while sorting, off, vanilla mode, unreachable, another floor, no way back, crowds, work interrupting a visit, a golem that dies on the way, no visits far from the copper chest |
 | limits | `max-golems-per-claim` / `claim-blocks-per-extra-golem`: the newest golem over a limit sorts like vanilla and the owner is told; each claim on its own, admin claims, bigger claims get more, under the limit, unclaimed land not limited, vanilla-mode golems not counted, the removed `max-golems-outside-claims` warned about, bad values |
 | work-order | what an idle golem does first: furnace upkeep (including taking out finished items) before sorting, `furnace-jobs-before-sorting` (1, and 0 for the old order); manual `work-order-balance-<n>` benchmarks for choosing its default |
 | distance | `search-distance` above 32: golems finding, walking to and moving items for chests, copper chests, `[Overflow]` chests and furnaces past vanilla's range |
 | lava | lava bucket fuel, a cauldron dripping lava refills, `furnace-lava-min-items`, and cauldron search range |
-| furnace, furnace-edge, furnace-trips, furnace-refill | furnace feeding, fuelling and taking out, mid-job changes, fewer fuller trips, `furnace-refill-below` and `furnace-wait-seconds` |
+| furnace, furnace-edge, furnace-trips, furnace-refill | furnace feeding, fuelling and taking out, mid-job changes, fewer fuller trips, `furnace-refill-below` and `furnace-wait-seconds`; a walled-off nearest `[Fuel]` chest is passed over for the next one (`furnace-edge-nearest-fuel-walled-off`) |
 | modes | golems switched to vanilla (sort like vanilla, no marker), antenna markers through switches, unloads and statues; iron and snow golems untouched |
 | alerts | full-chest and filling-[Overflow] alerts: the chest and item named once, no alert when there's room, `full-chest-alerts` and `overflow-alert-percent`; far deliveries to an unlabelled chest (`far-delivery-alerts`) |
 | carry | `carry-amount`: bigger loads per trip, stack-size caps, fetching from [Overflow], out-of-range values |
@@ -214,14 +231,14 @@ error or exception in the server log during a scenario fails it.
 | overflow-hopper | hopper-fed [Overflow] chests: golems wait for `overflow-fetch-min` or `overflow-fetch-wait-seconds`; chests no hopper feeds are emptied at once |
 | portals | `avoid-portals`: golems stay out of Nether portals unless the option is off or they're in vanilla mode |
 | rescue | lost or stuck golems (`rescue-lost-golems`): walking back to their home (copper chest, furnace, `[Furnace Supply]`), alerts, teleport home, adopting a new home, golems with no home seeking work |
-| stats | `/cgc stats` counts deliveries and saves them to `stats.yml` |
+| stats | `/cgc stats` counts deliveries and saves them to `stats.yml`; a delivery split between two chests is counted once per item (`stats-partial-fit-counted-once`); quick back-to-back trips are all counted, and golems Paper pauses far from players are counted once (`stats-quick-trips-all-counted`, `stats-paused-golem-counted-once`) |
 | lids | chest lids left open: busy rooms, fetching, reach, furnaces, give-way corridors and greetings soak for minutes while every lid on the platform is sampled; one open over 20 s fails, naming the golem still holding it (needs GolemTestHooks) |
-| cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; the survival hopper-fed smelter |
+| cauldrons | `avoid-cauldrons`: golems never step into a cauldron of lava, water or powder snow set into the floor (walking past, pushed, dropped in, giving way, with the setting off and in vanilla mode as controls); empty buckets from `[Overflow]` or a copper chest refilled at a lava cauldron for `[Fuel]`, and when they're sorted instead; a lava bucket whose way to `[Fuel]` is blocked for a while is still taken there on a later try; the survival hopper-fed smelter; a golem on an empty cauldron's rim in a row of lava cauldrons under a low ledge; a golem nudged toward the cauldrons in a dead end slides out along the edge, and one that can't is set down on a different block |
 | gestures | the chest animation for moves the plugin makes itself: reach deliveries, [Overflow] fetches, furnace takes and puts, with a vanilla delivery as the control (needs GolemTestHooks) |
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
-| hunt | edge cases from the 2026-12-13 bug hunt: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, and fuel for a furnace no golem can reach |
+| hunt | edge cases from the 2026-12-13, 2026-12-17 and 2026-12-20 bug hunts: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, fuel for a furnace no golem can reach, smelter lines through a dropper or a chest between hoppers, chests a crafter or dropper fills from below, chests a crafter or dropper beside them fills (and a crafter facing up that doesn't), and full-chest alerts with two `[logs]` chests; and (3.4.2) `hunt-paper-26-4-items`, which checks that Paper 26.4's new items go to `[ice and snow]`, `[stone]` and `[nether]` chests (skipped on Paper 26.3 or with a `groups.yml` older than 3.4.2) |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
 time after the others. The runner restores `config.yml` and `groups.yml` after each.
@@ -276,6 +293,9 @@ It also adds `/golemlids x1 y1 z1 x2 y2 z2`, which lists the open chest, barrel 
 lids in a box (vanilla's opener count and the `Lidded.open()` flag) and the copper golems
 there that vanilla still counts as holding a chest open. It reads server internals by
 reflection, so a new Paper version may break it.
+Each golem line carries `id=` and the first 8 characters of the golem's UUID, so the `lids`
+suite can tell one golem from another; rebuild the hooks jar and copy it to the plugins
+folder, or an older jar leaves the suite unable to tell golems apart.
 
 `/golemstates x1 y1 z1 x2 y2 z2` records the state of every copper golem in a box each tick
 (`IDLE`, or the chest animation: `GETTING_ITEM`, `DROPPING_ITEM` and their `_NO_ITEM`
@@ -334,5 +354,5 @@ unimplemented call shows up as a skipped test, which the build turns into a fail
 
 ## RCON access
 
-`run.py` reads `/opt/minecraft/pluginDev/server.properties` for the RCON port and password,
-so run it as a user in the `minecraft` group. It uses the Python standard library only.
+`run.py` reads `server.properties` in the server directory (`/opt/minecraft/pluginDev`, or
+`CGC_ITEST_SERVER`) for the RCON port and password, so run it as a user in the `minecraft` group. It uses the Python standard library only.

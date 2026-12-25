@@ -193,6 +193,69 @@ def _(c):
     return check
 
 
+@scenario("cauldron-lava-row-under-ledge", "cauldrons", 120, "A row of lava cauldrons set into the floor under a low ledge (stone at head height, a wall behind), the middle one empty, as on a survival server where a golem stood on the empty one's rim for good. A golem put on that rim at the next lava cauldron's edge is pushed toward it for 20 seconds: within 90 seconds it's off the row, on the floor in front, and never in a filled cauldron.")
+def _(c):
+    for dx in range(8, 13):
+        sunken(c, dx, 9, "cauldron" if dx == 10 else "lava_cauldron")
+        c.block(dx, 9, "stone", dy=1)
+        c.block(dx, 8, "stone")
+        c.block(dx, 8, "stone", dy=1)
+    x, y, z = c.abs(10, 9)
+    c.run(f"summon minecraft:copper_golem {x + 0.98} {y} {z + 0.66} {{active_effects:[{LUCK}]}}")
+    w = Watch(c)
+    t = Trigger()
+    off = []
+
+    def check():
+        w.poll()
+        t.fire_when(lambda: True, lambda: None)
+        sel = c.selector("copper_golem")
+        if t.since() < 20:
+            c.r.cmd(f"data merge entity {sel.replace(']', ',limit=1]')} {{Motion:[0.2d,0.0d,0.0d]}}")
+        elif not off:
+            row_box = f"@e[type=minecraft:copper_golem,x={x - 2},y={y},z={z},dx=4,dy=1,dz=0]"
+            on_row = _count(c.r.cmd(f"execute if entity {row_box}"))
+            if on_row == 0 and c.golems() == 1:
+                off.append(t.since())
+        return [(bool(off), f"off the row after {off[0]:.0f} s" if off else "still on the row"),
+                (not off or off[0] <= 90, "within 90 s")] + w.checks()
+    return check
+
+
+def nudged_in_nook(c, mob, px, pz):
+    """A golem carrying birch logs in a dead end beside a row of sunken lava cauldrons, where the
+    only way out is along their edge, past a mob that stands still and nudges it toward them."""
+    for dx in range(4, 9):
+        sunken(c, dx, 9, "lava_cauldron")
+        c.block(dx, 8, "stone")
+        c.block(dx, 8, "stone", dy=1)
+    for dx, dz in [(3, dz) for dz in range(8, 13)] + [(4, 11)]:
+        c.block(dx, dz, "stone")
+        c.block(dx, dz, "stone", dy=1)
+    c.chest("logs", 14, 14)
+    c.sign(14, 14, "[logs]")
+    x, y, z = c.abs(0, 0)
+    c.run(f"summon minecraft:{mob} {x + px} {y} {z + pz} {{NoAI:1b,Silent:1b,Invulnerable:1b}}")
+    c.run(f"summon minecraft:copper_golem {x + 4.5} {y} {z + 10.2} {{active_effects:[{LUCK}],"
+          'equipment:{mainhand:{id:"minecraft:birch_log",count:8}}}')
+    w = Watch(c)
+
+    def check():
+        w.poll()
+        return [expect(c, "logs", "birch_log", 8)] + w.checks()
+    return check
+
+
+@scenario("cauldron-lava-nudged-along-edge", "cauldrons", 90, "A golem carrying logs in a dead end beside a row of lava cauldrons set into the floor, with a villager standing where it nudges the golem toward them (on a survival server a golem stood like that for two minutes, set down on its own block every 4 seconds): it slides out along the edge and delivers.")
+def _(c):
+    return nudged_in_nook(c, "villager", 5.0, 10.7)
+
+
+@scenario("cauldron-lava-wedged-set-down-elsewhere", "cauldrons", 90, "The same dead end with an iron golem filling most of the way out, so the golem can't slide past: turned back again on the block it was set down on, it's set down past the obstacle and delivers.")
+def _(c):
+    return nudged_in_nook(c, "iron_golem", 5.5, 10.9)
+
+
 # ---- giving way next to them
 
 @scenario("cauldron-give-way-corridor", "cauldrons", 360, "A one-wide corridor with lava cauldrons set into the floor on both sides (glass beyond): two golems carrying in opposite directions meet nose to nose. They sort it out without stepping into a cauldron and both deliver.")
@@ -288,6 +351,38 @@ def _(c):
                                expect(c, "buckets", "bucket", 1), (cauldron_is(c, "cauldron"), "the cauldron was used")] + w.checks())[1]
 
 
+@scenario("bucket-lava-fuel-way-blocked-a-while", "cauldrons", 180, "The way to the [Fuel] chest is a one-wide corridor with a shulker in it (solid, but paths are planned straight through it, as with a crowd of golems): a golem with a bucket it just filled with lava can't get there in time. Then the shulker goes: the golem tries again and the lava bucket ends in [Fuel], not [Overflow].")
+def _(c):
+    c.chest("overflow", 8, 4, [("bucket", 1)])
+    c.sign(8, 4, "[Overflow]")
+    full_cauldron(c, 4, 4)
+    c.chest("fuelchest", 17, 10)
+    c.sign(17, 10, "[Fuel]")
+    for dx in range(12, 18):
+        for dy in range(3):
+            c.block(dx, 11, "glass", dy=dy)
+            if (dx, dy) != (17, 0):  # the sign's place: signs go on a chest's north side
+                c.block(dx, 9, "glass", dy=dy)
+    for dx, dz in ((18, 10), (18, 9), (17, 8)):  # no way round to the chest's other sides
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
+    for dx in range(12, 15):
+        c.block(dx, 10, "glass", dy=1)  # a low roof, or the golem hops over the shulker
+    x, y, z = c.abs(13, 10)
+    c.cleanup.append(f"kill {c.selector('shulker')}")
+    c.run(f"summon shulker {x + 0.5} {y} {z + 0.5} {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}}")
+    c.golem(8, 8)
+    opened = Trigger()
+
+    def check():
+        opened.fire_when(lambda: any("couldn't get to the chest" in l for l in c.cell_lines()),
+                         lambda: c.run(f"kill {c.selector('shulker')}"))
+        return [("passed" in c.r.cmd("execute if block {} {} {} minecraft:oak_wall_sign".format(*c.abs(17, 9))).lower(), "the [Fuel] sign is there"),
+                (opened.at is not None, "the first walk to [Fuel] failed"), expect(c, "fuelchest", "lava_bucket", 1),
+                expect(c, "overflow", "lava_bucket", 0), no_errors(c)]
+    return check
+
+
 @scenario("bucket-overflow-no-home-still-fetched", "cauldrons", 180, "As bucket-overflow-one-filled but with no [bucket] chest (no chest would take a bucket): it's fetched from [Overflow] anyway, filled and put in [Fuel].")
 def _(c):
     overflow(c, 1)
@@ -361,7 +456,15 @@ def _(c):
     bucket_home(c)
     c.golem(8, 10)
     t = Trigger()
-    return lambda: [expect(c, "fuelchest", "bucket", 1), expect(c, "buckets", "bucket", 1), settled(c, t), no_errors(c)]
+
+    def check():
+        # The dripstone may fill the cauldron before the golem fetches the bucket (a single one in
+        # [Overflow] can wait up to overflow-fetch-wait-seconds): then it's filled at once and goes
+        # to [Fuel] as lava, which is right too. Either way it's in [Fuel], not the [bucket] chest.
+        in_fuel = c.count("fuelchest", "bucket") + c.count("fuelchest", "lava_bucket")
+        return [(in_fuel == 1, f"[Fuel] has {in_fuel} bucket, empty or filled (want 1)"),
+                expect(c, "buckets", "bucket", 1), settled(c, t), no_errors(c)]
+    return check
 
 
 @scenario("bucket-copper-chest-two", "cauldrons", 240, "Two empty buckets in a copper chest, one full lava cauldron, [Fuel] and [bucket] chests: they go to [Fuel], one is filled: [Fuel] ends with 1 lava bucket and 1 empty one.")

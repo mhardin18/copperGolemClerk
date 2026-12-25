@@ -10,6 +10,31 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
+## Fixed in 3.4.2
+
+- **Golems no longer get stuck at a cauldron.** A golem beside a filled cauldron set into the
+  floor could be pinned at the edge and set down on the same block again and again, and one
+  in a row of lava cauldrons under a low ledge could be stuck for good. Both now get free.
+- **`/cgc stats` counts each delivery once.** A delivery could be counted twice, and a quick second
+  load not at all. Each load is counted once now.
+- **Golems that Paper pauses far from players still do their jobs.** An idle golem that was paused
+  is no longer sent to fetch from `[Overflow]` or to a furnace, and given up on, over and over.
+- **Fuel gets through.** A golem that can't get to the nearest `[Fuel]` container now tries again,
+  then uses another one, instead of sending a lava bucket to `[Overflow]`.
+- **Copper chests golems can't reach or open** no longer stop golems from fetching from `[Overflow]`.
+- **High chests.** With `deliver-reach` above 2, a golem whose walk to a high chest stalled could
+  send its item to `[Overflow]` while the right chest had room. It now tries again first.
+- **Chest lids** a golem left up, or that the plugin opened when it stopped or reloaded, now close.
+- **Full-chest alerts** are sent only when an item has nowhere to go but `[Overflow]`, and one alert
+  names all the full chests for it.
+- **Droppers and crafters** that push into a chest count as filling it, like a hopper, so
+  `hopper-fed-chests` covers them too.
+- **Preparing for Paper 26.4**, which isn't officially supported yet. The built-in groups cover its
+  new items (see [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)).
+  3.4.2 is still for Paper 26.3 only.
+
+The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+
 ## Fixed in 3.4.1
 
 - **A sign with many stars could stall the server.** A sign like `[*******q]` (several stars in
@@ -281,8 +306,9 @@ Neither chest receives sorted items unless it also has an item label. Put both o
   - By default it only looks in your own GriefPrevention claims, so nobody can use it to snoop.
   - Search `torch` and it also tells you about the copper and soul torches nearby.
 - **`/cgc check`** explains a chest you can open: what its labels mean and what it takes.
-  Looking at nothing, it says which groups the item in your hand belongs to. It also tells you
-  when golems would take an item to a more specific chest nearby.
+  Looking at nothing, it says which groups the item in your hand belongs to, and which chest
+  golems sorting where you stand would take it to. It also tells you when golems would take an
+  item to a more specific chest nearby.
 - **`/cgc route [item]`** says where golems at the chest you're looking at would take an item,
   and why: which chests, how far, and which label or group chose them.
 - **`/cgc overflow`** shows what's piling up in the overflow chests near you, and what label
@@ -297,7 +323,7 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - **Hold bamboo** to see a label over each golem saying what it's doing ("carrying 16 birch
   log", "fetching granite", "lost, walking home") and how weathered it is.
 - **Right-click a golem with bamboo** to switch that one golem back to plain vanilla sorting.
-- In a GriefPrevention claim you **get told** when one of your labelled chests is full, even
+- In a GriefPrevention claim you **get told** when every chest for an item is full, even
   if you were offline at the time. You also get a summary of what your golems sorted while you
   were away.
 

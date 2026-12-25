@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.GameEvent;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -20,6 +21,7 @@ import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.CopperGolem;
 import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.world.GenericGameEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
@@ -57,6 +59,37 @@ class FeaturesPaperTest extends PaperTest {
         assertEquals(64, golem.getEquipment().getItemInMainHand().getAmount());
         assertTrue(inv(copper).contains(Material.BIRCH_LOG, 30));
         assertFalse(inv(copper).contains(Material.BIRCH_LOG, 31));
+    }
+
+    private void opens(CopperGolem golem, Block chest) {
+        server.getPluginManager().callEvent(new GenericGameEvent(GameEvent.CONTAINER_OPEN,
+                chest.getLocation().add(0.5, 0.5, 0.5), golem, 16, false));
+    }
+
+    @Test
+    void carryAmountTopsUpFromTheChestTheGolemOpenedNotTheNearest() {
+        setting("carry-amount", "64");
+        Block nearer = copperChest(1, 1, item(Material.BIRCH_LOG, 64));
+        Block opened = copperChest(-1, 0, item(Material.BIRCH_LOG, 64));
+        CopperGolem golem = golem(1, 0); // right beside `nearer`, a block from `opened`
+        opens(golem, opened);
+        inv(opened).removeItem(item(Material.BIRCH_LOG, 16));
+        pickUp(golem, item(Material.BIRCH_LOG, 16));
+        assertEquals(64, golem.getEquipment().getItemInMainHand().getAmount());
+        assertFalse(inv(opened).contains(Material.BIRCH_LOG), "topped up from the chest it took from");
+        assertTrue(inv(nearer).contains(Material.BIRCH_LOG, 64), "the nearer chest untouched");
+    }
+
+    @Test
+    void carryAmountLeavesTheLoadWhenItCantTellWhichChest() {
+        setting("carry-amount", "64");
+        Block one = copperChest(1, 1, item(Material.BIRCH_LOG, 64));
+        Block other = copperChest(-1, 0, item(Material.BIRCH_LOG, 64));
+        CopperGolem golem = golem(1, 0); // no open seen (another plugin moved it, say), two chests near
+        pickUp(golem, item(Material.BIRCH_LOG, 16));
+        assertEquals(16, golem.getEquipment().getItemInMainHand().getAmount(), "left as vanilla gave it");
+        assertTrue(inv(one).contains(Material.BIRCH_LOG, 64));
+        assertTrue(inv(other).contains(Material.BIRCH_LOG, 64));
     }
 
     @Test
@@ -286,6 +319,27 @@ class FeaturesPaperTest extends PaperTest {
         plugin.stats().delivered(golem, chest, Material.DIRT, 3, false); // sorted after the restart
         drain(staff);
         plugin.stats().onJoin(new org.bukkit.event.player.PlayerJoinEvent(staff, net.kyori.adventure.text.Component.empty()));
+        server.getScheduler().performTicks(61);
+        String said = drain(staff);
+        assertTrue(said.contains("While you were away, golems sorted 3 items on the server."), said);
+    }
+
+    @Test
+    void joinSummaryAfterACrashCountsFromTheLastSave() {
+        PlayerMock staff = server.addPlayer();
+        staff.setOp(true); // has coppergolemclerk.alerts, and keeps it across a reconnect
+        var golem = server.addPlayer(); // stands in for a golem: only its id matters here (MockBukkit can't tick golems)
+        Location chest = new Location(world, 5, FLOOR, 5);
+        staff.disconnect(); // an earlier session's quit
+        staff.reconnect();
+        plugin.stats().delivered(golem, chest, Material.OAK_LOG, 100, false); // sorted while they were online
+        plugin.stats().checkpoint(); // the 5-minute save
+        // The server crashes: no quit, no onDisable. It starts again from stats.yml.
+        GolemStats restarted = new GolemStats(plugin);
+        restarted.delivered(golem, chest, Material.DIRT, 3, false); // sorted after the restart
+        server.getScheduler().performTicks(61);
+        drain(staff);
+        restarted.onJoin(new org.bukkit.event.player.PlayerJoinEvent(staff, net.kyori.adventure.text.Component.empty()));
         server.getScheduler().performTicks(61);
         String said = drain(staff);
         assertTrue(said.contains("While you were away, golems sorted 3 items on the server."), said);

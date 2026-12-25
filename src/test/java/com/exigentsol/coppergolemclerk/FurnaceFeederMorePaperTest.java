@@ -602,6 +602,34 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void bucketsOfferedWhileTheGolemIsInTheAirWaitForItToLand() {
+        at(8, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 3));
+        golem.setOnGround(false); // a step up: vanilla plans no path for it this tick
+        assertTrue(feeder.offer(golem, hand()), "held off, not left to vanilla to sort into [Overflow]");
+        assertNull(kind(), "nothing started yet");
+        assertFalse(logged("has no path"), "and the [Fuel] chest isn't skipped for it");
+        golem.setOnGround(true);
+        assertTrue(feeder.offer(golem, hand()), "landed: off to wait in [Fuel]");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+    }
+
+    @Test
+    void supplyItemsOfferedWhileTheGolemIsInTheAirWaitForItToLand() {
+        Block copper = copperChest(-8, 4, item(Material.RAW_IRON, 8));
+        sign(copper, "[Furnace Supply]");
+        golem.getEquipment().setItemInMainHand(item(Material.RAW_IRON, 8));
+        plugin.sortListener().homes().startSearch(golem, Material.RAW_IRON, copper);
+        golem.setOnGround(false);
+        assertTrue(feeder.offer(golem, item(Material.RAW_IRON, 8)), "held off, not declined");
+        assertNull(kind());
+        golem.setOnGround(true);
+        assertTrue(feeder.offer(golem, item(Material.RAW_IRON, 8)), "asked again at once once it lands");
+        assertEquals(FurnaceFeeder.Kind.FEED, kind());
+    }
+
+    @Test
     void offerNotFromASupplyIsRefused() {
         golem.getEquipment().setItemInMainHand(item(Material.RAW_IRON, 8));
         assertFalse(feeder.offer(golem, item(Material.RAW_IRON, 8)));
@@ -769,6 +797,161 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         assertTrue(hand().isEmpty());
         assertEquals(30, count(inv(fuel), Material.COAL));
         assertEquals(0, count(inv(overflow), Material.COAL));
+    }
+
+    /** No path to any spot within 2 blocks of this one: it's walled off. */
+    private void walledOff(Block block) {
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - block.getX()) <= 2 && Math.abs(l.getBlockZ() - block.getZ()) <= 2;
+    }
+
+    @Test
+    void fuelComesFromAnotherFuelChestWhenTheNearestIsWalledOff() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        Block other = chest(-9, -9, item(Material.COAL, 30));
+        sign(other, "[Fuel]");
+        needFuel();
+        walledOff(fuel);
+        feeder.findUpkeep(golem);
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        step();
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertEquals(26, count(inv(other), Material.COAL));
+    }
+
+    @Test
+    void aFuelChestTheGolemCannotGetToDoesNotHoldUpOtherFurnaceWork() {
+        inv(fuel).addItem(item(Material.COAL, 30));
+        fi(furnace).setSmelting(item(Material.RAW_IRON, 1));
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.FUEL_TAKE, kind());
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertNull(kind());
+        feeder.findUpkeep(golem);
+        assertEquals(FurnaceFeeder.Kind.SUPPLY_TAKE, kind(), "not the same [Fuel] chest again and again");
+    }
+
+    @Test
+    void fuelIsStoredInAnotherFuelChestWhenTheNearestIsWalledOff() {
+        at(8, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        Block other = chest(-9, -9);
+        sign(other, "[Fuel]");
+        walledOff(fuel);
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 3));
+        assertTrue(feeder.offer(golem, hand()), "not left to vanilla to sort into [Overflow]");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(3, count(inv(other), Material.BUCKET));
+    }
+
+    /** Hold coal bound for [Fuel], with the walk there just timed out. */
+    private void storeWalkTimedOut() {
+        inv(supply).clear();
+        inv(fuel).addItem(item(Material.COAL, 30));
+        needFuel();
+        feeder.findUpkeep(golem);
+        step();
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        golem.setLocation(new Location(world, 0.5, FLOOR, 0.5));
+        changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+        feeder.tick();
+    }
+
+    /** Make the next try at a [Fuel] container due now. */
+    @SuppressWarnings("unchecked")
+    private void retryNow() {
+        Map<UUID, Object> storing = (Map<UUID, Object>) get(feeder, "storing");
+        storing.computeIfPresent(id, (k, v) -> {
+            try {
+                var make = v.getClass().getDeclaredConstructors()[0];
+                make.setAccessible(true);
+                return make.newInstance(call(v, "type"), call(v, "given"), 0L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        feeder.tick();
+    }
+
+    @Test
+    void fuelThatCouldntBeStoredIsTriedAgainNotSorted() {
+        debug();
+        storeWalkTimedOut();
+        assertNull(kind());
+        assertTrue(feeder.isBusy(id), "waiting to try again");
+        assertTrue(feeder.holdsSearch(id));
+        assertEquals("putting coal back with the fuel", feeder.statusOf(id));
+        assertTrue(logged("try 1 of 3, trying again in 5s"), log.toString());
+        assertTrue(feeder.offer(golem, hand()), "vanilla doesn't sort it into [Overflow] meanwhile");
+        feeder.tick();
+        assertNull(kind(), "not before its 5 seconds");
+        retryNow();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind(), "the only [Fuel] chest again");
+        step();
+        assertTrue(hand().isEmpty());
+        assertEquals(30, count(inv(fuel), Material.COAL));
+        assertFalse(feeder.isBusy(id));
+    }
+
+    @Test
+    void fuelThatCouldntBeStoredGoesToAnotherFuelChest() {
+        Block other = container(-8, FLOOR, -8, Material.CHEST);
+        sign(other, "[Fuel]");
+        storeWalkTimedOut();
+        retryNow();
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(4, count(inv(other), Material.COAL), "the one it couldn't reach is passed over");
+    }
+
+    @Test
+    void fuelThatCanNeverBeStoredIsSortedAfterThreeTries() {
+        debug();
+        storeWalkTimedOut();
+        for (int i = 0; i < 2; i++) {
+            assertTrue(feeder.isBusy(id));
+            retryNow();
+            changeJob("clock", new WalkClock(golem.lastMove(), 0, 1));
+            feeder.tick();
+        }
+        assertFalse(feeder.isBusy(id));
+        assertFalse(feeder.holdsSearch(id));
+        assertTrue(logged("sorting the coal instead"), log.toString());
+        assertEquals(4, hand().getAmount());
+    }
+
+    @Test
+    void tryingToStoreEndsWhenTheHandIsEmptiedOrNoFuelChestHasRoom() {
+        storeWalkTimedOut();
+        ItemStack held = hand().clone();
+        golem.getEquipment().setItemInMainHand(ItemStack.empty());
+        feeder.tick();
+        assertFalse(feeder.isBusy(id), "a player took it");
+        golem.getEquipment().setItemInMainHand(held);
+        storeWalkTimedOutAgain();
+        for (int i = 0; i < inv(fuel).getSize(); i++) {
+            inv(fuel).setItem(i, item(Material.COBBLESTONE, 64));
+        }
+        retryNow();
+        assertFalse(feeder.isBusy(id), "no [Fuel] container has room: sorted");
+        assertEquals(4, hand().getAmount());
+    }
+
+    /** The golem is waiting to try again with the coal in its hand. */
+    @SuppressWarnings("unchecked")
+    private void storeWalkTimedOutAgain() {
+        try {
+            var make = Class.forName(FurnaceFeeder.class.getName() + "$StoreTry").getDeclaredConstructors()[0];
+            make.setAccessible(true);
+            ((Map<UUID, Object>) get(feeder, "storing")).put(id, make.newInstance(Material.COAL, 1, 0L));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test
@@ -1245,6 +1428,42 @@ class FurnaceFeederMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aBucketWhoseCauldronHasNoPathJustNowWaitsInFuelInsteadOfGoingBack() {
+        // A dripstone cauldron, full: one bucket goes straight there. If the pathfinder finds no
+        // way there just then, the bucket waits in [Fuel] (it used to be sorted back into
+        // [Overflow], which isn't fetched from again for homeless-retry-minutes).
+        Block cauldron = world.getBlockAt(8, FLOOR, 8);
+        cauldron.setType(Material.LAVA_CAULDRON);
+        FurnaceFeeder.dripsThrough = b -> !b.getType().isSolid();
+        for (int y = 1; y <= 2; y++) {
+            world.getBlockAt(8, FLOOR + y, 8).setType(Material.AIR);
+        }
+        world.getBlockAt(8, FLOOR + 3, 8).setType(Material.POINTED_DRIPSTONE);
+        world.getBlockAt(8, FLOOR + 4, 8).setType(Material.DRIPSTONE_BLOCK);
+        world.getBlockAt(8, FLOOR + 5, 8).setType(Material.LAVA);
+        CauldronIndex.clear();
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - 8) <= 1 && Math.abs(l.getBlockZ() - 8) <= 1;
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
+        assertEquals(FurnaceFeeder.Refill.FILL, feeder.refillPlan(golem, 1));
+        assertTrue(feeder.offer(golem, hand()), "taken on: stored to wait, not sorted");
+        assertEquals(FurnaceFeeder.Kind.FUEL_STORE, kind());
+        step();
+        assertEquals(1, count(inv(fuel), Material.BUCKET));
+        assertTrue(hand().isEmpty());
+    }
+
+    @Test
+    void aBucketWhosePlainCauldronHasNoPathIsSortedAsBefore() {
+        // No dripstone: nothing would refill a cauldron, so there's nothing to wait for.
+        world.getBlockAt(8, FLOOR, 8).setType(Material.LAVA_CAULDRON);
+        CauldronIndex.clear();
+        golem.noPathTo = l -> Math.abs(l.getBlockX() - 8) <= 1 && Math.abs(l.getBlockZ() - 8) <= 1;
+        golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
+        assertFalse(feeder.offer(golem, hand()));
+        assertNull(kind());
+    }
+
+    @Test
     void offerOfABucketWithNothingNearIsDeclinedAndNotAskedAgain() {
         golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 1));
         assertFalse(feeder.offer(golem, hand()));
@@ -1398,6 +1617,57 @@ class FurnaceFeederMorePaperTest extends PaperTest {
         assertEquals(FurnaceFeeder.Refill.FILL, feeder.refillPlan(golem, 1), "one bucket still goes straight to the cauldron");
         golem.getEquipment().setItemInMainHand(item(Material.BUCKET, 3));
         assertFalse(feeder.offer(golem, hand()), "buckets stay in [Overflow] for now: sorted as usual");
+    }
+
+    long stuckLines(String where) {
+        return log.stream().filter(l -> l.contains(" at " + where + " has ") && l.contains("in its input slot")).count();
+    }
+
+    @Test
+    void anItemAFurnaceCantCookInItsInputSlotIsLoggedOnceWithDebugOn() {
+        setting("debug", "true");
+        inv(supply).clear();
+        // A hand-built smelter: a hopper above feeds an unlabelled furnace, which got cooked chicken.
+        Block smelter = container(6, FLOOR, 0, Material.FURNACE);
+        hopper(6, FLOOR + 1, 0, org.bukkit.block.BlockFace.DOWN);
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 12));
+        // An unlabelled furnace nothing feeds: left out.
+        Block bare = container(8, FLOOR, 0, Material.FURNACE);
+        fi(bare).setSmelting(item(Material.COOKED_CHICKEN, 3));
+        // The labelled furnace: something it can't cook, then something it can.
+        fi(furnace).setSmelting(item(Material.COOKED_BEEF, 2));
+
+        feeder.findUpkeep(walker(0, 1));
+        feeder.findUpkeep(walker(0, 2));
+        String s = String.valueOf(FLOOR);
+        assertEquals(1, stuckLines("6," + s + ",0"), log.toString());
+        assertTrue(log.stream().anyMatch(l -> l.equals("The furnace at 6," + s + ",0 has 12 COOKED_CHICKEN in its input slot"
+                + " (a hopper feeds it). A furnace can't cook it, and hoppers and golems never take items out of the input"
+                + " slot, so it stays there and blocks the furnace until a player takes it out.")), log.toString());
+        assertEquals(0, stuckLines("8," + s + ",0"), "unlabelled, and no hopper feeds it");
+        assertEquals(1, stuckLines("4," + s + ",4"), "labelled");
+        assertFalse(log.stream().anyMatch(l -> l.contains(" at 4," + s + ",4 has ") && l.contains("a hopper feeds it")));
+
+        // Taken out, then back: reported again. Something it can cook: not reported.
+        fi(smelter).setSmelting(null);
+        fi(furnace).setSmelting(item(Material.RAW_IRON, 2));
+        feeder.findUpkeep(walker(0, 3));
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 1));
+        feeder.findUpkeep(walker(0, 5));
+        assertEquals(2, stuckLines("6," + s + ",0"), log.toString());
+        assertEquals(1, stuckLines("4," + s + ",4"), "raw iron cooks: nothing new");
+
+        assertNull(feeder.stuckInput((Furnace) furnace.getState(false)));
+        assertEquals(Material.COOKED_CHICKEN, feeder.stuckInput((Furnace) smelter.getState(false)).getType());
+    }
+
+    @Test
+    void aStuckInputIsNotLoggedWithDebugOff() {
+        Block smelter = container(6, FLOOR, 0, Material.FURNACE);
+        hopper(6, FLOOR + 1, 0, org.bukkit.block.BlockFace.DOWN);
+        fi(smelter).setSmelting(item(Material.COOKED_CHICKEN, 12));
+        feeder.findUpkeep(golem);
+        assertEquals(0, log.stream().filter(l -> l.contains("in its input slot")).count(), log.toString());
     }
 
     void hopper(int x, int y, int z, org.bukkit.block.BlockFace facing) {

@@ -2,6 +2,7 @@ package com.exigentsol.coppergolemclerk;
 
 import io.papermc.paper.event.entity.ItemTransportingEntitySortEvent;
 import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent;
+import java.util.List;
 import java.util.Set;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
@@ -45,6 +46,8 @@ public final class SortListener implements Listener {
     private final ChestTidier tidier;
     private final ReachDelivery reach;
     private final FurnaceFeeder furnaces;
+    /** "may target ... false" debug lines: once a minute per golem, item, chest and answer. */
+    private final LogThrottle refusedTargets = new LogThrottle(60_000, 4096);
 
     public SortListener(CopperGolemClerk plugin) {
         this.plugin = plugin;
@@ -55,6 +58,7 @@ public final class SortListener implements Listener {
         this.tidier = new ChestTidier(plugin);
         this.reach = new ReachDelivery(plugin, matcher, homes, tidier);
         this.furnaces = new FurnaceFeeder(plugin, homes, returns);
+        homes.holdClockWhile(id -> reach.holdsSearch(id) || furnaces.holdsSearch(id));
         fetcher.setFurnaces(furnaces);
         plugin.getServer().getScheduler().runTaskTimer(plugin, furnaces::tick, 20, 20);
         plugin.getServer().getScheduler().runTaskTimer(plugin, reach::tick, 10, 10);
@@ -184,6 +188,9 @@ public final class SortListener implements Listener {
         if (held.isEmpty()) {
             // Looking for a copper chest to take from: its next item starts a fresh search.
             homes.forget(golem);
+            if (plugin.stats() != null) {
+                plugin.stats().newLoad(golem.getUniqueId());
+            }
             if (fetcher.isFetching(golem.getUniqueId()) || furnaces.isBusy(golem.getUniqueId())) {
                 event.setAllowed(false); // walking to an overflow chest or a furnace; don't get pulled away
             } else if (Returns.isCopperChest(block.getType()) && block.getState(false) instanceof Container c
@@ -309,9 +316,15 @@ public final class SortListener implements Listener {
         event.setAllowed(allowed);
 
         if (plugin.debug()) {
-            plugin.getLogger().info(String.format("%s carrying %s may target %s at %d,%d,%d: %s (%s)",
-                    golem.getType(), held.getType(), block.getType(),
-                    block.getX(), block.getY(), block.getZ(), allowed, why));
+            // A golem asks about every chest it passes, many times a second: a "false" answer
+            // repeats unchanged, so it's logged once a minute. A chest it may target is always logged.
+            int skipped = allowed ? 0 : refusedTargets.admit(List.of(golem.getUniqueId(), held.getType(),
+                    block.getWorld().getUID(), pos, why), System.currentTimeMillis());
+            if (skipped >= 0) {
+                plugin.getLogger().info(String.format("%s carrying %s may target %s at %d,%d,%d: %s (%s)%s",
+                        golem.getType(), held.getType(), block.getType(),
+                        block.getX(), block.getY(), block.getZ(), allowed, why, LogThrottle.heldNote(skipped)));
+            }
         }
     }
 
@@ -393,7 +406,9 @@ public final class SortListener implements Listener {
                 }
             }
             if (plugin.stats() != null) {
-                plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(), held.getAmount(), true);
+                // Only what fits goes in: the golem keeps the rest and takes it on, where it's counted then.
+                plugin.stats().delivered(event.getEntity(), ChestLabels.locationOf.apply(container), held.getType(),
+                        ChestMatcher.roomFor(held, container), true);
             }
         }
 

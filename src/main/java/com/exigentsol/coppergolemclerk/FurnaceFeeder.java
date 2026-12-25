@@ -116,6 +116,15 @@ final class FurnaceFeeder {
     private static final long UPKEEP_CHECK_EVERY_MILLIS = 5_000;
     /** Blocks a golem couldn't reach: golem -> block -> until. */
     private final Map<UUID, Map<HomeFinder.Pos, Long>> failed = new HashMap<>();
+    /** Tries at bringing an item to a [Fuel] container before it's sorted like anything else, and how far apart. */
+    static final int STORE_TRIES = 3;
+    static final long STORE_RETRY_MILLIS = 5_000;
+
+    /** A golem that couldn't bring this item to a [Fuel] container: tries so far, and when the next one is. */
+    private record StoreTry(Material type, int given, long nextAt) {
+    }
+
+    private final Map<UUID, StoreTry> storing = new HashMap<>();
     /** Golems holding something they took out of a furnace: it's never fed back into one. */
     private final Set<UUID> fromFurnace = new HashSet<>();
     /** Golems holding items they fetched from a [Furnace Supply] container. */
@@ -124,6 +133,8 @@ final class FurnaceFeeder {
     private final Map<UUID, Map.Entry<Material, Long>> declined = new HashMap<>();
     /** What each kind of furnace can cook, worked out once per item. */
     private final Map<Material, Map<Material, Boolean>> smeltable = new EnumMap<>(Material.class);
+    /** Furnaces already reported with a stuck input, and the item: reported again only if it changes. */
+    private final Map<List<Object>, Material> stuckReported = new HashMap<>();
 
     FurnaceFeeder(CopperGolemClerk plugin, HomeFinder homes, Returns returns) {
         this.plugin = plugin;
@@ -135,15 +146,22 @@ final class FurnaceFeeder {
         return type == Material.FURNACE || type == Material.SMOKER || type == Material.BLAST_FURNACE;
     }
 
+    /** On a furnace job, or waiting to try again to bring its item to a [Fuel] container. */
     boolean isBusy(UUID golem) {
-        return jobs.containsKey(golem);
+        return jobs.containsKey(golem) || storing.containsKey(golem);
+    }
+
+    /** True while this golem's search clock should stand still: it's trying again to reach a [Fuel] container. */
+    boolean holdsSearch(UUID golem) {
+        return storing.containsKey(golem);
     }
 
     /** What a golem on a furnace job is doing, for status labels; null if it isn't on one. */
     String statusOf(UUID golem) {
         Job job = jobs.get(golem);
         if (job == null) {
-            return null;
+            StoreTry t = storing.get(golem);
+            return t == null ? null : "putting " + pretty(t.type()) + " back with the fuel";
         }
         String item = pretty(job.type());
         return switch (job.kind()) {
@@ -388,8 +406,8 @@ final class FurnaceFeeder {
      */
     boolean offer(CopperGolem golem, ItemStack held) {
         UUID id = golem.getUniqueId();
-        if (!plugin.furnaceFeeding() || held.isEmpty() || jobs.containsKey(id) || fromFurnace.contains(id)) {
-            return jobs.containsKey(id);
+        if (!plugin.furnaceFeeding() || held.isEmpty() || isBusy(id) || fromFurnace.contains(id)) {
+            return isBusy(id);
         }
         long now = System.currentTimeMillis();
         Map.Entry<Material, Long> no = declined.get(id);
@@ -410,6 +428,9 @@ final class FurnaceFeeder {
             return false;
         }
         List<HomeFinder.Pos> stops = feedStops(golem, held, now);
+        if (!canPlanPaths(golem) && (!stops.isEmpty() || fromSupply.contains(id))) {
+            return true; // in the air this tick: held off, not declined, and asked again once it lands
+        }
         if (!stops.isEmpty() && startFeed(golem, held.getType(), stops, now)) {
             fromSupply.add(id);
             return true;
@@ -454,9 +475,17 @@ final class FurnaceFeeder {
     }
 
     private boolean offerBucket(CopperGolem golem, ItemStack held, long now) {
-        return switch (refillPlan(golem, held.getAmount())) {
-            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now);
-            case WAIT_IN_FUEL -> start(golem, Kind.FUEL_STORE, fuelStore(golem, held), null, Material.BUCKET, null, now);
+        Refill plan = refillPlan(golem, held.getAmount());
+        if ((plan == Refill.FILL || plan == Refill.WAIT_IN_FUEL) && !canPlanPaths(golem)) {
+            return true; // in the air this tick: held off, not declined, and asked again once it lands
+        }
+        return switch (plan) {
+            // No way to the cauldron just now (the pathfinder can miss one under load): wait in
+            // [Fuel] like a second bucket would, rather than going back to [Overflow], which
+            // isn't fetched from again for homeless-retry-minutes.
+            case FILL -> start(golem, Kind.BUCKET_FILL, lavaCauldron(golem), null, Material.BUCKET, null, now)
+                    || storeToWait(golem, held, now);
+            case WAIT_IN_FUEL -> startStore(golem, held, now);
             default -> false; // sorted like anything else
         };
     }
@@ -517,6 +546,52 @@ final class FurnaceFeeder {
                 }
             }
         }
+        retryStores(now);
+    }
+
+    /**
+     * Golems that couldn't bring their fuel or bucket to a [Fuel] container (its spot was crowded,
+     * say) try again. Nothing moves fuel from [Overflow] to [Fuel], so giving up after one try
+     * left filled lava buckets there for good.
+     */
+    private void retryStores(long now) {
+        for (UUID id : new ArrayList<>(storing.keySet())) {
+            StoreTry t = storing.get(id);
+            if (!(plugin.getServer().getEntity(id) instanceof CopperGolem golem) || !golem.isValid() || !plugin.manages(golem)
+                    || golem.getEquipment().getItemInMainHand().getType() != t.type()) {
+                storing.remove(id); // stored, dropped, or no longer ours to send
+                continue;
+            }
+            if (jobs.containsKey(id) || now < t.nextAt() || golem.isLeashed() || golem.isInsideVehicle()
+                    || !canPlanPaths(golem)) {
+                continue;
+            }
+            ItemStack held = golem.getEquipment().getItemInMainHand();
+            if (fuelStore(golem, held) == null) {
+                storing.remove(id); // no room in any: sorted like anything else
+            } else if (!startStore(golem, held, now)) {
+                storeFailed(golem, null, held.getType(), now);
+            }
+        }
+    }
+
+    /** One more failed try at bringing this to a [Fuel] container: another soon, or after STORE_TRIES it's sorted. */
+    private void storeFailed(CopperGolem golem, HomeFinder.Pos store, Material type, long now) {
+        UUID id = golem.getUniqueId();
+        StoreTry before = storing.get(id);
+        int given = (before != null && before.type() == type ? before.given() : 0) + 1;
+        if (given >= STORE_TRIES) {
+            storing.remove(id);
+            if (store != null) {
+                giveUp(golem, store, now);
+            }
+            return;
+        }
+        if (store != null) {
+            // Skipped a little past the next try, so that one goes to another container if there is one.
+            failed.computeIfAbsent(id, k -> new HashMap<>()).put(store, now + STORE_RETRY_MILLIS + 1_000);
+        }
+        storing.put(id, new StoreTry(type, given, now + STORE_RETRY_MILLIS));
     }
 
     private boolean emptyHanded(UUID id) {
@@ -577,11 +652,56 @@ final class FurnaceFeeder {
     private List<Furnace> usableFurnaces(CopperGolem golem, long now) {
         List<Furnace> furnaces = new ArrayList<>();
         for (BlockState state : HomeFinder.containersInRange(golem, FurnaceFeeder::isFurnace)) {
-            if (state instanceof Furnace furnace && usable(golem, furnace, now)) {
-                furnaces.add(furnace);
+            if (state instanceof Furnace furnace) {
+                if (plugin.debug()) {
+                    noteStuckInput(furnace);
+                }
+                if (usable(golem, furnace, now)) {
+                    furnaces.add(furnace);
+                }
             }
         }
         return furnaces;
+    }
+
+    /**
+     * The item in the furnace's input slot if this kind of furnace can't cook it (cooked chicken a
+     * hopper pushed in, say), else null. It stays there for good: it never cooks, so it never
+     * reaches the output slot, and neither hoppers nor golems take anything out of the input slot.
+     */
+    ItemStack stuckInput(Furnace furnace) {
+        ItemStack in = furnace.getInventory().getSmelting();
+        return isEmpty(in) || canSmelt(furnace.getType(), in.getType()) ? null : in;
+    }
+
+    /**
+     * Debug: say once when a labelled furnace, or one a hopper feeds (a hand-built smelter), has
+     * an item in its input slot it can't cook. Unlabelled furnaces nothing feeds are left out.
+     */
+    private void noteStuckInput(Furnace furnace) {
+        Block block = furnace.getBlock();
+        List<Object> key = List.of(block.getWorld().getUID(), HomeFinder.Pos.of(block));
+        ItemStack stuck = stuckInput(furnace);
+        if (stuck == null) {
+            stuckReported.remove(key);
+            return;
+        }
+        if (stuckReported.get(key) == stuck.getType()) {
+            return;
+        }
+        boolean fed = HopperLines.fedByHopper(block.getWorld(), Set.of(HomeFinder.Pos.of(block)));
+        if (!fed && !labelsOf(furnace.getInventory()).hasItemRules()) {
+            return;
+        }
+        if (stuckReported.size() >= 1024) {
+            stuckReported.clear();
+        }
+        stuckReported.put(key, stuck.getType());
+        String kind = pretty(block.getType()).toLowerCase(java.util.Locale.ROOT);
+        plugin.getLogger().info(String.format("The %s at %s has %d %s in its input slot%s. A %s can't cook it, and"
+                + " hoppers and golems never take items out of the input slot, so it stays there and blocks the %s"
+                + " until a player takes it out.", kind, at(block), stuck.getAmount(), stuck.getType(),
+                fed ? " (a hopper feeds it)" : "", kind, kind));
     }
 
     /**
@@ -648,9 +768,12 @@ final class FurnaceFeeder {
                 continue; // burning a fuel lower on the list: let it run out, then switch
             }
             HomeFinder.Pos pos = HomeFinder.Pos.of(furnace.getBlock());
-            if (fuelNeeded(furnace, pick.type()) > 0 && !takenByOther(id, pos, Kind.FUEL_TAKE, Kind.FUEL_PUT)
-                    && start(golem, Kind.FUEL_TAKE, pick.source(), pos, pick.type(), null, now)) {
-                return;
+            if (fuelNeeded(furnace, pick.type()) > 0
+                    && !takenByOther(id, pos, Kind.FUEL_TAKE, Kind.FUEL_PUT)) {
+                if (start(golem, Kind.FUEL_TAKE, pick.source(), pos, pick.type(), null, now)) {
+                    return;
+                }
+                sources = null; // no way to that [Fuel] container: look again without it
             }
         }
         // 4. Items to cook from a [Furnace Supply], for furnaces running low.
@@ -889,10 +1012,15 @@ final class FurnaceFeeder {
         return total;
     }
 
-    /** The nearest container in range with a [Fuel] sign holding this fuel (not locked or [No Golems]). */
+    /**
+     * The nearest container in range with a [Fuel] sign holding this fuel (not locked or [No Golems]),
+     * passing over ones this golem just failed to reach. Without that, one walled-off or crowded
+     * [Fuel] chest kept golems from a farther one, and from the furnace work after fuel.
+     */
     private Block fuelSource(CopperGolem golem, Location at, boolean riding, Material type) {
         for (BlockState state : HomeFinder.containersInRange(at, riding, t -> !isFurnace(t) && !HopperLines.isHopper(t))) {
-            if (!(state instanceof Container container) || HomeFinder.isLocked(state)) {
+            if (!(state instanceof Container container) || HomeFinder.isLocked(state) || (golem != null
+                    && gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(state.getBlock()), System.currentTimeMillis()))) {
                 continue;
             }
             Inventory inventory = container.getInventory();
@@ -915,8 +1043,14 @@ final class FurnaceFeeder {
      * furnace through a hopper for an empty bucket: the hopper would put it in the fuel slot.
      */
     private Block fuelStore(CopperGolem golem, ItemStack item) {
+        return fuelStore(golem, item, -1);
+    }
+
+    /** The same, passing over containers the golem just failed to reach (`now`), or not (-1). */
+    private Block fuelStore(CopperGolem golem, ItemStack item, long now) {
         for (BlockState state : HomeFinder.containersInRange(golem, t -> !isFurnace(t) && !HopperLines.isHopper(t))) {
-            if (state instanceof Container container && !HomeFinder.isLocked(state)) {
+            if (state instanceof Container container && !HomeFinder.isLocked(state)
+                    && (now < 0 || !gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(state.getBlock()), now))) {
                 ChestLabels.Labels labels = ChestLabels.of(container.getInventory(), plugin.groups(), false, plugin.signLabels());
                 if (labels.fuel() && !labels.noGolems() && ChestMatcher.hasRoom(item, container.getInventory())
                         && claimAllows(golem, state.getBlock())
@@ -927,6 +1061,23 @@ final class FurnaceFeeder {
             }
         }
         return null;
+    }
+
+    /**
+     * Send the golem to the nearest [Fuel] container it can get to with what it holds. One it just
+     * failed to reach is only tried when there's no other. False if there's none, or no way to any.
+     */
+    private boolean startStore(CopperGolem golem, ItemStack held, long now) {
+        for (Block store = fuelStore(golem, held, now); store != null; store = fuelStore(golem, held, now)) {
+            if (start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now)) {
+                return true;
+            }
+            if (!gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(store), now)) {
+                return false; // can't happen (start notes it), but never loop on the same one
+            }
+        }
+        Block any = fuelStore(golem, held);
+        return any != null && start(golem, Kind.FUEL_STORE, any, null, held.getType(), null, now);
     }
 
     /**
@@ -1041,10 +1192,8 @@ final class FurnaceFeeder {
                           List<HomeFinder.Pos> stops, long now) {
         Reach.Spot spot = spotFor(golem, walkTo);
         if (spot == null) {
-            if (kind != Kind.FUEL_TAKE) {
-                noPath(golem, walkTo, now);
-            }
-            return false; // try another source or furnace next time
+            noPath(golem, walkTo, now);
+            return false; // the caller tries another, or the next check does
         }
         jobs.put(golem.getUniqueId(), new Job(kind, golem.getWorld().getUID(), HomeFinder.Pos.of(walkTo), furnace, type,
                 spot.target(), now, stops, new WalkClock(spot.target(), now)));
@@ -1111,6 +1260,13 @@ final class FurnaceFeeder {
                 case BUCKET_FILL -> fillBucket(golem, target, now);
                 case FUEL_STORE, SUPPLY_RETURN -> {
                     store(golem, target, held);
+                    if (job.kind() == Kind.FUEL_STORE) {
+                        if (golem.getEquipment().getItemInMainHand().isEmpty()) {
+                            storing.remove(golem.getUniqueId());
+                        } else { // it filled up meanwhile: another one, or this one again
+                            storeFailed(golem, job.target(), job.type(), now);
+                        }
+                    }
                     yield false;
                 }
             };
@@ -1124,10 +1280,17 @@ final class FurnaceFeeder {
         }
         if (job.clock().expired(golem, now)) {
             golem.getPathfinder().stopPathfinding();
-            giveUp(golem, job.target(), now);
+            if (job.kind() == Kind.FUEL_STORE) {
+                storeFailed(golem, job.target(), job.type(), now);
+            } else {
+                giveUp(golem, job.target(), now);
+            }
             if (plugin.debug()) {
+                StoreTry t = job.kind() == Kind.FUEL_STORE ? storing.get(golem.getUniqueId()) : null;
                 plugin.getLogger().info(golem.getType() + " couldn't get to the " + pretty(target.getType()) + " at "
-                        + at(target) + " (" + job.clock().reason(now) + "); trying again later");
+                        + at(target) + " (" + job.clock().reason(now) + "); " + (job.kind() != Kind.FUEL_STORE ? "trying again later"
+                        : t != null ? "try " + t.given() + " of " + STORE_TRIES + ", trying again in " + STORE_RETRY_MILLIS / 1000 + "s"
+                        : "sorting the " + pretty(job.type()) + " instead"));
             }
             if (job.kind() == Kind.FEED && job.stops().size() > 1) {
                 return startFeed(golem, job.type(), job.stops().subList(1, job.stops().size()), now);
@@ -1318,8 +1481,14 @@ final class FurnaceFeeder {
      * sorted into a [Fuel] container, so without this it would end up in [Overflow].
      */
     private boolean returnFuel(CopperGolem golem, ItemStack held, long now) {
-        Block store = fuelStore(golem, held);
-        return store != null && start(golem, Kind.FUEL_STORE, store, null, held.getType(), null, now);
+        if (fuelStore(golem, held) == null) {
+            return false;
+        }
+        if (startStore(golem, held, now)) {
+            return true;
+        }
+        storeFailed(golem, null, held.getType(), now); // no way there right now (the golem is mid-step, say)
+        return false;
     }
 
     /** Take what the furnace made (up to carry-amount); the golem then sorts it like any pickup. */
@@ -1469,10 +1638,15 @@ final class FurnaceFeeder {
         if (canFill && start(golem, Kind.BUCKET_FILL, full, null, Material.BUCKET, null, now)) {
             return true;
         }
+        return storeToWait(golem, bucket, now);
+    }
+
+    /** Put an empty bucket in a [Fuel] container to wait for dripping lava (bucketPlan STORE); false to sort it. */
+    private boolean storeToWait(CopperGolem golem, ItemStack bucket, long now) {
         Block drip = dripCauldron(golem);
         Block store = drip == null ? null : fuelStore(golem, bucket);
         if (bucketPlan(false, drip != null && claimAllows(golem, drip), store != null) == BucketPlan.STORE) {
-            return start(golem, Kind.FUEL_STORE, store, null, Material.BUCKET, null, now);
+            return startStore(golem, bucket, now);
         }
         return false; // sorted like anything else
     }
@@ -1493,7 +1667,7 @@ final class FurnaceFeeder {
         hand(golem, lava);
         Block store = fuelStore(golem, lava);
         homes.startSearch(golem, Material.LAVA_BUCKET, store != null ? store : cauldron);
-        return store != null && start(golem, Kind.FUEL_STORE, store, null, Material.LAVA_BUCKET, null, now);
+        return returnFuel(golem, lava, now);
     }
 
     private void store(CopperGolem golem, Block block, ItemStack held) {
@@ -1538,6 +1712,18 @@ final class FurnaceFeeder {
         equipment.setItemInMainHandDropChance(GolemCarry.GUARANTEED_DROP);
     }
 
+    /**
+     * Whether vanilla plans a path for this golem now. A ground mob gets none while it's in the air
+     * (stepping up or down a block, a hop), so every furnace, cauldron and [Fuel] container then
+     * reads as having no way to it: it was skipped for SKIP_AFTER_NO_PATH_MILLIS and the item
+     * sorted instead. Empty buckets bound for [Fuel] went back to [Overflow] that way, not
+     * fetched again for homeless-retry-minutes.
+     */
+    static boolean canPlanPaths(org.bukkit.entity.Entity golem) {
+        // In water or lava it may (vanilla swims); the block at its feet tells, without isInWater/isInLava.
+        return golem.isOnGround() || golem.isInsideVehicle() || golem.getLocation().getBlock().isLiquid();
+    }
+
     /** No walkable spot by this block right now: skip it briefly (SKIP_AFTER_NO_PATH_MILLIS). */
     private void noPath(CopperGolem golem, Block block, long now) {
         failed.computeIfAbsent(golem.getUniqueId(), k -> new HashMap<>())
@@ -1571,6 +1757,7 @@ final class FurnaceFeeder {
             }
         }
         jobs.clear();
+        storing.clear();
     }
 
     /** Settings changed: forget cached answers. */

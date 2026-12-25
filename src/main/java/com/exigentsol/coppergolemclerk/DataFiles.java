@@ -15,7 +15,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Reading and writing the plugin's own files (groups.yml, stats.yml, golems.yml,
+ * Reading and writing the plugin's own files (config.yml, groups.yml, stats.yml, golems.yml,
  * golem-sightings.yml) so that neither a crash nor a full disk loses what they held.
  *
  * YamlConfiguration.save empties the file and then writes it, so a write that fails part way
@@ -67,7 +67,7 @@ final class DataFiles {
      * on its first start) gets config.yml's permissions and group, so the same account can edit it.
      */
     static void writeAtomically(File target, String text) throws IOException {
-        Path dest = target.toPath();
+        Path dest = followLink(target.toPath());
         Path tmp = dest.resolveSibling("." + target.getName() + "-" + System.nanoTime() + ".tmp");
         try {
             Files.createDirectories(dest.toAbsolutePath().getParent());
@@ -85,6 +85,93 @@ final class DataFiles {
             }
         } finally {
             Files.deleteIfExists(tmp);
+        }
+    }
+
+    /**
+     * Write a file an admin edits by hand (config.yml, groups.yml) so that it's never left cut
+     * short, and keeps its owner where that can be done.
+     *
+     * The whole text goes to a temporary file first. If that file has the same owner as the old
+     * one (the server's account owns both, the usual case), it's moved over the old one, as
+     * writeAtomically does. If the old file belongs to someone else (an admin's account, with the
+     * server allowed to write it through its group), a rename would hand it to the server's
+     * account, so it's written in place instead, with the full copy kept until that write is done.
+     * If the in-place write fails part way (a full disk), the full copy is moved over it after
+     * all: the right settings matter more than who owns the file. The log says so.
+     *
+     * A symbolic link (one config.yml shared by several servers, say) is followed: the file it
+     * points to is written, and the link stays. If the rename can't be done at all (a config.yml
+     * mounted on its own into a container can't be replaced: "device or resource busy"), the
+     * file is written in place, as 3.4.1 and earlier always did.
+     */
+    static void writeKeepingOwner(File target, String text, Logger log) throws IOException {
+        Path dest = followLink(target.toPath());
+        if (!Files.exists(dest)) {
+            writeAtomically(dest.toFile(), text);
+            return;
+        }
+        Path tmp = dest.resolveSibling("." + dest.getFileName() + "-" + System.nanoTime() + ".tmp");
+        try {
+            Files.writeString(tmp, text, StandardOpenOption.CREATE_NEW);
+            keepAttributes(dest, tmp);
+            if (sameOwner.test(dest, tmp)) {
+                try {
+                    rename.move(tmp, dest);
+                    return;
+                } catch (IOException renameFailed) {
+                    // can't be replaced (a mount point, say): write it in place below
+                }
+            }
+            try {
+                Files.writeString(dest, text); // in place: its owner stays
+            } catch (IOException e) {
+                rename.move(tmp, dest);
+                log.warning("Couldn't write " + target.getName() + " in place (" + e.getMessage() + "), so it was replaced"
+                        + " with a new copy instead: its settings are right, but it now belongs to the server's account.");
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    /** Whether two files have the same owner; tests swap it to act out an admin-owned file. */
+    static java.util.function.BiPredicate<Path, Path> sameOwner = DataFiles::ownersMatch;
+
+    private static boolean ownersMatch(Path a, Path b) {
+        try {
+            return Files.getOwner(a).equals(Files.getOwner(b));
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            return true; // no owners to keep (or can't tell): the rename is the safe write
+        }
+    }
+
+    /** Moves the full copy over the file; tests swap it to act out a file that can't be replaced. */
+    interface Rename {
+        void move(Path tmp, Path dest) throws IOException;
+    }
+
+    static Rename rename = DataFiles::replace;
+
+    /** The file a symbolic link points to (followed to the end), so writing it keeps the link; else the path itself. */
+    static Path followLink(Path path) {
+        Path at = path;
+        for (int hops = 0; hops < 40 && Files.isSymbolicLink(at); hops++) {
+            try {
+                Path to = Files.readSymbolicLink(at);
+                at = at.toAbsolutePath().getParent().resolve(to).normalize();
+            } catch (IOException | UnsupportedOperationException | SecurityException e) {
+                return at;
+            }
+        }
+        return at;
+    }
+
+    private static void replace(Path tmp, Path dest) throws IOException {
+        try {
+            Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

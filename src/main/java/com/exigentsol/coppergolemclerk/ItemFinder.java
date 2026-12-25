@@ -371,15 +371,15 @@ final class ItemFinder implements Listener {
     }
 
     /**
-     * May this player see this container through /cgc find: not locked, and in a claim they
-     * own, or (with find-outside-own-claims) unclaimed or in a claim where they have container
-     * trust.
+     * May this player see this container through /cgc find: not locked (or locked and they have
+     * its key, as Claims.hasKey tells), and in a claim they own, or (with find-outside-own-claims)
+     * unclaimed or in a claim where they have container trust.
      */
     private boolean visible(Player player, BlockState state) {
-        if (HomeFinder.isLocked(state)) {
+        Claims claims = plugin.claims();
+        if (HomeFinder.isLocked(state) && !claims.hasKey(player, state)) {
             return false;
         }
-        Claims claims = plugin.claims();
         if (claims.ownsClaimAt(player, state.getLocation())) {
             return true;
         }

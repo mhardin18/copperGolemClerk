@@ -29,6 +29,7 @@ final class ScriptGolem extends CopperGolemMock {
 
     ScriptGolem(ServerMock server) {
         super(server, UUID.randomUUID());
+        setOnGround(true); // standing, as a golem mostly is (MockBukkit starts entities in the air)
     }
 
     /** Who it was told to look at (MockBukkit's lookAt isn't implemented). */

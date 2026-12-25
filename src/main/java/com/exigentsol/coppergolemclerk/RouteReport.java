@@ -70,37 +70,10 @@ final class RouteReport {
         }
         ItemStack one = item.asOne();
         HomeFinder.Homes homes = plugin.sortListener().homes().homesAt(from, one);
-
-        List<Entry> pick;
-        List<Entry> highOnly = List.of();
-        String kind;
-        if (!plugin.preferMatchingChests()) {
-            Set<HomeFinder.Pos> all = new HashSet<>(homes.allMatching());
-            all.addAll(homes.overflow());
-            if (plugin.allowEmptyChests()) {
-                all.addAll(homes.empty());
-            }
-            pick = entries(from, all, one);
-            kind = "a chest that takes it";
-            say(to, NamedTextColor.YELLOW, "prefer-matching-chests is off: vanilla picks, so any of these can win.");
-        } else {
-            SortListener.Pick chosen = SortListener.choose(homes, plugin.allowEmptyChests(), plugin.overflowBeforeEmpty());
-            Set<HomeFinder.Pos> low = homes.high().isEmpty() ? chosen.set() : SortListener.lowOf(chosen.set(), homes.high());
-            if (!homes.high().isEmpty() && low.isEmpty() && !chosen.set().isEmpty()) {
-                highOnly = entries(from, chosen.set(), one); // the plugin walks the golem there itself
-                low = Set.of();
-            } else {
-                highOnly = entries(from, homes.high().isEmpty() ? Set.of() : intersect(chosen.set(), homes.high()), one);
-            }
-            pick = entries(from, low, one);
-            kind = chosen.kind().equals("matching chest") ? "a matching chest"
-                    : chosen.kind().equals("overflow chest") ? "an overflow chest (no chest matches)" : "an empty chest (no chest matches)";
-        }
-        if (!highOnly.isEmpty() && pick.isEmpty()) {
-            pick = highOnly;
-            highOnly = List.of();
-            kind += " out of vanilla's reach (nothing nearer qualifies, so the plugin walks the golem there)";
-        }
+        Routed routed = routed(from, one, homes, to);
+        List<Entry> pick = routed.pick();
+        List<Entry> highOnly = routed.highOnly();
+        String kind = routed.kind();
 
         if (pick.isEmpty()) {
             say(to, NamedTextColor.RED, "No chest in range takes " + name + " (search-distance " + HomeFinder.searchDistance() + ").");
@@ -173,6 +146,74 @@ final class RouteReport {
             }
         }
         say(to, NamedTextColor.DARK_GRAY, "A golem that recently failed to reach a chest may skip it for a while.");
+    }
+
+    /** What golems at from would do with one of an item: the chests they take it to, and the high ones that also qualify. */
+    private record Routed(List<Entry> pick, List<Entry> highOnly, String kind) {
+    }
+
+    /** to: told about prefer-matching-chests being off, or null to say nothing. */
+    private Routed routed(Location from, ItemStack one, HomeFinder.Homes homes, CommandSender to) {
+        List<Entry> pick;
+        List<Entry> highOnly = List.of();
+        String kind;
+        if (!plugin.preferMatchingChests()) {
+            Set<HomeFinder.Pos> all = new HashSet<>(homes.allMatching());
+            all.addAll(homes.overflow());
+            if (plugin.allowEmptyChests()) {
+                all.addAll(homes.empty());
+            }
+            pick = entries(from, all, one);
+            kind = "a chest that takes it";
+            if (to != null) {
+                say(to, NamedTextColor.YELLOW, "prefer-matching-chests is off: vanilla picks, so any of these can win.");
+            }
+        } else {
+            SortListener.Pick chosen = SortListener.choose(homes, plugin.allowEmptyChests(), plugin.overflowBeforeEmpty());
+            Set<HomeFinder.Pos> low = homes.high().isEmpty() ? chosen.set() : SortListener.lowOf(chosen.set(), homes.high());
+            if (!homes.high().isEmpty() && low.isEmpty() && !chosen.set().isEmpty()) {
+                highOnly = entries(from, chosen.set(), one); // the plugin walks the golem there itself
+                low = Set.of();
+            } else {
+                highOnly = entries(from, homes.high().isEmpty() ? Set.of() : intersect(chosen.set(), homes.high()), one);
+            }
+            pick = entries(from, low, one);
+            kind = chosen.kind().equals("matching chest") ? "a matching chest"
+                    : chosen.kind().equals("overflow chest") ? "an overflow chest (no chest matches)" : "an empty chest (no chest matches)";
+        }
+        if (!highOnly.isEmpty() && pick.isEmpty()) {
+            pick = highOnly;
+            highOnly = List.of();
+            kind += " out of vanilla's reach (nothing nearer qualifies, so the plugin walks the golem there)";
+        }
+        return new Routed(pick, highOnly, kind);
+    }
+
+    /**
+     * One line for /cgc check with an item in hand: the chest golems sorting where the player
+     * stands would take it to, or that none takes it.
+     */
+    void nearest(CommandSender to, Location from, ItemStack item, java.util.function.Predicate<Block> visible) {
+        if (!plugin.enabledIn(from.getWorld())) {
+            return;
+        }
+        String name = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        ItemStack one = item.asOne();
+        Routed routed = routed(from, one, plugin.sortListener().homes().homesAt(from, one), null);
+        if (routed.pick().isEmpty()) {
+            say(to, NamedTextColor.YELLOW, "No chest in range of here takes " + name + ": golems here would "
+                    + (plugin.returnUnsortableItems() ? "take it back to where they found it." : "keep holding it."));
+            return;
+        }
+        Entry e = routed.pick().getFirst();
+        this.visible = visible;
+        try {
+            say(to, NamedTextColor.GREEN, "Golems sorting here would take it to " + routed.kind() + ": " + line(e)
+                    + (routed.pick().size() > 1 ? " (or one of " + (routed.pick().size() - 1) + " more that tie)" : ""));
+        } finally {
+            this.visible = b -> true;
+        }
+        say(to, NamedTextColor.GRAY, "Look at a copper chest and run /cgc route for the full picture.");
     }
 
     private static Set<HomeFinder.Pos> intersect(Set<HomeFinder.Pos> a, Set<HomeFinder.Pos> b) {

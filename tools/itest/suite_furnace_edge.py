@@ -290,3 +290,42 @@ def _(c):
         return [(c.elapsed() > 60, "watched 60s"), expect(c, "supply", "*", 27), (not lag, f"server kept up; got: {lag[:1]}"),
                 no_errors(c)]
     return check
+
+
+@scenario("furnace-edge-input-cant-cook", "furnace-edge", 60, "A hand-built smelter (chest, hopper, unlabelled furnace) with 12 cooked chicken in the furnace's input slot: the debug log says so once, /cgc check on the furnace says so, and the chicken stays put.")
+def _(c):
+    furnace(c, "furnace", 8, 10, input=("cooked_chicken", 12))
+    hopper(c, "hopper", 8, 10, "down")
+    c.chest("feeder", 8, 10, dy=2)
+    c.golem(4, 10)
+    x, y, z = c.abs(8, 10)
+    line = f"The furnace at {x},{y},{z} has 12 COOKED_CHICKEN in its input slot (a hopper feeds it)."
+
+    def check():
+        seen = [l for l in c.cell_lines() if line in l]
+        reply = re.sub(r"§.", "", c.r.cmd(f"cgc check {x} {y} {z}"))
+        return [(c.elapsed() > 20, "waited 20s"),
+                (len(seen) == 1, f"the debug line once (got {len(seen)}): {line}"),
+                ("Its input slot holds 12 cooked chicken, which a furnace can't cook." in reply,
+                 f"/cgc check says so; got: {reply.strip()[:300]}"),
+                (c.r.cmd(f"data get block {x} {y} {z} Items[{{Slot:0b}}].count").strip().endswith("12"),
+                 "the 12 cooked chicken are still in the input slot"),
+                no_errors(c)]
+    return check
+
+
+@scenario("furnace-edge-nearest-fuel-walled-off", "furnace-edge", 180, "Two [Fuel] chests with coal, the nearer one walled in with glass: a golem brings the furnace coal from the farther one, and keeps up the other furnace work (raw iron from [Furnace Supply]).")
+def _(c):
+    furnace(c, "furnace", 12, 4, input=("raw_iron", 1), label="[raw iron]")
+    supply(c, dx=16, dz=4)
+    c.chest("near", 6, 10, [("coal", 16)])
+    c.sign(6, 10, "[Fuel]")
+    for dx, dz in ((5, 10), (7, 10), (6, 11), (5, 9), (7, 9), (6, 8)):  # its sign is at (6, 9)
+        for dy in range(3):
+            c.block(dx, dz, "glass", dy=dy)
+    c.chest("far", 4, 18, [("coal", 16)])
+    c.sign(4, 18, "[Fuel]")
+    c.golem(8, 8)
+    return lambda: [("passed" in c.r.cmd("execute if block {} {} {} minecraft:oak_wall_sign".format(*c.abs(6, 9))).lower(), "the near chest's [Fuel] sign is there"),
+                    expect(c, "near", "coal", 16), (c.count("far", "coal") < 16, f"far has {c.count('far', 'coal')} coal (want under 16)"),
+                    (c.count("supply", "raw_iron") == 0, f"supply has {c.count('supply', 'raw_iron')} raw iron (want 0)"), no_errors(c)]

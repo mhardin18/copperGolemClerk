@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.exigentsol"
-version = "3.4.1"
+version = "3.4.2"
 
 repositories {
     mavenCentral()
@@ -20,8 +20,11 @@ repositories {
 
 // The newest Paper API to build and test against, and the oldest Paper build the plugin supports
 // (PaperSupport.MIN_BUILD: Paper added the golem sorting event in 26.3 build 190).
-val paperApi = "26.3.build.244-stable"
+val paperApi = "26.4.build.71-alpha"
 val minPaperApi = "26.3.build.190-stable"
+// The Paper API the unit tests run on: MockBukkit has no 26.4 build yet, and the newest one
+// (mockbukkit-v26.3) refuses any other API. Paper 26.4 itself is tested on pluginDev (tools/itest).
+val testPaperApi = "26.3.build.277-stable"
 
 // The oldest supported API, used only to check the plugin still compiles against it.
 val minPaper: Configuration by configurations.creating
@@ -30,10 +33,10 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApi")
     // Anonymous usage statistics (bstats.org), bundled into the jar.
     implementation("org.bstats:bstats-bukkit:3.2.1")
-    testImplementation("io.papermc.paper:paper-api:$paperApi")
+    testImplementation("io.papermc.paper:paper-api:$testPaperApi")
     minPaper("io.papermc.paper:paper-api:$minPaperApi")
     // A fake Paper server for unit tests of the code that calls the Paper API.
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

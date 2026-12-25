@@ -371,6 +371,24 @@ class SortListenerMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aRefusedTargetIsLoggedOnceAMinuteAndAnAllowedOneEveryTime() {
+        setting("debug", "true");
+        Block empty = chest(4, 0);
+        Block labelled = chest(8, 0);
+        sign(labelled, "[logs]");
+        ScriptGolem g = golemAt(0, 0, item(LOG, 2));
+        for (int i = 0; i < 5; i++) {
+            assertFalse(validate(g, empty));
+            assertTrue(validate(g, labelled));
+        }
+        assertEquals(1, log.stream().filter(l -> l.contains("may target CHEST at 4,")).count(), log.toString());
+        assertEquals(5, log.stream().filter(l -> l.contains("may target CHEST at 8,")).count(), log.toString());
+        ScriptGolem other = golemAt(0, 10, item(LOG, 2));
+        assertFalse(validate(other, empty));
+        assertEquals(2, log.stream().filter(l -> l.contains("may target CHEST at 4,")).count(), "another golem: its own line");
+    }
+
+    @Test
     void withNoMatchingChestOverflowComesBeforeEmptyUnlessConfiguredOtherwise() {
         setting("debug", "true");
         Block empty = chest(4, 0);

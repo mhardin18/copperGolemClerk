@@ -402,6 +402,10 @@ final class GolemRescue {
         if (d < walk.best() - 1) {
             walks.put(golem.getUniqueId(), walk = new Walk(walk.home(), walk.started(), d, now));
         }
+        if (!Awake.is(golem) && now - walk.started() <= MAX_WALK_MILLIS) {
+            // Paused by Paper, not stuck: its time to get closer starts again when it wakes.
+            walks.put(golem.getUniqueId(), walk = new Walk(walk.home(), walk.started(), walk.best(), now));
+        }
         if (now - walk.bestAt() > NO_PROGRESS_MILLIS || now - walk.started() > MAX_WALK_MILLIS) {
             golem.getPathfinder().stopPathfinding();
             gaveUp(golem, walk.home(), "is lost at " + Alerts.at(at) + ", " + Math.round(d)

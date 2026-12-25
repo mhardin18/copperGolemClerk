@@ -403,6 +403,37 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
+    void aLeashedGolemStopsWalkingAndKeepsNoMark() {
+        // Every other plugin job lets a leashed golem go: walking it on fought the lead until the walk stalled.
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        int stops = g.stops;
+        g.leashed = true; // a player took it on a lead
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+        assertEquals(stops + 1, g.stops, "stopped, not walked on against the lead");
+        assertFalse(reach().holdsSearch(g.getUniqueId()), "no try to come back for");
+        assertFalse(reach().recentlyFailed(g.getUniqueId(), HomeFinder.Pos.of(c)), "the chest isn't marked as unreachable");
+    }
+
+    @Test
+    void aGolemPutInABoatStopsWalking() {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        org.bukkit.entity.Cow cow = world.spawn(new Location(world, 1.5, FLOOR, 1.5), org.bukkit.entity.Cow.class);
+        cow.addPassenger(g);
+        assertTrue(g.isInsideVehicle());
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()));
+    }
+
+    @Test
     void deadGolemDropsTheJob() {
         assertNull(setting("deliver-reach", "4"));
         Block c = highChest(3, 0, "[dirt]");
@@ -441,7 +472,7 @@ class ReachMorePaperTest extends PaperTest {
     }
 
     @Test
-    void givingUpMarksTheChestAsFailedForAMinute() throws Exception {
+    void givingUpMarksTheChestAsFailed() throws Exception {
         debugLog();
         assertNull(setting("deliver-reach", "4"));
         Block c = highChest(3, 0, "[dirt]");
@@ -491,6 +522,179 @@ class ReachMorePaperTest extends PaperTest {
         assertTrue(logged("couldn't get within reach of a far chest"), log.toString());
     }
 
+    // ---- trying again, and the search clock
+
+    @Test
+    void aGivenUpWalkIsTriedAgainBeforeTheChestIsSkipped() throws Exception {
+        debugLog();
+        long[] now = {System.currentTimeMillis()};
+        ReachDelivery.clock = () -> now[0];
+        try {
+            assertNull(setting("deliver-reach", "4"));
+            Block c = highChest(3, 0, "[dirt]");
+            PathGolem g = pg(0, 0);
+            UUID id = g.getUniqueId();
+            carry(g, Material.DIRT, 3);
+            assertFalse(reach().holdsSearch(id));
+            for (int t = 1; t <= ReachDelivery.MAX_TRIES; t++) {
+                assertTrue(reach().start(g, halves(c), Material.DIRT), "try " + t);
+                assertTrue(reach().holdsSearch(id), "walking: its search clock is held (try " + t + ")");
+                stall(g);
+                reach().tick();
+                assertFalse(reach().isDelivering(id));
+                assertTrue(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "skipped for a moment (try " + t + ")");
+                assertTrue(logged("try " + t + " of " + ReachDelivery.MAX_TRIES), log.toString());
+                if (t < ReachDelivery.MAX_TRIES) {
+                    assertTrue(reach().holdsSearch(id), "still held between tries");
+                    assertTrue(logged("trying again in"), log.toString());
+                    now[0] += ReachDelivery.RETRY_AFTER_MILLIS + 1;
+                    reach().tick();
+                    assertFalse(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "free to try again");
+                }
+            }
+            assertFalse(reach().holdsSearch(id), "after the last try the search runs on (to [Overflow] in time)");
+            assertTrue(logged("trying others"), log.toString());
+            now[0] += ReachDelivery.RETRY_AFTER_MILLIS + 1;
+            reach().tick();
+            assertTrue(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "skipped for a minute after the last try");
+            assertEquals(3, g.getEquipment().getItemInMainHand().getAmount());
+        } finally {
+            ReachDelivery.clock = System::currentTimeMillis;
+        }
+    }
+
+    @Test
+    void theSkipAfterTheLastTryDoesNotRunOutWhileTheGolemIsPaused() throws Exception {
+        long[] now = {System.currentTimeMillis()};
+        ReachDelivery.clock = () -> now[0];
+        try {
+            assertNull(setting("deliver-reach", "4"));
+            Block c = highChest(3, 0, "[dirt]");
+            PathGolem g = pg(0, 0);
+            UUID id = g.getUniqueId();
+            carry(g, Material.DIRT, 3);
+            for (int t = 1; t <= ReachDelivery.MAX_TRIES; t++) {
+                assertTrue(reach().start(g, halves(c), Material.DIRT), "try " + t);
+                stall(g);
+                reach().tick();
+                if (t < ReachDelivery.MAX_TRIES) {
+                    now[0] += ReachDelivery.RETRY_AFTER_MILLIS + 1;
+                    g.ticking = false; // the short wait between tries isn't stretched
+                    reach().tick();
+                    g.ticking = true;
+                    assertFalse(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "free to try again");
+                }
+            }
+            g.ticking = false;
+            for (int i = 0; i < 300; i++) { // 5 minutes paused
+                now[0] += 1000;
+                reach().tick();
+            }
+            g.ticking = true;
+            assertTrue(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "still skipped: it had no time to look elsewhere");
+            for (int i = 0; i < 61; i++) {
+                now[0] += 1000;
+                reach().tick();
+            }
+            assertFalse(reach().recentlyFailed(id, HomeFinder.Pos.of(c)), "a minute of running later, free to try again");
+        } finally {
+            ReachDelivery.clock = System::currentTimeMillis;
+        }
+    }
+
+    @Test
+    void theHoldEndsIfNoTryFollows() throws Exception {
+        long[] now = {System.currentTimeMillis()};
+        ReachDelivery.clock = () -> now[0];
+        try {
+            assertNull(setting("deliver-reach", "4"));
+            Block c = highChest(3, 0, "[dirt]");
+            PathGolem g = pg(0, 0);
+            carry(g, Material.DIRT, 3);
+            reach().start(g, halves(c), Material.DIRT);
+            stall(g);
+            reach().tick();
+            assertTrue(reach().holdsSearch(g.getUniqueId()));
+            now[0] += ReachDelivery.HOLD_BETWEEN_TRIES_MILLIS + 1;
+            reach().tick();
+            assertFalse(reach().holdsSearch(g.getUniqueId()), "it took up something else: the clock runs again");
+        } finally {
+            ReachDelivery.clock = System::currentTimeMillis;
+        }
+    }
+
+    @Test
+    void aDeliveryEndsTheTries() throws Exception {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(0, 0);
+        carry(g, Material.DIRT, 3);
+        reach().start(g, halves(c), Material.DIRT);
+        stall(g);
+        reach().tick();
+        Field f = ReachDelivery.class.getDeclaredField("failed");
+        f.setAccessible(true);
+        ((Map<?, ?>) f.get(reach())).clear();
+        reach().start(g, halves(c), Material.DIRT);
+        g.setLocation(spotBeside(c));
+        reach().tick();
+        assertTrue(g.getEquipment().getItemInMainHand().isEmpty(), "delivered");
+        assertFalse(reach().holdsSearch(g.getUniqueId()));
+    }
+
+    @Test
+    void anotherGolemOnTheSpotIsNoStall() throws Exception {
+        debugLog();
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(-3, 0);
+        carry(g, Material.DIRT, 3);
+        // Golems on every spot at the chest: nowhere else to go, so it waits its turn.
+        List<PathGolem> others = new ArrayList<>();
+        for (Reach.Spot s : Reach.spotsFor(world, halves(c))) {
+            if (s.row() <= 4) {
+                PathGolem o = new PathGolem(server);
+                o.setLocation(s.target());
+                server.registerEntity(o);
+                others.add(o);
+            }
+        }
+        assertFalse(others.isEmpty());
+        assertTrue(reach().start(g, halves(c), Material.DIRT));
+        stall(g);
+        reach().tick();
+        assertTrue(reach().isDelivering(g.getUniqueId()), "waiting for the spot, not given up");
+        assertFalse(reach().recentlyFailed(g.getUniqueId(), HomeFinder.Pos.of(c)));
+        // Waited its fill: a stall counts again.
+        Field f = ReachDelivery.class.getDeclaredField("busyWaited");
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<UUID, Long> waited = (Map<UUID, Long>) f.get(reach());
+        waited.put(g.getUniqueId(), ReachDelivery.BUSY_WAIT_MILLIS);
+        stall(g);
+        reach().tick();
+        assertFalse(reach().isDelivering(g.getUniqueId()), "given up after waiting too long");
+        assertTrue(logged("another golem on it"), log.toString());
+    }
+
+    @Test
+    void aBusySpotSendsItToAFreeOne() throws Exception {
+        assertNull(setting("deliver-reach", "4"));
+        Block c = highChest(3, 0, "[dirt]");
+        PathGolem g = pg(-3, 0);
+        carry(g, Material.DIRT, 3);
+        assertTrue(reach().start(g, halves(c), Material.DIRT));
+        Location first = g.moves.get(g.moves.size() - 1);
+        PathGolem o = new PathGolem(server);
+        o.setLocation(first);
+        server.registerEntity(o);
+        reach().tick();
+        Location now = g.moves.get(g.moves.size() - 1);
+        assertTrue(now.distanceSquared(first) > 0.5, "heads for another spot at the chest: " + first + " -> " + now);
+        assertNull(ReachDelivery.occupant(g, now));
+        assertTrue(reach().isDelivering(g.getUniqueId()));
+    }
+
     @SuppressWarnings("unchecked")
     private void stall(PathGolem g) throws Exception {
         Field jobs = ReachDelivery.class.getDeclaredField("jobs");
@@ -515,6 +719,20 @@ class ReachMorePaperTest extends PaperTest {
         // MockBukkit's chest doesn't track open(), so isOpen() stays false: check the close was scheduled and ran
         assertEquals(before + 1, server.getScheduler().getPendingTasks().size());
         server.getScheduler().performTicks(ReachDelivery.LID_OPEN_TICKS);
+        assertFalse(((Lidded) c.getState(false)).isOpen());
+    }
+
+    @Test
+    void aFlashedLidIsClosedWhenThePluginStopsBeforeItsClose() {
+        Block c = chest(0, 0);
+        ReachDelivery.flashLid(plugin, c);
+        assertEquals(1, ReachDelivery.flashingLids());
+        server.getScheduler().performTicks(ReachDelivery.LID_OPEN_TICKS);
+        assertEquals(0, ReachDelivery.flashingLids(), "closed on time: forgotten");
+        ReachDelivery.flashLid(plugin, c);
+        assertEquals(1, ReachDelivery.flashingLids());
+        server.getPluginManager().disablePlugin(plugin); // a stop or /reload within the 2 seconds
+        assertEquals(0, ReachDelivery.flashingLids(), "closed by onDisable");
         assertFalse(((Lidded) c.getState(false)).isOpen());
     }
 
