@@ -338,7 +338,7 @@ drop-in and reload afterwards.
 
 ## Unit tests
 
-`./gradlew test` in the project root runs the JUnit tests (over 1,100). They need no server:
+`./gradlew test` in the project root runs the JUnit tests (over 1,400). They need no server:
 most run the plugin on MockBukkit, a fake Paper server, and cover about 94% of the plugin's
 lines (`./gradlew test jacocoTestReport` for the report). MockBukkit has no pathfinder, so
 the tests that walk golems use small fake golems with scripted pathfinders (`DisplayGolem`,

@@ -188,7 +188,7 @@ Groups are defined in `groups.yml` (next to `config.yml`), and you can edit them
 | Entry           | Meaning                                    |
 |-----------------|--------------------------------------------|
 | `DIAMOND`       | one item                                   |
-| `*_ORE`         | name pattern: `*` matches any run of letters (or none) in the item's ID |
+| `*_ORE`         | name pattern: `*` matches any run of characters (or none) in the item's ID |
 | `#minecraft:logs` | vanilla or datapack item tag (`#logs` also works) |
 | `@edible`, `@fuel`, `@record` | item properties              |
 
@@ -426,7 +426,7 @@ is never closed is ignored, and `/cgc check` on the chest says so. `/cgc label` 
 A label that starts with `#` or `@`, or has a `*` in it, is never read as a group name or a
 word search. It means exactly what it says.
 
-**`*` matches any run of letters, or none, in the item's ID.** The ID is the name in `/give`,
+**`*` matches any run of characters, or none, in the item's ID.** The ID is the name in `/give`,
 like `red_sand`. Spaces count as underscores and case doesn't matter. The whole ID has to fit:
 
 | Sign | Matches | Examples |
@@ -1203,8 +1203,8 @@ covers every plugin on the server that uses bStats. There's no setting for it in
 `/cgc` is short for `/coppergolemclerk`.
 
 Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage` and `stats`. They can
-use `golems` too if `golems-command-for-players` is on. Players only ever see their own
-claims or containers they could open. A locked container counts as one they could open when it
+use `golems` too if `golems-command-for-players` is on. With GriefPrevention, players only ever see their own
+claims or containers they could open (without it, `/cgc stats` shows everyone the server's numbers). A locked container counts as one they could open when it
 is in a claim they own, or once they have opened it with its key since the server started
 (opening it as a spectator doesn't count). See [Permissions](#permissions).
 
@@ -1330,12 +1330,16 @@ to teleport there), distance and direction, what it carries, its copper and its 
 Shows how many items golems have put into chests in your claims today, in the last 7 days and
 all time. Numbers are kept in `stats.yml`.
 
-- Admins (`coppergolemclerk.allclaims`) also see the whole server's numbers, the
-  most-sorted items and the busiest claims.
-- Without GriefPrevention there are no claims, so everyone sees the server's numbers.
+- Ops, players with `coppergolemclerk.allclaims` and the console see the whole server's numbers
+  instead: today, the last 7 days and all time, the 5 most-sorted items, and the 5 claim owners
+  with the most sorted in the last 7 days. Players among them who own claims see their own
+  numbers as well.
+- Without GriefPrevention there are no claims, so everyone sees the server's numbers, including the most-sorted items and the busiest claim owners.
 - With `join-summary` (on by default), players are told when they join what golems sorted
-  in their claims while they were away and how many of their chests filled up. Without
-  claims, players with `coppergolemclerk.alerts` get the server's numbers instead.
+  in their claims while they were away and how many of their chests filled up. Players
+  with `coppergolemclerk.alerts` who have nothing sorted in claims of their own get the server's
+  numbers instead, if golems have sorted anything outside every claim (without GriefPrevention,
+  that's everything).
 
 ### `/cgc settings`
 
@@ -1557,10 +1561,10 @@ line number, and the old settings are kept.
 | `coppergolemclerk.label` | everyone | `/cgc label`: a sign label suggestion for a container you could open. |
 | `coppergolemclerk.overflow` | everyone | `/cgc overflow`: the `[Overflow]` chests near you that you could open. |
 | `coppergolemclerk.storage` | everyone | `/cgc storage`: how full the containers near you that you could open are. |
-| `coppergolemclerk.stats` | everyone | `/cgc stats`: what golems sorted in your claims. |
+| `coppergolemclerk.stats` | everyone | `/cgc stats`: what golems sorted in your claims (the server's numbers without GriefPrevention). |
 | `coppergolemclerk.golems` | everyone | `/cgc golems`: your own golems. Only works if `golems-command-for-players` is `true` (it's `false` by default). |
 | `coppergolemclerk.toggle` | everyone | Switching golems between the plugin and vanilla with the toggle item (with GriefPrevention, only where you may build). |
-| `coppergolemclerk.allclaims` | op | `find`, `check`, `route`, `overflow`, `stats` and `golems` see into every claim and locked containers. |
+| `coppergolemclerk.allclaims` | op | `find`, `check`, `route`, `label`, `overflow`, `storage`, `stats` and `golems` see into every claim and locked containers. |
 | `coppergolemclerk.alerts` | op | Alerts (full chests, far deliveries, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |
 | `coppergolemclerk.teleport` | nobody | Stuck golems whose copper chest is in this player's claim may be teleported home, if `lost-golem-teleport-home` is `true`. |
 | `coppergolemclerk.admin` | op | Every `/cgc` command (also `reload`, `config`, `version`, positions and `golems all`), and being told about new releases. |
@@ -1593,7 +1597,7 @@ what's missing:
 
 Also update `docs/FullDescription.md` (the Hangar page) when the setting changes what
 players or server owners see. A setting kept out of `config.yml` on purpose (a test hook) is
-listed in `ConfigDocsTest.HIDDEN` with the reason.
+listed in `SettingsReport.HIDDEN` with the reason.
 
 ## Changelog
 

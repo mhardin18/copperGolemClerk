@@ -6,7 +6,7 @@ To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
-## 3.4.2 (2026-12-23)
+## 3.4.2 (2026-12-24)
 
 Bug fixes and small improvements: no new settings or commands. Upgrading is recommended for every server, especially for the fixes for golems stuck at a cauldron, items counted twice (or not at all) in `/cgc stats`, and golems that Paper pauses far from players not doing their jobs.
 
@@ -26,6 +26,7 @@ Bug fixes and small improvements: no new settings or commands. Upgrading is reco
 - When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
 - Preparation for Paper 26.4, which isn't officially supported yet. The plugin is built against the Paper 26.4 API (build 71-alpha) and `avoid-trapdoors` recognises both names of the pathfinding types 26.4 renamed. Nothing changes on Paper 26.3 build 190 and later, which is still the only version this release is for.
 - Preparation for Paper 26.4, which isn't officially supported yet: the built-in groups cover its new items, such as icicles, packed ice bricks, snow bricks, polished calcite and chiseled soulshale. Nothing changes on a Paper 26.3 server, where these items are skipped without warnings. Upgrading never changes your groups, so on an existing server add the new entries to `groups.yml` yourself (see [GROUPS.md](GROUPS.md)), then run `/cgc reload`; `/cgc groups` shows the differences.
+- The `/cgc help` text and the permission descriptions now say that `/cgc find` and `/cgc check` include locked containers in your own claim or ones you've opened with the key, that `/cgc golems all` stops at 100 golems (its "...and N more" line now says "lists up to 100"), and that `coppergolemclerk.allclaims` also covers `label` and `storage`.
 
 ### Fixed
 - **Chests above vanilla's reach**
