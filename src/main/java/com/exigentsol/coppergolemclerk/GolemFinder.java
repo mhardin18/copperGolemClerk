@@ -254,7 +254,7 @@ final class GolemFinder implements Listener {
         }
         if (rows.size() > max) {
             sender.sendMessage(Component.text("...and " + (rows.size() - max) + " more"
-                    + (everywhere ? "." : radius != null ? ", farther away." : ". /cgc golems all lists every one."),
+                    + (everywhere ? "." : radius != null ? ", farther away." : ". /cgc golems all lists up to 100."),
                     NamedTextColor.GRAY));
         }
     }

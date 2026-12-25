@@ -1,7 +1,7 @@
 # Sorting board tools
 
 These scripts build the Golem Sorting Board (`board.template.html`), a page that puts every
-survival item into a category, and generate the `groups:` section of `config.yml` from it.
+survival item into a category, and generate the `groups:` section of `groups.yml` from it.
 
 ## Inputs
 

@@ -33,7 +33,7 @@ permissions:
     description: /cgc golems - your own golems (only if golems-command-for-players is true).
     default: true
   coppergolemclerk.allclaims:
-    description: /cgc find, check, route, overflow, stats and golems see into every claim and locked containers.
+    description: /cgc find, check, route, label, overflow, storage, stats and golems see into every claim and locked containers.
     default: op
   coppergolemclerk.alerts:
     description: Receive alerts (full chests, far deliveries, lost golems) about places outside every claim, where there's no owner to tell; without GriefPrevention, every alert.

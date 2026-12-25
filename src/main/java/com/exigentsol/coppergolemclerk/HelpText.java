@@ -29,8 +29,8 @@ final class HelpText {
                                     + " doesn't cover, or, for an empty chest, labels for the item in your hand",
                             "Not looking at a chest: the item groups the item in your hand belongs to, and the chest golems"
                                     + " sorting where you stand would take it to.",
-                            "Players can only check containers they could open (not locked; with GriefPrevention,"
-                                    + " unclaimed or where they have container trust).")),
+                            "Players can only check containers they could open (not locked, unless it's in their own claim or they've opened it with"
+                                    + " its key; with GriefPrevention, unclaimed or where they have container trust).")),
             new Entry("route", "/cgc route [item]", "/cgc route <x> <y> <z> [world] <item>",
                     "Say where golems at the chest you're looking at would take an item, and why.",
                     List.of("Look at a chest (within 6 blocks) and run it with an item in your hand, or name one:"
@@ -72,7 +72,7 @@ final class HelpText {
             new Entry("golems", "/cgc golems [all | radius]", "/cgc golems [<x> <y> <z> [world]] [radius]",
                     "Where the copper golems are, nearest first.",
                     List.of("Lists the copper golems in your world, nearest first (the 10 nearest;"
-                                    + " /cgc golems all lists every golem in every world).",
+                                    + " /cgc golems all lists the golems in every world, up to 100).",
                             "Give a radius (/cgc golems 50) to list only golems within that many blocks"
                                     + " (the 10 nearest still).",
                             "Players see only golems in claims they own or whose copper chest is in one (and only if"
@@ -82,7 +82,7 @@ final class HelpText {
                             "Golems in unloaded chunks are listed where they were last seen: the plugin"
                                     + " remembers every golem's last spot in golems.yml.",
                             "Give a position (/cgc golems <x> <y> <z> [world] [radius]) for the 10 nearest to it;"
-                                    + " from the console without one, every golem in every world.")),
+                                    + " from the console without one, the golems in every world, up to 100.")),
             new Entry("find", "/cgc find <item> [radius]", "/cgc find <item> <x> <y> <z> [world] [radius]",
                     "Which containers near you hold an item; they glow for a few seconds.",
                     List.of("Lists the containers within find-radius blocks (default 32) holding an item, nearest first,"
@@ -96,12 +96,13 @@ final class HelpText {
                                     + " (*_log) or a tag (#minecraft:logs).",
                             "An item name finds just that item (torch: not copper or soul torches); an \"Also nearby\""
                                     + " line then names other items with the word in their name, and *torch* finds them all.",
-                            "It only looks in GriefPrevention claims you own (never locked containers); the server can"
+                            "It only looks in GriefPrevention claims you own (a locked container only if it's in your claim or you've opened it with its key); the server can"
                                     + " allow unclaimed containers and claims where you have container trust too.")),
             new Entry("stats", "/cgc stats", "/cgc stats",
                     "How much golems have sorted: today, this week, all time.",
                     List.of("Players see what golems put into chests in their own claims: today, the last 7 days"
                                     + " and all time.",
+                            "Without GriefPrevention everyone sees the server's numbers.",
                             "Admins (coppergolemclerk.allclaims) also see the whole server's numbers, the most-sorted"
                                     + " items and the busiest claims.",
                             "Players are also told what golems sorted while they were away when they join (join-summary).")),
