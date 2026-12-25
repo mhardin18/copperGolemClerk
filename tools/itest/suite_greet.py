@@ -14,7 +14,9 @@ def boxed(c, kind, dx, dz):
     """An iron or snow golem kept in place by a fence ring (copper golems can still get next to it)."""
     x, y, z = c.abs(dx, dz)
     c.run(f"fill {x - 1} {y} {z - 1} {x + 1} {y} {z + 1} minecraft:oak_fence hollow")
-    c.run(f"summon minecraft:{kind} {x + 0.5} {y} {z + 0.5} {{Tags:[\"itest_other\"]}}")
+    # Fire resistance: a cell can be in a desert, where a snow golem melts within 2 seconds.
+    c.run(f"summon minecraft:{kind} {x + 0.5} {y} {z + 0.5} {{Tags:[\"itest_other\"],"
+          "active_effects:[{id:\"minecraft:fire_resistance\",duration:-1,show_particles:0b}]}")
 
 
 def hellos(c, text="said hello"):
@@ -146,10 +148,10 @@ def _(c):
     c.run(f"fill {x - 1} {y + 3} {z - 1} {x + 1} {y + 3} {z + 1} minecraft:oak_fence hollow")
     c.run(f"summon minecraft:iron_golem {x + 0.5} {y + 3} {z + 0.5} {{Tags:[\"itest_other\"]}}")
     golem(c, 4, 10)
-    def from_below():  # a golem that wanders up the steps is on the terrace's floor: it may go
+    def from_below():  # from the first step up it's only 2 blocks below the iron golem: it may go
         return [l for l in hellos(c, "going to say hello")
-                if (m := re.search(r" at -?\d+,(-?\d+),", l)) and int(m.group(1)) < y + 3]
-    return lambda: [(c.elapsed() > 40, "waited 40 seconds"), (not from_below(), "no visit from below the terrace")]
+                if (m := re.search(r" at -?\d+,(-?\d+),", l)) and int(m.group(1)) < y + 1]
+    return lambda: [(c.elapsed() > 40, "waited 40 seconds"), (not from_below(), "no visit from the ground")]
 
 
 def ledge(c):

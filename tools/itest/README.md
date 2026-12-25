@@ -36,7 +36,7 @@ python3 -I tools/itest/run.py --keep              # leave the arenas up to inspe
 2. Deploys it to pluginDev.
 3. Starts (or restarts) the server and waits for it to answer.
 4. Runs the tests.
-5. Stops the server again if it was stopped before.
+5. Stops the server again when it ends, even if it was running before or the run fails.
 
 The last line it prints says where the results were saved.
 
@@ -238,7 +238,7 @@ error or exception in the server log during a scenario fails it.
 | traffic | `golems-give-way`: golems meeting in corridors and doorways step aside or back out, avoiding fire, cobwebs and holes |
 | tuning | manual (never in a full run): furnace-feeding layouts that measure items cooked, trips and idle time; run by `python3 -I tools/itest/tune.py <batches.json> <results.jsonl>` (the docstring has the batch format) |
 | edge26, edge30 | extra edge cases for `carry-amount` and `/cgc find` (edge26), and for furnaces, lava and hopper-fed [Overflow] chests (edge30) |
-| hunt | edge cases from the 2026-12-13, 2026-12-17 and 2026-12-20 bug hunts: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, fuel for a furnace no golem can reach, smelter lines through a dropper or a chest between hoppers, chests a crafter or dropper fills from below, chests a crafter or dropper beside them fills (and a crafter facing up that doesn't), and full-chest alerts with two `[logs]` chests; and (3.5.0) `hunt-paper-26-4-items`, which checks that Paper 26.4's new items go to `[ice and snow]`, `[stone]` and `[nether]` chests (skipped on Paper 26.3 or with a `groups.yml` older than 3.5.0) |
+| hunt | edge cases from the 2026-12-13, 2026-12-17 and 2026-12-20 bug hunts: a `[-]` divider sign, a hopper draining a chest while golems deliver and tidy, a lava cauldron no golem can reach, fuel for a furnace no golem can reach, smelter lines through a dropper or a chest between hoppers, chests a crafter or dropper fills from below, chests a crafter or dropper beside them fills (and a crafter facing up that doesn't), and full-chest alerts with two `[logs]` chests; and (3.4.2) `hunt-paper-26-4-items`, which checks that Paper 26.4's new items go to `[ice and snow]`, `[stone]` and `[nether]` chests (skipped on Paper 26.3 or with a `groups.yml` older than 3.4.2) |
 
 Scenarios that change something server-wide (config, reloads, tick timing) run one at a
 time after the others. The runner restores `config.yml` and `groups.yml` after each.
@@ -338,7 +338,7 @@ drop-in and reload afterwards.
 
 ## Unit tests
 
-`./gradlew test` in the project root runs the JUnit tests (over 1,100). They need no server:
+`./gradlew test` in the project root runs the JUnit tests (over 1,400). They need no server:
 most run the plugin on MockBukkit, a fake Paper server, and cover about 94% of the plugin's
 lines (`./gradlew test jacocoTestReport` for the report). MockBukkit has no pathfinder, so
 the tests that walk golems use small fake golems with scripted pathfinders (`DisplayGolem`,
@@ -354,5 +354,5 @@ unimplemented call shows up as a skipped test, which the build turns into a fail
 
 ## RCON access
 
-`run.py` reads `/opt/minecraft/pluginDev/server.properties` for the RCON port and password,
-so run it as a user in the `minecraft` group. It uses the Python standard library only.
+`run.py` reads `server.properties` in the server directory (`/opt/minecraft/pluginDev`, or
+`CGC_ITEST_SERVER`) for the RCON port and password, so run it as a user in the `minecraft` group. It uses the Python standard library only.
