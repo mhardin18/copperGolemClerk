@@ -73,7 +73,7 @@ def _(c):
                     conserved(c, "coal", 16), no_errors(c)]
 
 
-# ---- 2026-12-17 hunt: 3.5.0's hopper lines through droppers, crafters and chests, on a real server
+# ---- 2026-12-17 hunt: 3.4.2's hopper lines through droppers, crafters and chests, on a real server
 
 @scenario("hunt-smelter-through-dropper", "hunt", 150, "A chest on a hopper that pushes into a dropper facing a furnace's side: the chest feeds the furnace, so dirt goes to the other empty chest, never into it.")
 def _(c):
@@ -156,7 +156,7 @@ def _(c):
     return lambda: [expect(c, "fed", "dirt", 17), expect(c, "empty", "dirt", 0), no_errors(c)]
 
 
-# ---- 2026-12-17 hunt: 3.5.0's full-chest alerts on a real server
+# ---- 2026-12-17 hunt: 3.4.2's full-chest alerts on a real server
 
 def _two_logs_chests(c, second_full):
     """Copper chest of 32 birch logs; a full [logs] chest; a second [logs] chest (full or with room); [Overflow]."""
@@ -170,7 +170,7 @@ def _two_logs_chests(c, second_full):
     c.golem(4, 10)
 
 
-@scenario("hunt-alert-full-but-other-has-room", "hunt", 150, "Two [logs] chests, one full and one with room: the birch logs go to the one with room and no full-chest alert is sent (3.5.0: an alert only when the item has nowhere to go).")
+@scenario("hunt-alert-full-but-other-has-room", "hunt", 150, "Two [logs] chests, one full and one with room: the birch logs go to the one with room and no full-chest alert is sent (3.4.2: an alert only when the item has nowhere to go).")
 def _(c):
     _two_logs_chests(c, second_full=False)
     done = Trigger()
