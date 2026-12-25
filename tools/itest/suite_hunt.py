@@ -170,7 +170,7 @@ def _two_logs_chests(c, second_full):
     c.golem(4, 10)
 
 
-@scenario("hunt-alert-full-but-other-has-room", "hunt", 150, "Two [logs] chests, one full and one with room: the birch logs go to the one with room and no full-chest alert is sent (3.5.0: an alert only when the item has nowhere to go).")
+@scenario("hunt-alert-full-but-other-has-room", "hunt", 150, "Two [logs] chests, one full and one with room: the birch logs go to the one with room and no full-chest alert is sent (3.4.2: an alert only when the item has nowhere to go).")
 def _(c):
     _two_logs_chests(c, second_full=False)
     done = Trigger()
