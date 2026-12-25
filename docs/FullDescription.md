@@ -316,7 +316,7 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - **`/cgc label`** suggests what to write on a chest's sign, from what's in it.
 - **`/cgc storage`** shows how full the storage around you is, by label, fullest first.
 - **`/cgc stats`** shows what golems have sorted in your claims today, in the last 7 days and
-  all time.
+  all time (without GriefPrevention, the server's numbers).
 - **`/cgc golems`** lists your own golems and where they are, if the server allows it.
   `/cgc golems 50` lists only those within 50 blocks on each axis, the same way find counts.
 - **`/cgc help`** lists the commands. `/cgc help <command>` explains one.

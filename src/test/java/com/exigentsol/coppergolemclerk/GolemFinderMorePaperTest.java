@@ -541,7 +541,7 @@ class GolemFinderMorePaperTest extends PaperTest {
         f.report(console, false, new Location(world, 0.5, FLOOR, 0.5));
         List<String> out = said(console);
         assertEquals(12, out.size()); // header + 10 + "more"
-        assertEquals("...and 2 more. /cgc golems all lists every one.", out.get(11));
+        assertEquals("...and 2 more. /cgc golems all lists up to 100.", out.get(11));
 
         f.report(console, false, new Location(world, 0.5, FLOOR, 0.5), 40);
         out = said(console);
