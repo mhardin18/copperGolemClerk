@@ -1593,7 +1593,7 @@ what's missing:
    included. A changed comment replaces the old one above that setting in their file.
 2. A row in the [settings reference](#settings-reference) in this README, and a mention in
    the section that describes the feature.
-3. A line in `CHANGELOG.md` under the version that adds it, naming it in backticks.
+3. A line in `CHANGELOG.md` under the version that adds it, naming it in backticks. Also a line in `CHANGELOG.public.md`, in plain words.
 
 Also update `docs/FullDescription.md` (the Hangar page) when the setting changes what
 players or server owners see. A setting kept out of `config.yml` on purpose (a test hook) is
@@ -1601,7 +1601,7 @@ listed in `SettingsReport.HIDDEN` with the reason.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+See [CHANGELOG.public.md](CHANGELOG.public.md) for what changed for players and server owners in each version, and [CHANGELOG.md](CHANGELOG.md) for every change in detail.
 
 ## License
 
