@@ -33,7 +33,7 @@ cobblestone.
   new items (see [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)).
   3.4.2 is still for Paper 26.3 only.
 
-The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+More is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md).
 
 ## Fixed in 3.4.1
 
@@ -54,7 +54,7 @@ The full list is in the [changelog](https://github.com/mhardin18/copperGolemCler
 - **Reach.** No more delivering to or taking from a high chest through a floor, ceiling or
   wall corner.
 
-The full list is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+More is in the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md).
 
 ## New in 3.4.0
 
@@ -399,6 +399,6 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 - Download: [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk) and [Modrinth](https://modrinth.com/plugin/copper-golem-clerk)
 - Full documentation and every setting: [README on GitHub](https://github.com/mhardin18/copperGolemClerk#readme)
 - Every built-in item group, its items, and what upgrading does to your groups: [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)
-- Changelog: [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
+- Changelog: [CHANGELOG.public.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md)
 - Bugs and ideas: [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues)
 - Licence: GPL-3.0, source on [GitHub](https://github.com/mhardin18/copperGolemClerk)
