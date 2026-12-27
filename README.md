@@ -8,7 +8,7 @@ trip ends up in a dozen tidy chests. Label a chest with a sign like `[logs]` or 
 or put one item in it to say what it's for. Golems pick the right chest, walk straight to
 it, keep the chests tidy, and tell you when one is full.
 
-This is a Paper plugin for **Paper 26.3**, build 190 or newer (Java 25). It works out of
+This is a Paper plugin for **Paper 26.3**, newest build (Java 25). It works out of
 the box with 58 item groups that cover nearly every survival item. Everything else
 is optional.
 
@@ -91,7 +91,7 @@ Every feature has a setting. See [Settings reference](#settings-reference).
 
 ## Requirements
 
-- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, build **190** or newer.
+- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, newest build (build 278 when 3.5.0 was released).
   Build 190 of 26.3 added the golem sorting event. On older builds the plugin logs why and turns itself off.
 - Java **25**
 
@@ -101,13 +101,26 @@ Spigot and Bukkit aren't supported. The plugin uses Paper-only golem events.
 
 Each release supports the newest Paper version it's made for and the two before it. A release
 for Paper 27.1, for example, also runs on 26.4 and 26.3. Small updates such as 26.4.1 count as
-part of 26.4. Nothing older than 26.3 build 190 can be supported, because it doesn't have the
-golem sorting event.
+part of 26.4.
+
+Within each supported Paper version, only its newest build is supported and tested in game.
+Older builds of the same version may work, but they aren't tested or supported. If you have a
+problem on one, update Paper to the newest build first.
+
+| Copper Golem Clerk | Newest Paper build when it was released |
+|---|---|
+| 3.5.0 | Paper 26.3 build 278 |
+
+This table is updated with every plugin release.
+
+Every build of the plugin is also checked to compile against older Paper versions, down to 26.3
+build 190. Nothing older than 26.3 build 190 can work, because it doesn't have the golem sorting
+event.
 
 | Paper version | Compiled against in every build | Full in-game tests before a release | Supported |
 |---|---|---|---|
-| The newest three | yes | yes | yes |
-| Older ones | yes, until one no longer compiles | no | no: it may work, but it isn't tested in game |
+| Newest build of the newest three versions | yes | yes | yes |
+| Older builds and older versions | yes, until one no longer compiles | no | no: it may work, but it isn't tested in game |
 
 A feature that needs a newer Paper version does nothing on older ones. When a version is no longer
 supported, or no longer compiles, the [changelog](CHANGELOG.md) says so.

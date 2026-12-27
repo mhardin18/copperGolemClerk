@@ -22,8 +22,8 @@ cobblestone.
 
 - **Jukebox playlists keep their order.** On Paper 26.4 a jukebox plays the discs in a chest
   on top of it, slot by slot, so golems don't tidy that chest. Nothing changes on Paper 26.3.
-- **Three Paper versions.** Each release now supports the newest three Paper versions, back to
-  26.3 build 190. See "Which Paper versions are supported" under For admins.
+- **Three Paper versions.** Each release now supports the newest three Paper versions, each at its
+  newest build (Paper 26.3 build 278 for this release). See "Which Paper versions are supported" under For admins.
 
 ### 🐛 Fixed
 
@@ -476,8 +476,11 @@ Each release supports the newest Paper version it's made for and the two before 
 Paper 27.1, for example, also runs on 26.4 and 26.3, so you don't have to update Paper right away.
 Small updates such as 26.4.1 count as part of 26.4.
 
-- **Supported versions** get the full set of in-game tests before a release.
-- **Older versions** may still work, but they aren't tested in game. Nothing older than Paper 26.3 build 190
+- **Supported builds:** within each supported version, only the newest build is supported and
+  tested in game. For Copper Golem Clerk 3.5.0, that is Paper 26.3 build 278. This is updated with
+  every plugin release.
+- **Older builds and versions** may still work, but they aren't tested or supported. If you have a
+  problem on one, update Paper to the newest build first. Nothing older than Paper 26.3 build 190
   can run the plugin.
 - **New Paper features:** anything that needs a newer Paper version does nothing on older ones.
 - **When support ends** for a version, the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md) says so.
@@ -564,7 +567,7 @@ Trim it to the relevant minute. For a stuck or wandering golem, add a short stre
 
 ## ✅ Requirements
 
-- **Paper 26.3**, build 190 or newer. Spigot and Bukkit aren't supported, because the plugin
+- **Paper 26.3**, newest build (build 278 when 3.5.0 was released). Spigot and Bukkit aren't supported, because the plugin
   uses Paper's golem events.
 - **Java 25**
 - Recommended: **GriefPrevention**.

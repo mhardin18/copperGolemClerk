@@ -10,9 +10,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ### Changed
 - Golems don't tidy a chest that sits on a jukebox (`tidy-chests`). From Paper 26.4 the jukebox plays that chest's discs slot by slot, and tidying would reorder the playlist. It applies to the blocks in the game's `jukebox_containers` tag and not to double chests, which can't be a playlist. Nothing changes on Paper 26.3.
-- The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 278. It still compiles against and runs on Paper 26.3 build 190 and newer.
+- The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 278. It still compiles against Paper 26.3 build 190, the oldest build that can work.
 - Built with Gradle 9.9.4 (was 9.8.2). The Gradle wrapper now checks the download's checksum, and the build no longer reads the project while processing resources, which Gradle 10 won't allow.
-- The README and the Hangar and Modrinth page now say which Paper versions each release supports: the newest three, back to 26.3 build 190. Older versions are only compiled against, until one no longer compiles.
+- The README and the Hangar and Modrinth page now say which Paper versions each release supports: the newest three, and within each only its newest build is supported and tested in game (26.3 build 278 for 3.5.0). The policy states which build was newest at each release. Older builds and versions are only compiled against (down to 26.3 build 190), until one no longer compiles.
 - Documentation corrected and completed. The README and `config.yml` give the allowed range of more settings, the descriptions of `coppergolemclerk.stats` and `coppergolemclerk.admin` are more complete, `/cgc help stats` says "the last 7 days" instead of "this week", and the `config.yml` explanation of which chest wins matches what golems do.
 
 ## 3.4.2 (2026-12-24)
