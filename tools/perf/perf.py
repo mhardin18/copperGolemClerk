@@ -4,7 +4,7 @@
 
 Tests (see tools/perf/README.md):
     baseline   the server with nothing built: its own tick time
-    golems     0, 25 and 75 golems sorting, with the plugin and with it switched off (cost per golem)
+    golems     0 and 25 golems sorting (--counts 0,25,75 when 25 doesn't settle it), with the plugin and with it switched off (cost per golem)
     search     20 golems among 1,849 out-of-reach chests at search-distance 32, 64, 96, 128
     cauldrons  20 idle golems with an empty bucket in [Fuel]: the lava cauldron lookup, with and without cauldrons
     idle       20 idle golems beside 1,849 chests: what standing about costs
@@ -13,7 +13,7 @@ Tests (see tools/perf/README.md):
     chests     the itest perf suite (363 chests, 20 idle golems): pass/fail and tick time
     soak       100 golems sorting for 60 minutes: does tick time or memory creep up?
     stress     0 and 150 golems sorting: more than any server reports
-    quick      baseline, golems (0 and 75), search, idle, mobs, labels
+    quick      baseline, golems, search, idle, mobs, labels
     all        baseline golems search cauldrons idle mobs labels chests (stress and soak only when named)
 
 --jfr SECONDS profiles each point after it's measured (Java Flight Recorder, through
@@ -615,7 +615,7 @@ def main(argv):
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--warmup", type=int, default=60, help="seconds before sampling each point")
     ap.add_argument("--measure", type=int, default=180, help="seconds sampled per point and repeat")
-    ap.add_argument("--counts", default="0,25,75")
+    ap.add_argument("--counts", default="0,25")
     ap.add_argument("--stress-golems", type=int, default=150)
     ap.add_argument("--modes", default="plugin,vanilla")
     ap.add_argument("--distances", default="32,64,96,128")
@@ -635,8 +635,6 @@ def main(argv):
     for t in a.tests:
         tests += {"all": ["baseline", "golems", "search", "cauldrons", "idle", "mobs", "labels", "chests"],
                   "quick": ["baseline", "golems", "search", "idle", "mobs", "labels"]}.get(t, [t])
-    if "quick" in a.tests and a.counts == ap.get_default("counts"):
-        a.counts = "0,75"
     removed = os.environ.get("PERF_NO_PLUGIN") == "1"
     if removed:
         a.modes = "nojar"

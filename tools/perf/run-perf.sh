@@ -3,7 +3,7 @@
 #   tools/perf/run-perf.sh all                       # ~4 h: everything except the stress test and the soak
 #   tools/perf/run-perf.sh stress                    # ~36 min: 150 golems, more than any server reports
 #   tools/perf/run-perf.sh soak                      # ~1 h: 100 golems for 60 minutes
-#   tools/perf/run-perf.sh golems --counts 0,75 --modes plugin --reps 1   # perf.py options pass through
+#   tools/perf/run-perf.sh golems --counts 0,25,75 --modes plugin --reps 1   # perf.py options pass through
 #   tools/perf/run-perf.sh --no-deploy search        # the jar pluginDev already has
 #   tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0
 #                                                    # an older version, built from that tag; this
