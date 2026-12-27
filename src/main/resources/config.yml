@@ -136,9 +136,9 @@ item-frame-labels: true
 # - If a word matches no group and no item, it matches items with that word in their
 #   name: [carpet] = every carpet.
 #
-# When several chests accept an item, golems use the most specific one: a framed item
-# or exact match first, then the label or group with the fewest items
-# ([stews] beats [food] for a stew).
+# When several chests accept an item, golems use the most specific one. Labels come before
+# contents: a framed item first, then the sign label covering the fewest items ([stews]
+# beats [food] for a stew), then a chest already holding that item, then a group match.
 # Frames and signs on one chest combine: any matching label accepts the item.
 #
 # [Overflow] (any capitalization) makes a catch-all chest. Golems put an item there
@@ -475,7 +475,7 @@ status-labels: true
 # false: no greetings.
 greet-other-golems: true
 # How long a golem waits after greeting before it greets again (minutes). Lower means
-# more visits. They are purely for show, and any work that turns up ends a visit.
+# more visits; 0.1 is the least. They are purely for show, and any work that turns up ends a visit.
 greet-cooldown-minutes: 5
 # A copper golem that has had nothing to do for 20 seconds walks to a free cushion within
 # 8 blocks (2 up or down, and within 16 blocks of its work) and sits on it. It gets up
@@ -518,10 +518,11 @@ lost-golem-teleport-home: false
 # goes to online players with coppergolemclerk.alerts (ops by default).
 # Every alert is also written to the server log.
 full-chest-alerts: true
-# Warn when an [Overflow] chest has at least this many of its slots in use (percent).
+# Warn when an [Overflow] chest has at least this many of its slots in use (0 to 100
+# percent).
 # 0: only when it is completely full.
 overflow-alert-percent: 90
-# Don't repeat an alert about the same chest more often than this.
+# Don't repeat an alert about the same chest more often than this (minutes, 0.1 or more).
 alert-cooldown-minutes: 30
 
 # Far deliveries: tell the owner when golems take an item out of a copper chest and put it

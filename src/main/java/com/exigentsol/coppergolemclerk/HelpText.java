@@ -99,7 +99,7 @@ final class HelpText {
                             "It only looks in GriefPrevention claims you own (a locked container only if it's in your claim or you've opened it with its key); the server can"
                                     + " allow unclaimed containers and claims where you have container trust too.")),
             new Entry("stats", "/cgc stats", "/cgc stats",
-                    "How much golems have sorted: today, this week, all time.",
+                    "How much golems have sorted: today, the last 7 days, all time.",
                     List.of("Players see what golems put into chests in their own claims: today, the last 7 days"
                                     + " and all time.",
                             "Without GriefPrevention everyone sees the server's numbers.",

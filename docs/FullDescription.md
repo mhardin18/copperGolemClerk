@@ -21,13 +21,15 @@ cobblestone.
 ### 🔄 Changed
 
 - **Jukebox playlists keep their order.** On Paper 26.4 a jukebox plays the discs in a chest
-  on top of it, slot by slot, so golems don't tidy that chest.
+  on top of it, slot by slot, so golems don't tidy that chest. Nothing changes on Paper 26.3.
+- **Three Paper versions.** Each release now supports the newest three Paper versions, back to
+  26.3 build 190. See "Which Paper versions are supported" under For admins.
 
 ### 🐛 Fixed
 
 - Nothing yet.
 
-[More details on 3.5.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
+[More details on 3.5.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#350-not-released-yet)
 
 ## 3.4.2 (2026-12-24)
 
@@ -176,7 +178,7 @@ cobblestone.
 - **Greetings stay out of the way.** A golem only says hello to an iron or snow golem it can walk up to
   within 2 blocks up or down, and never goes where it couldn't walk back to work.
 - **Lighter on the server.** Cheap checks come before the ones that read every chest in range, and idle
-  golems look for something to fetch one after another, so the long tick every 5 seconds is gone.
+  golems look for work a few at a time, spread over 5 seconds, so the long tick every 5 seconds is gone.
 
 ### 🐛 Fixed
 
@@ -475,7 +477,7 @@ Paper 27.1, for example, also runs on 26.4 and 26.3, so you don't have to update
 Small updates such as 26.4.1 count as part of 26.4.
 
 - **Supported versions** get the full set of in-game tests before a release.
-- **Older versions** may still work, but they aren't tested. Nothing older than Paper 26.3 build 190
+- **Older versions** may still work, but they aren't tested in game. Nothing older than Paper 26.3 build 190
   can run the plugin.
 - **New Paper features:** anything that needs a newer Paper version does nothing on older ones.
 - **When support ends** for a version, the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md) says so.
@@ -525,7 +527,7 @@ COPPER_GOLEM carrying DIRT -> CHEST at 10,64,10: DENY ([No Golems] sign)
 ```
 
 That is the golem, the item it carries, the chest it reached and where it is (x,y,z), what the plugin
-decided, and why in brackets. While a golem is walking past chests you also see which it may go to:
+decided, and why in brackets. `DEFAULT` means the plugin left the choice to vanilla. While a golem is walking past chests you also see which it may go to:
 
 ```
 COPPER_GOLEM carrying OAK_LOG may target CHEST at 120,64,-35: true (matching chest)
@@ -537,6 +539,8 @@ item and amount, block position, exact height, and where its path ends):
 ```
 trace golem 3f9a1c2e state=IDLE held=OAK_LOGx16 pos=120,64,-35 y=64.00 path=to 130,64,-30 ticksLived=1234
 ```
+
+A golem that carries something but hasn't changed gets a reminder line every 5 seconds, marked `(same)`.
 
 **Reporting a problem.** Open an issue on [GitHub](https://github.com/mhardin18/copperGolemClerk/issues)
 and include: your plugin version (`/cgc version`) and Paper version, what you expected and what the
