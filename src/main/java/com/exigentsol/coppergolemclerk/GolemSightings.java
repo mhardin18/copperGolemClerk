@@ -36,7 +36,7 @@ final class GolemSightings {
     /** Note every loaded golem the plugin looks after (not vanilla-mode ones, not in disabled worlds). */
     void sample(long now) {
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 if (plugin.manages(golem)) {
                     lastSeen.put(golem.getUniqueId(), now);
                     dirty = true;

@@ -57,6 +57,7 @@ abstract class PaperTest {
         GolemCauldrons.fits = (g, at) -> true;
         GolemCauldrons.boxOf = g -> BoundingBox.of(g.getLocation().clone().add(0, 0.5, 0), 0.25, 0.5, 0.25);
         FurnaceFeeder.dripsThrough = b -> !b.getType().isSolid();
+        LoadedGolems.clear(); // tests spawn golems without an add event: ask the world each time
         CauldronIndex.clear();
         ContainerIndex.clear();
         ContainerIndex.keepMillis = 0; // tests place chests and look for them in the same instant

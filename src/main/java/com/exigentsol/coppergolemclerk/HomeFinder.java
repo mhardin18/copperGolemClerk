@@ -139,14 +139,21 @@ final class HomeFinder {
                 && tick - cached.tick() < CACHE_TICKS) {
             homes = cached.homes();
         } else {
-            homes = scan(golem, held);
-            cache.put(id, new CacheEntry(held.getType(), EnchantmentLabels.first(held), golem.getWorld().getUID(), tick, homes));
+            homes = scanAndKeep(golem, held);
         }
         return switch (step) {
             case ANY -> homes;
             case ANY_MATCHING -> new Homes(homes.allMatching(), homes.allMatching(), homes.overflow(), homes.empty(), homes.high());
             default -> new Homes(Set.of(), Set.of(), homes.overflow(), homes.empty(), homes.high());
         };
+    }
+
+    /** Scan for this golem's homes, and keep the answer for homesFor's next CACHE_TICKS. */
+    private Homes scanAndKeep(Entity golem, ItemStack held) {
+        Homes homes = scan(golem, held);
+        cache.put(golem.getUniqueId(), new CacheEntry(held.getType(), EnchantmentLabels.first(held),
+                golem.getWorld().getUID(), Bukkit.getCurrentTick(), homes));
+        return homes;
     }
 
     /** Start a search for an item the plugin just handed the golem, from a known chest. */
@@ -299,7 +306,7 @@ final class HomeFinder {
                     ends[k] = start + VANILLA_STEP_MILLIS;
                 } else {
                     if (all == null) {
-                        all = scan(golem, held);
+                        all = scanAndKeep(golem, held); // homesFor picks from the same scan
                     }
                     ends[k] = start + stepLength(golem, all, TIMED[k]);
                 }
@@ -482,15 +489,37 @@ final class HomeFinder {
 
     /** Containers of these types within h blocks sideways and v up or down of a spot, nearest first. */
     static List<BlockState> containersWithin(Location center, int h, int v, Predicate<Material> types) {
+        List<BlockState> found = unsortedWithin(center, h, v, types);
+        // From each block's center, without a Location for every comparison.
+        double x = center.getX() - 0.5;
+        double y = center.getY() - 0.5;
+        double z = center.getZ() - 0.5;
+        found.sort(Comparator.comparingDouble(st -> {
+            double dx = st.getX() - x;
+            double dy = st.getY() - y;
+            double dz = st.getZ() - z;
+            return dx * dx + dy * dy + dz * dz;
+        }));
+        return found;
+    }
+
+    /** Like containersInRange, in no particular order: for callers that only ask whether there is one, or add them all up. */
+    static List<BlockState> unsortedInRange(Entity golem, Predicate<Material> types) {
+        return unsortedInRange(golem.getLocation(), Seats.riding(golem), types);
+    }
+
+    static List<BlockState> unsortedInRange(Location center, boolean riding, Predicate<Material> types) {
+        return unsortedWithin(center, riding ? 1 : searchDistance, riding ? 1 : 8, types);
+    }
+
+    private static List<BlockState> unsortedWithin(Location center, int h, int v, Predicate<Material> types) {
         List<BlockState> found = new ArrayList<>();
         World world = center.getWorld();
         Block at = center.getBlock();
-        int chunkX = at.getX() >> 4;
-        int chunkZ = at.getZ() >> 4;
-        int chunkRadius = Math.floorDiv(h, 16) + 1;
         long now = System.currentTimeMillis();
-        for (int cx = chunkX - chunkRadius; cx <= chunkX + chunkRadius; cx++) {
-            for (int cz = chunkZ - chunkRadius; cz <= chunkZ + chunkRadius; cz++) {
+        // Only the chunks that h blocks sideways reach into.
+        for (int cx = (at.getX() - h) >> 4; cx <= (at.getX() + h) >> 4; cx++) {
+            for (int cz = (at.getZ() - h) >> 4; cz <= (at.getZ() + h) >> 4; cz++) {
                 if (!world.isChunkLoaded(cx, cz)) {
                     continue;
                 }
@@ -505,8 +534,6 @@ final class HomeFinder {
                 }
             }
         }
-        Location here = center;
-        found.sort(Comparator.comparingDouble(st -> st.getLocation().clone().add(0.5, 0.5, 0.5).distanceSquared(here)));
         return found;
     }
 

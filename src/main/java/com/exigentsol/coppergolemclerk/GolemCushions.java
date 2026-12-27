@@ -99,7 +99,7 @@ final class GolemCushions implements Listener {
         boolean on = plugin.sitOnCushions();
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 UUID id = golem.getUniqueId();
                 if (!on || !plugin.manages(golem)) {
                     if (walks.remove(id) != null) {

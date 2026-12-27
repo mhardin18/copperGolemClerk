@@ -748,6 +748,7 @@ final class FurnaceFeeder {
         }
         // 3. Fuel.
         Map<Material, Block> sources = null;
+        Supplies[] supplies = {null}; // read once, when first needed: the same for every furnace
         for (Furnace furnace : furnaces) {
             FurnaceInventory inventory = furnace.getInventory();
             ItemStack fuel = inventory.getFuel();
@@ -763,7 +764,12 @@ final class FurnaceFeeder {
             if (sources.isEmpty()) {
                 break; // no [Fuel] container in range has any furnace-fuel
             }
-            FuelPick pick = pickFor(sources, () -> backlogOf(furnace, golem.getLocation(), Seats.riding(golem), golem));
+            FuelPick pick = pickFor(sources, () -> {
+                if (supplies[0] == null) {
+                    supplies[0] = suppliesAround(golem.getLocation(), Seats.riding(golem), golem);
+                }
+                return backlogOf(furnace, supplies[0], golem);
+            });
             if (!isEmpty(fuel) && fuel.getType() != pick.type()) {
                 continue; // burning a fuel lower on the list: let it run out, then switch
             }
@@ -836,7 +842,7 @@ final class FurnaceFeeder {
     private boolean hasHome(CopperGolem golem, ItemStack item) {
         ItemStack one = item.clone();
         one.setAmount(1);
-        return homes.anyHomeFor(golem, one) || !HomeFinder.containersInRange(golem, Returns::isCopperChest).isEmpty();
+        return homes.anyHomeFor(golem, one) || !HomeFinder.unsortedInRange(golem, Returns::isCopperChest).isEmpty();
     }
 
     /** Fetch something from a [Furnace Supply] container that a labelled furnace in range takes. True if the golem set off. */
@@ -880,9 +886,10 @@ final class FurnaceFeeder {
 
     /** The furnace-fuel items some [Fuel] container around this spot holds, in furnace-fuel order, each with the nearest such container. */
     private Map<Material, Block> fuelSources(CopperGolem golem, Location at, boolean riding) {
+        Map<Material, Block> nearest = nearestFuelSources(golem, at, riding, plugin.furnaceFuel());
         Map<Material, Block> sources = new java.util.LinkedHashMap<>();
         for (Material type : plugin.furnaceFuel()) {
-            Block source = fuelSource(golem, at, riding, type);
+            Block source = nearest.get(type);
             if (source != null) {
                 sources.put(type, source);
             }
@@ -940,6 +947,14 @@ final class FurnaceFeeder {
      * isn't counted as bringing anything.
      */
     int backlogOf(Furnace furnace, Location at, boolean riding, Entity asking) {
+        return backlogOf(furnace, suppliesAround(at, riding, asking), asking);
+    }
+
+    /** What the [Furnace Supply] containers around a spot hold, and how many labelled furnaces there take each item. */
+    private record Supplies(Map<Material, Integer> items, Map<Material, Integer> takers) {
+    }
+
+    private int backlogOf(Furnace furnace, Supplies supplies, Entity asking) {
         ItemStack waiting = furnace.getInventory().getSmelting();
         int inTransit = 0;
         HomeFinder.Pos pos = HomeFinder.Pos.of(furnace.getBlock());
@@ -956,9 +971,14 @@ final class FurnaceFeeder {
                 inTransit += GolemCarry.amountFor(job.type(), plugin.carryAmount()) / job.stops().size();
             }
         }
+        return backlog(isEmpty(waiting) ? 0 : waiting.getAmount(), inTransit, supplies.items(), supplies.takers(),
+                t -> takes(furnace, t));
+    }
+
+    private Supplies suppliesAround(Location at, boolean riding, Entity asking) {
         Map<Material, Integer> supply = new EnumMap<>(Material.class);
         List<Furnace> takers = new ArrayList<>();
-        for (BlockState state : HomeFinder.containersInRange(at, riding, t -> !HopperLines.isHopper(t))) {
+        for (BlockState state : HomeFinder.unsortedInRange(at, riding, t -> !HopperLines.isHopper(t))) {
             if (state instanceof Furnace f) {
                 ChestLabels.Labels labels = labelsOf(f.getInventory());
                 if (labels.hasItemRules() && !labels.noGolems() && !HomeFinder.isLocked(f)) {
@@ -990,7 +1010,7 @@ final class FurnaceFeeder {
             }
             takerCount.put(type, n);
         }
-        return backlog(isEmpty(waiting) ? 0 : waiting.getAmount(), inTransit, supply, takerCount, t -> takes(furnace, t));
+        return new Supplies(supply, takerCount);
     }
 
     private boolean takes(Furnace furnace, Material type) {
@@ -1018,24 +1038,47 @@ final class FurnaceFeeder {
      * [Fuel] chest kept golems from a farther one, and from the furnace work after fuel.
      */
     private Block fuelSource(CopperGolem golem, Location at, boolean riding, Material type) {
+        return nearestFuelSources(golem, at, riding, List.of(type)).get(type);
+    }
+
+    /** fuelSource for several items at once: one look at the containers in range, nearest first. */
+    private Map<Material, Block> nearestFuelSources(CopperGolem golem, Location at, boolean riding, List<Material> types) {
+        Map<Material, Block> sources = new EnumMap<>(Material.class);
+        Set<Material> missing = new HashSet<>(types);
         for (BlockState state : HomeFinder.containersInRange(at, riding, t -> !isFurnace(t) && !HopperLines.isHopper(t))) {
             if (!(state instanceof Container container) || HomeFinder.isLocked(state) || (golem != null
                     && gaveUpOn(golem.getUniqueId(), HomeFinder.Pos.of(state.getBlock()), System.currentTimeMillis()))) {
                 continue;
             }
             Inventory inventory = container.getInventory();
-            if (!inventory.contains(type)) {
+            List<Material> here = new ArrayList<>();
+            for (Material type : missing) {
+                if (inventory.contains(type)) {
+                    here.add(type);
+                }
+            }
+            if (here.isEmpty()) {
                 continue; // before reading its signs
             }
             ChestLabels.Labels labels = ChestLabels.of(inventory, plugin.groups(), false, plugin.signLabels());
-            if (!labels.fuel() || labels.noGolems()
-                    || (Returns.isCopperChest(state.getType()) && !returns.mayTake(inventory, type))
-                    || (golem != null && !claimAllows(golem, state.getBlock()))) {
+            if (!labels.fuel() || labels.noGolems()) {
                 continue;
             }
-            return state.getBlock();
+            if (Returns.isCopperChest(state.getType())) {
+                here.removeIf(type -> !returns.mayTake(inventory, type));
+            }
+            if (here.isEmpty() || (golem != null && !claimAllows(golem, state.getBlock()))) {
+                continue;
+            }
+            for (Material type : here) {
+                sources.put(type, state.getBlock());
+                missing.remove(type);
+            }
+            if (missing.isEmpty()) {
+                break;
+            }
         }
-        return null;
+        return sources;
     }
 
     /**

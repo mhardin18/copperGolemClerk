@@ -111,7 +111,7 @@ final class OverflowFetcher {
         waiting.clear();
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 boolean enabled = plugin.manages(golem);
                 UUID id = golem.getUniqueId();
                 Fetch fetch = fetching.get(id);

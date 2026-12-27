@@ -156,7 +156,7 @@ final class GolemTraffic implements Listener {
                     continue; // golems already giving way there are released by the usual timeout
                 }
                 // Golems switched to vanilla don't give way (and aren't asked to make room).
-                scan(world.getEntitiesByClass(CopperGolem.class).stream().filter(plugin::manages).toList());
+                scan(LoadedGolems.in(world).stream().filter(plugin::manages).toList());
             }
         }
     }

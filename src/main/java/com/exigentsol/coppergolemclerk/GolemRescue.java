@@ -135,10 +135,10 @@ final class GolemRescue {
 
     /** True if any work place is in the golem's range. Copper chests and furnaces first (no signs to read). */
     private boolean workPlaceInRange(CopperGolem golem) {
-        if (!HomeFinder.containersInRange(golem, t -> Returns.isCopperChest(t) || FurnaceFeeder.isFurnace(t)).isEmpty()) {
+        if (!HomeFinder.unsortedInRange(golem, t -> Returns.isCopperChest(t) || FurnaceFeeder.isFurnace(t)).isEmpty()) {
             return true;
         }
-        for (BlockState state : HomeFinder.containersInRange(golem, HomeFinder::isDestination)) {
+        for (BlockState state : HomeFinder.unsortedInRange(golem, HomeFinder::isDestination)) {
             if (isWorkPlace(state.getBlock())) {
                 return true;
             }
@@ -206,7 +206,7 @@ final class GolemRescue {
         }
         nextCheck = now + CHECK_MILLIS;
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 check(golem, now);
             }
         }
