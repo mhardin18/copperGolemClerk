@@ -1595,13 +1595,20 @@ what's missing:
    the section that describes the feature.
 3. A line in `CHANGELOG.md` under the version that adds it, naming it in backticks. Also a line in `CHANGELOG.public.md`, in plain words.
 
-Also update `docs/FullDescription.md` (the Hangar page) when the setting changes what
+Also update `docs/FullDescription.md` (the Hangar and Modrinth page) when the setting changes what
 players or server owners see. A setting kept out of `config.yml` on purpose (a test hook) is
 listed in `SettingsReport.HIDDEN` with the reason.
 
+`docs/FullDescription.md` always has three things: the link to the full changelog
+(`CHANGELOG.md`) near the top, a New, Changed and Fixed part for each version under
+"What's new", and the "Using debug" section. Update it for every release, and check all
+three before you tag.
+
 ## Changelog
 
-See [CHANGELOG.public.md](CHANGELOG.public.md) for what changed for players and server owners in each version, and [CHANGELOG.md](CHANGELOG.md) for every change in detail.
+See [CHANGELOG.md](CHANGELOG.md) for every change in every version. [CHANGELOG.public.md](CHANGELOG.public.md) has the text to post publicly for one version at a time, such as on Hangar and Modrinth: New, Changed and Fixed for each version from 3.0.0, without debug or developer entries.
+
+Every release also updates `docs/FullDescription.md`: its "What's new" section gets the new version with New, Changed and Fixed parts ("Nothing in this release." where empty), taken from `CHANGELOG.public.md`.
 
 ## License
 
