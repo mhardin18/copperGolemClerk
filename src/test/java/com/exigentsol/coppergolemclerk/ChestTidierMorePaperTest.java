@@ -363,4 +363,66 @@ class ChestTidierMorePaperTest extends PaperTest {
         server.getScheduler().performTicks(21);
         assertNull(inv(left).getItem(8), "tidied once they close it");
     }
+
+    // ---- a chest on a jukebox (its slot order is the playlist, Paper 26.4)
+
+    private static org.bukkit.Tag<Material> tag(Material... types) {
+        return new org.bukkit.Tag<>() {
+            @Override
+            public boolean isTagged(Material item) {
+                return getValues().contains(item);
+            }
+
+            @Override
+            public java.util.Set<Material> getValues() {
+                return java.util.Set.of(types);
+            }
+
+            @Override
+            public org.bukkit.NamespacedKey getKey() {
+                return org.bukkit.NamespacedKey.minecraft("jukebox_containers");
+            }
+        };
+    }
+
+    private static void half(Block block, org.bukkit.block.data.type.Chest.Type type) {
+        var data = (org.bukkit.block.data.type.Chest) block.getBlockData();
+        data.setFacing(org.bukkit.block.BlockFace.SOUTH);
+        data.setType(type);
+        block.setBlockData(data);
+    }
+
+    @Test
+    void aSingleChestOnAJukeboxIsAPlaylist() {
+        Block chest = chest(0, 0);
+        var below = chest.getRelative(org.bukkit.block.BlockFace.DOWN);
+        assertFalse(ChestTidier.isPlaylist(chest, tag(Material.CHEST)), "no jukebox under it");
+        below.setType(Material.JUKEBOX);
+        assertTrue(ChestTidier.isPlaylist(chest, tag(Material.CHEST)));
+        assertFalse(ChestTidier.isPlaylist(chest, tag(Material.TRAPPED_CHEST)), "the game doesn't play this container");
+        assertFalse(ChestTidier.isPlaylist(chest, null), "before 26.4 jukeboxes have no playlists");
+    }
+
+    @Test
+    void halfOfADoubleChestOnAJukeboxIsNoPlaylist() {
+        Block a = chest(0, 0);
+        Block b = chest(1, 0);
+        a.getRelative(org.bukkit.block.BlockFace.DOWN).setType(Material.JUKEBOX);
+        assertTrue(ChestTidier.isPlaylist(a, tag(Material.CHEST)), "two single chests side by side");
+        half(a, org.bukkit.block.data.type.Chest.Type.RIGHT);
+        half(b, org.bukkit.block.data.type.Chest.Type.LEFT);
+        assertNotNull(ChestLabels.connectedHalf(a), "a double chest");
+        assertFalse(ChestTidier.isPlaylist(a, tag(Material.CHEST)));
+    }
+
+    @Test
+    void withoutPlaylistsAChestOnAJukeboxIsStillTidied() {
+        Block chest = chest(0, 0);
+        chest.getRelative(org.bukkit.block.BlockFace.DOWN).setType(Material.JUKEBOX);
+        Inventory inv = inv(chest);
+        inv.setItem(8, item(Material.DIRT, 10));
+        tidier.delivered(inv);
+        server.getScheduler().performTicks(1);
+        assertNotNull(inv(chest).getItem(0), "the test server is 26.3: no jukebox_containers tag");
+    }
 }

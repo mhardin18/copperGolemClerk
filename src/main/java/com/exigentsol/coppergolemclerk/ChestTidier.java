@@ -11,8 +11,11 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
 import org.bukkit.enchantments.Enchantment;
@@ -25,7 +28,8 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
  * are merged, and the stacks are reordered so like items sit next to each other
  * (by item group in config order, then by item). Enchanted books are put in order of
  * their enchantment, A to Z by its English name, then by level, lowest first (see
- * bookOrder). Copper chests are left alone, since Returns decides their order.
+ * bookOrder). Copper chests are left alone, since Returns decides their order, and so is a
+ * chest on a jukebox, whose slot order is the jukebox's playlist (Paper 26.4).
  *
  * Paper fires the Sort event twice per visit: when the golem opens the lid, and
  * 3 seconds later, just before the item drops in (vanilla closes the lid and drops
@@ -90,6 +94,9 @@ final class ChestTidier {
                 || !(world.getBlockAt(key.x(), key.y(), key.z()).getState(false) instanceof Container c)) {
             return; // gone or unloaded: nothing to tidy
         }
+        if (isPlaylist(c.getBlock(), playlistContainers())) {
+            return; // the slot order is what the jukebox plays: not ours to change
+        }
         Inventory inventory = c.getInventory();
         if (beingViewed(c.getBlock(), inventory)) {
             waiting.add(key); // a player is looking: tidy after they close it
@@ -98,6 +105,21 @@ final class ChestTidier {
         if (plugin.tidyChests() && plugin.enabledIn(world)) {
             tidy(inventory);
         }
+    }
+
+    /** Blocks a jukebox under them plays the discs of. Null before Paper 26.4, which added playlists. */
+    private static Tag<Material> playlistContainers() {
+        return Bukkit.getTag(Tag.REGISTRY_BLOCKS, NamespacedKey.minecraft("jukebox_containers"), Material.class);
+    }
+
+    /**
+     * Whether a jukebox right under this block plays its discs, slot by slot. The same rule as
+     * the game's: a block in the tag, and not half of a double chest.
+     */
+    static boolean isPlaylist(Block block, Tag<Material> containers) {
+        return containers != null && containers.isTagged(block.getType())
+                && block.getRelative(BlockFace.DOWN).getType() == Material.JUKEBOX
+                && ChestLabels.connectedHalf(block) == null;
     }
 
     /**
