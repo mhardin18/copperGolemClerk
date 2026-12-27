@@ -9,9 +9,11 @@ Versions are the plugin release each change came out with.
 ## 3.5.0 (not released yet)
 
 ### New
+- `run-perf.sh stress`: an optional performance test with 0 and 150 golems (`--stress-golems`). It only runs when named.
 - `tidy`: a new scenario `tidy-jukebox-playlist`. A golem delivers birch logs to a `[logs]` chest on a jukebox. On Paper 26.4 the chest's split stacks must be left alone; on 26.3, which has no jukebox playlists, they must be merged.
 
 ### Changed
+- The `golems` performance test now uses 0, 25 and 75 golems (was 0, 20, 50, 100, 150, 200), and `quick` uses 0 and 75 (was 0 and 200), because no server using the plugin reports more than 50 golems. `all` takes about 4 hours instead of 5. Results at the new counts can't be compared with older runs' golem points: measure the older version again with `--ref`.
 - The itest hooks plugin is built against the Paper 26.4.1 API (build 91, beta) with Gradle 9.9.4, and its Gradle wrapper checks the download's checksum.
 - `tools/perf/README.md` brought up to date: how long each test takes, which tests repeat, how often `soak` samples, what `--no-plugin` leaves out, and when pluginDev is restarted and stopped.
 

@@ -79,22 +79,31 @@ class Layout(unittest.TestCase):
         self.assertEqual(chunks, want)
 
 
-OPTS = {"reps": 2, "warmup": 60, "measure": 180, "counts": [0, 20, 50, 100, 150, 200], "modes": ["plugin", "vanilla"],
+OPTS = {"reps": 2, "warmup": 60, "measure": 180, "counts": [0, 25, 75], "modes": ["plugin", "vanilla"],
         "distances": [32, 64, 96, 128], "cauldron_distances": [32, 128], "search_golems": 20,
-        "soak_golems": 100, "soak_minutes": 60}
+        "soak_golems": 100, "soak_minutes": 60, "stress_golems": 150}
 
 
 class Planning(unittest.TestCase):
     def test_all(self):
         points = L.plan(["baseline", "golems", "search", "cauldrons", "chests"], OPTS)
-        self.assertEqual(len(points), 1 + 12 + 5 + 4 + 1)
+        self.assertEqual(len(points), 1 + 6 + 5 + 4 + 1)
         minutes = L.estimate_seconds(points, OPTS) / 60
-        self.assertTrue(150 < minutes < 240, minutes)
+        self.assertTrue(120 < minutes < 180, minutes)
 
     def test_soak(self):
         points = L.plan(["soak"], OPTS)
         self.assertEqual(points[0]["params"], {"golems": 100, "minutes": 60})
         self.assertTrue(60 < L.estimate_seconds(points, OPTS) / 60 < 65)
+
+    def test_stress(self):
+        points = L.plan(["stress"], OPTS)
+        self.assertEqual([(p["mode"], p["params"]["golems"]) for p in points],
+                         [("plugin", 0), ("plugin", 150), ("vanilla", 0), ("vanilla", 150)])
+
+    def test_golems_and_stress_measure_no_golems_once(self):
+        counts = [p["params"]["golems"] for p in L.plan(["golems", "stress"], OPTS) if p["mode"] == "plugin"]
+        self.assertEqual(counts, [0, 25, 75, 150])
 
     def test_unknown(self):
         with self.assertRaises(ValueError):
