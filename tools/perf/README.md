@@ -6,7 +6,7 @@ They are separate from the in-game tests in `tools/itest`. Those check what gole
 these measure what it costs. Both use pluginDev, so they can't run at the same time.
 
 ```
-tools/perf/run-perf.sh all                 # ~6 h: everything except the soak
+tools/perf/run-perf.sh all                 # ~5 h: everything except the soak
 tools/perf/run-perf.sh soak                # ~1 h
 tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0   # an older version
 python3 -I tools/perf/perf.py --estimate all   # what a run would do and how long, without running it
@@ -20,7 +20,8 @@ python3 -I tools/perf/perf.py --estimate all   # what a run would do and how lon
 3. Runs `perf.py`.
 4. Stops pluginDev if it wasn't running before.
 
-`--no-deploy` uses the jar pluginDev already has, and starts the server only if it isn't running. Options after the test names go to
+`--no-deploy` uses the jar pluginDev already has: it skips steps 1 and 2, and starts the server only
+if it isn't running. Options after the test names go to
 `perf.py` (`--help` lists them):
 
 - `--label NAME` names the results folder; `--compare FOLDER` and `--no-plugin-run FOLDER` take an earlier one.
@@ -95,7 +96,7 @@ options). The first run also generates the chunks the perf area uses.
 
 ### The golems' work
 
-Golems work in units at x 3000, z 3000, standing at y 230 on a glowstone floor, far from the itest
+Golems work in units around x 3000, z 3000, standing at y 230 on a glowstone floor, far from the itest
 platforms. Each unit has:
 
 - a waxed copper chest full of birch logs
@@ -118,12 +119,12 @@ waiting in 4 `[Fuel]` chests and there is no full cauldron. So:
 
 ## Each point
 
-A point goes through these steps:
+A point goes through these steps (`chests` runs its itest scenarios instead):
 
 1. Reset: units refilled, golems killed and summoned again, settings set and reloaded.
 2. Warm up for 60 seconds.
-3. Sample every 5 seconds for 180 seconds (`soak`: every 30 seconds for its whole hour).
-4. Do it all again (`--reps 2`; not for `chests` and `soak`).
+3. Sample every 5 seconds for 180 seconds (`soak`: every 30 seconds for `--soak-minutes`).
+4. Do it all again (`--reps 2`; not for `soak`).
 
 Each test loads the same chunks for all its points, so points within a test compare
 fairly. `golems` loads only the units' area. `search` and `cauldrons` load everything out

@@ -14,6 +14,7 @@ Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](ht
 ### Changed
 - On Paper 26.4, golems no longer tidy a chest that sits on a jukebox, so the playlist keeps its order. Nothing changes on Paper 26.3.
 - Each release now supports the newest three Paper versions, back to Paper 26.3 build 190.
+- The help text, permission descriptions and explanations in `config.yml` are clearer, with the allowed range of more settings.
 
 ### Fixed
 - Nothing in this release yet.

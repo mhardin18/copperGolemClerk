@@ -501,8 +501,8 @@ default, change nothing golems do, and players never see them.
   copper chest, giving way, greetings, cushions, reach, portals, tidying, update checks, and chest lids a
   golem left open.
 - **`trace-golems`** is even chattier. Once a second it logs each golem's state, position, held item and
-  whether it's walking (with where its path ends) whenever any of those changed, plus every walk and
-  teleport the plugin sends a golem on. Use it only to follow exactly what a golem does, for example
+  whether it's walking (with where its path ends) whenever any of those changed, with a reminder
+  every 5 seconds while it carries something, plus every walk and teleport the plugin sends a golem on. Use it only to follow exactly what a golem does, for example
   during long pauses.
 
 **When to use it.** While you set up groups and labels, or when golems do something unexpected. For a
@@ -527,7 +527,10 @@ COPPER_GOLEM carrying DIRT -> CHEST at 10,64,10: DENY ([No Golems] sign)
 ```
 
 That is the golem, the item it carries, the chest it reached and where it is (x,y,z), what the plugin
-decided, and why in brackets. `DEFAULT` means the plugin left the choice to vanilla. While a golem is walking past chests you also see which it may go to:
+decided, and why in brackets. `DEFAULT` means the plugin left the choice to vanilla, which accepts only
+the same item or an empty chest.
+
+While a golem is walking past chests you also see which it may go to:
 
 ```
 COPPER_GOLEM carrying OAK_LOG may target CHEST at 120,64,-35: true (matching chest)

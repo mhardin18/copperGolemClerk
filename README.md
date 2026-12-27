@@ -75,8 +75,8 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
   golems using it, and what sign label to give it.
 - **`/cgc overflow`** lists what's in overflow chests and what label would give each item a home.
 - **`/cgc stats`** shows how much the golems have sorted, server-wide.
-- **`/cgc golems`** lists the nearest golems (`/cgc golems all`: every world, up to 100): where each
-  is, what it's carrying and whether it's lost.
+- **`/cgc golems`** lists the 10 nearest golems (`/cgc golems all`: every world, up to 100): where
+  each is, what it's carrying and whether it's lost.
 - **`/cgc settings`** lists the settings that differ from the defaults, including old
   defaults an upgrade kept and misspelt settings.
 - **`/cgc config`** changes one setting from in game and applies it at once.
@@ -499,7 +499,7 @@ signs) come before contents. The order is:
 
 1. For an enchanted book, a sign label naming its first enchantment, the one covering the
    fewest enchantments first ([details](#enchanted-books-by-enchantment)).
-2. A framed item.
+2. A framed item, or a sign label for just that item (`[oak log]`).
 3. The sign label covering the fewest items.
 4. A chest already holding that exact item.
 5. A group match by contents.
@@ -1575,7 +1575,7 @@ line number, and the old settings are kept.
 | `disabled-worlds` | `[]` | Worlds (by folder name) where the plugin does nothing and golems behave as in vanilla, e.g. `[world_nether, world_the_end]`. |
 | `update-check` | `true` | Check GitHub weekly for a newer release; log it and tell admins on join. Nothing is downloaded. |
 | `debug` | `false` | Write every decision the plugin makes to the console, with the reason: chest choices and accept/refuse, furnace jobs, `[Overflow]` fetches, returns, giving way, greetings, cushions, carry top-ups, reach, portals, mode toggles, tidying, update checks, and chest lids a golem opened that stay open over 20 seconds (or that it was sent away from by a plugin job, with the code that sent it). Changes nothing golems do. Players never see it. It writes several lines per golem per delivery, so turn it off after setting up or investigating. |
-| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking (with its exact height and where its path ends), when any of those changed (up to a line a second per walking golem). Also logs each walk and teleport the plugin sends a golem on, with the code that sent it. Even chattier than `debug`. Use it to follow exactly what golems do. |
+| `trace-golems` | `false` | Once a second, log each golem's state, position, held item and whether it's walking (with its exact height and where its path ends), when any of those changed (up to a line a second per walking golem), plus a reminder line every 5 seconds while it carries something. Also logs each walk and teleport the plugin sends a golem on, with the code that sent it. Even chattier than `debug`. Use it to follow exactly what golems do. |
 
 ## Permissions
 
