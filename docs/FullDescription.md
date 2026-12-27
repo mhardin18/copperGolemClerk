@@ -10,7 +10,7 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
-**Every change in every version is in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md).** The short version is under "What's new" below.
+**Every change in every version is in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).** The short version is under "What's new" below.
 
 ## 🆕 What's new
 
@@ -251,7 +251,7 @@ cobblestone.
 - `/cgc golems` no longer lists a golem as "not loaded" for 30 days when it was killed just before its
   chunk unloaded.
 
-Versions before 3.0.0 are in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md).
+Older versions are in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
 
 I'm always open to new ideas for this plugin. Open an enhancement request on GitHub:
 https://github.com/mhardin18/copperGolemClerk/issues
@@ -522,6 +522,6 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 - Download: [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk) and [Modrinth](https://modrinth.com/plugin/copper-golem-clerk)
 - Full documentation and every setting: [README on GitHub](https://github.com/mhardin18/copperGolemClerk#readme)
 - Every built-in item group, its items, and what upgrading does to your groups: [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)
-- Changelog: [CHANGELOG.public.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.public.md)
+- Changelog: [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
 - Bugs, ideas and debug logs: [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues)
 - Licence: GPL-3.0, source on [GitHub](https://github.com/mhardin18/copperGolemClerk)
