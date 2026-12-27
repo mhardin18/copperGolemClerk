@@ -1600,13 +1600,13 @@ players or server owners see. A setting kept out of `config.yml` on purpose (a t
 listed in `SettingsReport.HIDDEN` with the reason.
 
 `docs/FullDescription.md` always has three things: the link to the full changelog
-(`CHANGELOG.public.md`, never `CHANGELOG.md`) near the top, a New, Changed and Fixed part for
-each version under "What's new", and the "Using debug" section. Update it for every release, and
-check all three before you tag.
+(`CHANGELOG.md`) near the top, a New, Changed and Fixed part for each version under
+"What's new", and the "Using debug" section. Update it for every release, and check all
+three before you tag.
 
 ## Changelog
 
-See [CHANGELOG.public.md](CHANGELOG.public.md) for what changed for players and server owners in each version, and [CHANGELOG.md](CHANGELOG.md) for every change in detail.
+See [CHANGELOG.md](CHANGELOG.md) for every change in every version. [CHANGELOG.public.md](CHANGELOG.public.md) has the text to post publicly for one version at a time, such as on Hangar and Modrinth: New, Changed and Fixed for each version from 3.0.0, without debug or developer entries.
 
 Every release also updates `docs/FullDescription.md`: its "What's new" section gets the new version with New, Changed and Fixed parts ("Nothing in this release." where empty), taken from `CHANGELOG.public.md`.
 
