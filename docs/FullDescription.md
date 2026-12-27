@@ -468,6 +468,18 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - Only copper golems are affected. Iron and snow golems, villagers and other mobs are left
   alone.
 
+### 🧭 Which Paper versions are supported
+
+Each release supports the newest Paper version it's made for and the two before it. A release for
+Paper 27.1, for example, also runs on 26.4 and 26.3, so you don't have to update Paper right away.
+Small updates such as 26.4.1 count as part of 26.4.
+
+- **Supported versions** get the full set of in-game tests before a release.
+- **Older versions** may still work, but they aren't tested. Nothing older than Paper 26.3 build 190
+  can run the plugin.
+- **New Paper features:** anything that needs a newer Paper version does nothing on older ones.
+- **When support ends** for a version, the [changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md) says so.
+
 ### 📊 Usage statistics
 
 From 3.3.0 the plugin sends anonymous statistics to
