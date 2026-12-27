@@ -24,7 +24,7 @@ val paperApi = "26.4.build.71-alpha"
 val minPaperApi = "26.3.build.190-stable"
 // The Paper API the unit tests run on: MockBukkit has no 26.4 build yet, and the newest one
 // (mockbukkit-v26.3) refuses any other API. Paper 26.4 itself is tested on pluginDev (tools/itest).
-val testPaperApi = "26.3.build.277-stable"
+val testPaperApi = "26.3.build.278-stable"
 
 // The oldest supported API, used only to check the plugin still compiles against it.
 val minPaper: Configuration by configurations.creating
