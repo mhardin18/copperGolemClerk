@@ -1595,7 +1595,7 @@ what's missing:
    the section that describes the feature.
 3. A line in `CHANGELOG.md` under the version that adds it, naming it in backticks. Also a line in `CHANGELOG.public.md`, in plain words.
 
-Also update `docs/FullDescription.md` (the Hangar and Modrinth page) when the setting changes
+Also update `docs/FullDescription.md` (the Hangar and Modrinth page) when the setting changes what
 players or server owners see. A setting kept out of `config.yml` on purpose (a test hook) is
 listed in `SettingsReport.HIDDEN` with the reason.
 
