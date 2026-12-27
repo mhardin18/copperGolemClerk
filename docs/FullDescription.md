@@ -14,6 +14,17 @@ cobblestone.
 
 ## 🆕 What's new
 
+### 3.5.0 (not released yet)
+
+#### New
+- Nothing yet.
+
+#### Changed
+- Nothing yet.
+
+#### Fixed
+- Nothing yet.
+
 ### 3.4.2 (2026-12-24)
 
 #### New
