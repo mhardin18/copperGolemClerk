@@ -10,20 +10,20 @@ claim owners get full-chest alerts, golem limits per claim are optional, and nea
 feature can be tuned in the config. They never ask for a raise and never complain about the
 cobblestone.
 
-**Every change in every version is in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).** The short version is under "What's new" below.
+**Every change in every version is in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).**
 
-## 🆕 What's new
+## 3.4.2 (2026-12-24)
 
-### 3.4.2 (2026-12-24)
+### ✨ New
 
-#### New
 - **`/cgc check` spots a blocked furnace.** On a furnace, smoker or blast furnace it now starts with a red
   line when the input slot holds something that kind of furnace can't cook, such as cooked chicken a
   hopper pushed in. That item blocks the furnace for good.
 - **`/cgc check` with an item in your hand** (not looking at a chest) says where golems would take it, how
   far away that chest is and why. If no chest in range takes it, it says what the golem would do instead.
 
-#### Changed
+### 🔄 Changed
+
 - **Fewer, clearer full-chest alerts.** An alert is sent only when an item has nowhere to go but `[Overflow]`,
   and one alert names all the full chests for it.
 - **Droppers and crafters** that push into a chest count as filling it, like a hopper, so `hopper-fed-chests`
@@ -37,7 +37,8 @@ cobblestone.
 - When one version is released for two Minecraft versions, the update check offers the build for the
   newest Minecraft version your server runs.
 
-#### Fixed
+### 🐛 Fixed
+
 - **Golems no longer get stuck at a cauldron.** A golem beside a filled cauldron set into the floor could
   be pinned at the edge and set down on the same block again and again, and one in a row of lava
   cauldrons under a low ledge could be stuck for good. Both now get free.
@@ -56,15 +57,20 @@ cobblestone.
 - **Safer files.** `config.yml` and `groups.yml` are no longer left cut short by a failed write, and
   `/cgc config` no longer changes values like `007` or `2026-12-20` that YAML reads as numbers or dates.
 
-### 3.4.1 (2026-12-13)
+[More details on 3.4.2 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#342-2026-12-24)
 
-#### New
+## 3.4.1 (2026-12-13)
+
+### ✨ New
+
 - Nothing in this release.
 
-#### Changed
+### 🔄 Changed
+
 - Nothing in this release.
 
-#### Fixed
+### 🐛 Fixed
+
 - **A sign with many stars could stall the server.** A sign like `[*******q]` held the server for 20+
   seconds, and any player who can place a sign could do it.
 - **Other players' chests stay private.** `/cgc route`, `/cgc overflow` and `/cgc check` could show where
@@ -82,9 +88,12 @@ cobblestone.
   home for every item, `/cgc route` refuses air, and `/cgc label` and `/cgc check` stop suggesting
   `[stone]` for "just stone" when it means the stone group.
 
-### 3.4.0 (2026-12-12)
+[More details on 3.4.1 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#341-2026-12-13)
 
-#### New
+## 3.4.0 (2026-12-12)
+
+### ✨ New
+
 - **Hopper-fed chests need a label.** A chest that a hopper fills, like a sugar cane farm's collection
   chest, holds only what the farm makes, so it used to look like a home for every item in that group.
   With `hopper-fed-chests: labels-only` (the default) golems use such a chest only if it has a label. A
@@ -101,20 +110,25 @@ cobblestone.
 - **`/cgc config <setting> <value>`** changes one setting in `config.yml` from in game and applies it at
   once, without touching the rest of the file.
 
-#### Changed
+### 🔄 Changed
+
 - Golems cost the server less while they search, and `avoid-cauldrons` no longer builds a move event for
   every mob.
 - The anonymous golem count sent to bStats now counts golems seen in the last 24 hours, so a server with
   nobody online no longer reports 0. The sightings are kept in `plugins/CopperGolemClerk/golem-sightings.yml`,
   which never leaves your server.
 
-#### Fixed
+### 🐛 Fixed
+
 - **A golem stuck under a chest for good**, trying the same path over and over. When the plugin teleported
   a golem it could put it inside a carpet or bottom slab. Golems are now set on top of them.
 
-### 3.3.0 (2026-12-02)
+[More details on 3.4.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#340-2026-12-12)
 
-#### New
+## 3.3.0 (2026-12-02)
+
+### ✨ New
+
 - **Golems keep out of cauldrons.** With `avoid-cauldrons` (on by default), a golem never steps into or
   onto a cauldron of lava, water or powder snow. It walks around one instead, and one that touches lava
   anyway isn't hurt. Vanilla golems could slip into a lava cauldron and burn.
@@ -135,7 +149,8 @@ cobblestone.
 - **Anonymous usage statistics** are sent to [bStats](https://bstats.org/plugin/bukkit/CopperGolemClerk/35857),
   including a golem count as a range. Easy to turn off (see "Usage statistics" under For admins).
 
-#### Changed
+### 🔄 Changed
+
 - **More fetchers.** `fetchers-per-overflow-chest` now defaults to 4 (was 2), and 0 means no limit.
   Upgrading keeps your value.
 - **New and moved groups.** A new `resin` group holds all the resin items, a new `fish` group gives fish
@@ -146,7 +161,8 @@ cobblestone.
 - **Lighter on the server.** Cheap checks come before the ones that read every chest in range, and idle
   golems look for something to fetch one after another, so the long tick every 5 seconds is gone.
 
-#### Fixed
+### 🐛 Fixed
+
 - **Golems pausing at a cauldron.** An idle golem turned back from a cauldron could hover at it forever,
   for example at a dripstone lava farm. It now wanders away from it.
 - **Greetings** no longer give up when a golem steps down a block, or end with "couldn't get back to its
@@ -155,9 +171,12 @@ cobblestone.
   they never waited for the cauldron.
 - Tab completion for `/cgc find <item>` and `/cgc groups item <item>` works again.
 
-### 3.2.0 (2026-11-10)
+[More details on 3.3.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#330-2026-12-02)
 
-#### New
+## 3.2.0 (2026-11-10)
+
+### ✨ New
+
 - **Other names for groups.** Add `group-aliases` (in `groups.yml` from 3.3.0), for example
   `mechanisms: redstone`, and `[mechanisms]` on a sign means that group. It's empty by default.
 - **Search a radius.** `/cgc find diamond 50` and `/cgc golems 50` look within 50 blocks.
@@ -165,7 +184,8 @@ cobblestone.
 - **`/cgc check` and `/cgc label` name the rival.** When golems would take an item to a more specific
   chest, they say which chest and how to keep the item in this one.
 
-#### Changed
+### 🔄 Changed
+
 - **Finished items come out first.** Golems take what a furnace made out before they go back to sorting.
   `furnace-jobs-before-sorting` still keeps sorting moving.
 - **Home is the last place a golem got work from.** That can be a furnace, an `[Overflow]` chest or a
@@ -178,13 +198,17 @@ cobblestone.
   `stone` into `stone`, `deepslate` and `tuff`, and `utility-blocks` is now part of `workstations`. Your
   own groups are left alone.
 
-#### Fixed
+### 🐛 Fixed
+
 - Golems leave a furnace's output alone when a hopper minecart under it collects it, as they already did
   for a hopper.
 
-### 3.1.0 (2026-11-05)
+[More details on 3.2.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#320-2026-11-10)
 
-#### New
+## 3.1.0 (2026-11-05)
+
+### ✨ New
+
 - **Furnaces come first.** An idle golem tends furnaces before it sorts. Set
   `furnace-jobs-before-sorting` to 0 if you want sorting first, as before.
 - **Bigger claims, more golems.** Set `claim-blocks-per-extra-golem` and each claim gets one more golem
@@ -194,7 +218,8 @@ cobblestone.
   furnaces.
 - **Smarter `/cgc check`.** It now ends with suggested sign labels for the chest you're looking at.
 
-#### Changed
+### 🔄 Changed
+
 - **Shorter group names.** `templates`, `materials`, `foliage`, `concrete` and `terracotta` replace some
   long ones. Old and new names both work on signs, and your own groups are left alone.
 - **Quicker walks.** Golems give up on a stuck walk sooner, and an item with no home goes back in its
@@ -204,7 +229,8 @@ cobblestone.
   upgrade. You don't need to do anything.
 - Adding or changing a sign clears the "no home" marks nearby, so golems try those items again straight away.
 
-#### Fixed
+### 🐛 Fixed
+
 - **Lava cauldrons** are found as far out as furnaces and chests, not just 16 blocks.
 - **Furnace jobs** no longer use a furnace, `[Fuel]` or `[Furnace Supply]` chest through a wall or
   floor, work in rows 4 to 6 with `deliver-reach` above 3, and aren't dropped halfway through a long walk.
@@ -214,11 +240,14 @@ cobblestone.
 - A golem walking to an `[Overflow]` chest stops if the item no longer has a home there, instead of
   carrying it straight back.
 
-### 3.0.0 (2026-11-02)
+[More details on 3.1.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#310-2026-11-05)
+
+## 3.0.0 (2026-11-02)
 
 🔥 **The Furnaces Are Alive.** Your clerks have been promoted to the kitchen.
 
-#### New
+### ✨ New
+
 - **Golems run your furnaces** (`furnace-feeding`, on by default). Put a sign like `[raw iron]` on a
   furnace, smoker or blast furnace, and golems keep it cooking. They bring items to cook from your
   `[Furnace Supply]` chest and fuel from your `[Fuel]` chest, then carry the ingots, glass and steak off
@@ -240,16 +269,22 @@ cobblestone.
 - **`/cgc label`** suggests what to write on a chest's sign, from what's in it, and **`/cgc storage`**
   shows how full the storage around you is, by label, fullest first.
 
-#### Changed
+### 🔄 Changed
+
 - Golems fetching from an `[Overflow]` chest take up to `carry-amount` of an item across several stacks,
   not just the first.
 - `[*]` on a chest is picked before `[Overflow]`.
 
-#### Fixed
+### 🐛 Fixed
+
 - **`max-golems-per-claim`** is counted for each claim on its own, as documented. It used to add up all
   the claims of one owner.
 - `/cgc golems` no longer lists a golem as "not loaded" for 30 days when it was killed just before its
   chunk unloaded.
+
+[More details on 3.0.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#300-2026-11-02)
+
+---
 
 I'm always open to new ideas for this plugin. Open an enhancement request on GitHub:
 https://github.com/mhardin18/copperGolemClerk/issues
