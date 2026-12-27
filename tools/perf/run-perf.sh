@@ -1,6 +1,6 @@
 #!/bin/bash
 # Performance tests on pluginDev: build, deploy, (re)start the server, run tools/perf/perf.py.
-#   tools/perf/run-perf.sh all                       # ~4 h: everything except the stress test and the soak
+#   tools/perf/run-perf.sh all                       # ~2 h 45 min: everything except the stress test and the soak
 #   tools/perf/run-perf.sh stress                    # ~36 min: 150 golems, more than any server reports
 #   tools/perf/run-perf.sh soak                      # ~1 h: 100 golems for 60 minutes
 #   tools/perf/run-perf.sh golems --counts 0,25,75 --modes plugin --reps 1   # perf.py options pass through

@@ -5,7 +5,7 @@
 Tests (see tools/perf/README.md):
     baseline   the server with nothing built: its own tick time
     golems     0 and 25 golems sorting (--counts 0,25,75 when 25 doesn't settle it), with the plugin and with it switched off (cost per golem)
-    search     20 golems among 1,849 out-of-reach chests at search-distance 32, 64, 96, 128
+    search     20 golems among 1,849 out-of-reach chests at search-distance 32 (--distances 32,64,96,128 for more)
     cauldrons  20 idle golems with an empty bucket in [Fuel]: the lava cauldron lookup, with and without cauldrons
     idle       20 idle golems beside 1,849 chests: what standing about costs
     mobs       300 cows and no golems: what having the plugin costs, with and without avoid-cauldrons
@@ -618,8 +618,8 @@ def main(argv):
     ap.add_argument("--counts", default="0,25")
     ap.add_argument("--stress-golems", type=int, default=150)
     ap.add_argument("--modes", default="plugin,vanilla")
-    ap.add_argument("--distances", default="32,64,96,128")
-    ap.add_argument("--cauldron-distances", default="32,128")
+    ap.add_argument("--distances", default="32")
+    ap.add_argument("--cauldron-distances", default="32")
     ap.add_argument("--search-golems", type=int, default=20)
     ap.add_argument("--soak-golems", type=int, default=100)
     ap.add_argument("--soak-minutes", type=int, default=60)

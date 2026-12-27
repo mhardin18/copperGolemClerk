@@ -6,7 +6,7 @@ They are separate from the in-game tests in `tools/itest`. Those check what gole
 these measure what it costs. Both use pluginDev, so they can't run at the same time.
 
 ```
-tools/perf/run-perf.sh all                 # ~4 h: everything except the stress test and the soak
+tools/perf/run-perf.sh all                 # ~2 h 45 min: everything except the stress test and the soak
 tools/perf/run-perf.sh stress              # ~36 min
 tools/perf/run-perf.sh soak                # ~1 h
 tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0   # an older version
@@ -28,7 +28,7 @@ if it isn't running. Options after the test names go to
 - `--label NAME` names the results folder; `--compare FOLDER` and `--no-plugin-run FOLDER` take an earlier one.
 - `--reps` (2), `--warmup` (60 s) and `--measure` (180 s) set how each point is repeated and sampled. `chests` and `soak` always run once.
 - `--counts` (0,25) sets the golem counts for `golems` and `--stress-golems` (150) the count for `stress`; `--modes` (plugin,vanilla) picks the modes for the tests that have them.
-- `--distances` (32,64,96,128), `--cauldron-distances` (32,128) and `--search-golems` (20) set the search, idle, cauldron and labels points.
+- `--distances` (32), `--cauldron-distances` (32) and `--search-golems` (20) set the search, idle, cauldron and labels points.
 - `--mobs` (300), `--soak-golems` (100) and `--soak-minutes` (60) size the `mobs` and `soak` points.
 - `--jfr SECONDS` is under "Profiles"; `--clear` is under "When it's interrupted"; `--estimate` is at the top.
 - `--force` runs even while an itest run is going or with players on pluginDev. `run-perf.sh` checks for an itest run itself and refuses before `perf.py` starts unless `--force` is given, so `--force` also works through `run-perf.sh`.
@@ -84,17 +84,17 @@ setting was in use.
 |---|---|---|---|
 | `baseline` | the server with nothing built | 1 | 9 min |
 | `golems` | 0 and 25 golems sorting, with the plugin and with it off for the world (`disabled-worlds`) | 4 | 36 min |
-| `search` | 20 golems sorting among 1,849 chests they can't reach, out to 128 blocks: the plugin off, then `search-distance` 32, 64, 96, 128 | 5 | 46 min |
-| `cauldrons` | 20 idle golems with 4 `[Fuel]` chests, each holding an empty bucket, at `search-distance` 32 and 128, without and then with an empty cauldron in every chunk out to 128 blocks | 4 | 37 min |
-| `idle` | 20 golems with nothing to sort beside 1,849 chests, plugin off and at each `search-distance` | 5 | 45 min |
+| `search` | 20 golems sorting among 1,849 chests they can't reach, out to 128 blocks: the plugin off, then `search-distance` 32 | 2 | 20 min |
+| `cauldrons` | 20 idle golems with 4 `[Fuel]` chests, each holding an empty bucket, at `search-distance` 32, without and then with an empty cauldron in every chunk out to 128 blocks | 2 | 19 min |
+| `idle` | 20 golems with nothing to sort beside 1,849 chests, plugin off and at `search-distance` 32 | 2 | 19 min |
 | `mobs` | 300 cows and no golems: `avoid-cauldrons` on, off, and the plugin off | 3 | 27 min |
 | `labels` | 20 golems sorting among 441 labelled chests and 8 labelled furnaces, `search-distance` 64, `deliver-reach` 4 | 2 | 19 min |
 | `chests` | the itest `perf` suite (`many-chests-tick-time`, `many-idle-golems-scan`): pass or fail | 1 | 11 min |
 | `stress` | 0 and 150 golems sorting, more than any server reports, with the plugin and with it off; only when named | 4 | 36 min |
 | `soak` | 100 golems sorting for 60 minutes: whether tick time or memory creeps up | 1 | 1 h |
 
-`all` is everything but `stress` and `soak`. `quick` is `baseline`, `golems` (0 and 25), `search`, `idle`, `mobs` and `labels`. The times are estimates (`--estimate` works them out for any
-options). 25 golems per server is the load the plugin is optimized for. Add 75 only when you need to see whether a difference shows up at a higher load: `run-perf.sh golems --counts 0,25,75` (6 points, 54 min). The first run also generates the chunks the perf area uses.
+`all` (about 2 h 40 min) is everything but `stress` and `soak`. `quick` (about 2 h 10 min) is `baseline`, `golems` (0 and 25), `search`, `idle`, `mobs` and `labels`. The times are estimates (`--estimate` works them out for any
+options). 25 golems per server is the load the plugin is optimized for. Add 75 only when you need to see whether a difference shows up at a higher load: `run-perf.sh golems --counts 0,25,75` (6 points, 54 min). After changing the chest search, or when a server with a higher search-distance reports lag, add the longer distances: `run-perf.sh search idle --distances 32,128` and `run-perf.sh cauldrons --cauldron-distances 32,128`. The first run also generates the chunks the perf area uses.
 
 ### The golems' work
 

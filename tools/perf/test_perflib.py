@@ -80,16 +80,16 @@ class Layout(unittest.TestCase):
 
 
 OPTS = {"reps": 2, "warmup": 60, "measure": 180, "counts": [0, 25], "modes": ["plugin", "vanilla"],
-        "distances": [32, 64, 96, 128], "cauldron_distances": [32, 128], "search_golems": 20,
+        "distances": [32], "cauldron_distances": [32], "search_golems": 20,
         "soak_golems": 100, "soak_minutes": 60, "stress_golems": 150}
 
 
 class Planning(unittest.TestCase):
     def test_all(self):
         points = L.plan(["baseline", "golems", "search", "cauldrons", "chests"], OPTS)
-        self.assertEqual(len(points), 1 + 4 + 5 + 4 + 1)
+        self.assertEqual(len(points), 1 + 4 + 2 + 2 + 1)
         minutes = L.estimate_seconds(points, OPTS) / 60
-        self.assertTrue(120 < minutes < 180, minutes)
+        self.assertTrue(70 < minutes < 120, minutes)
 
     def test_soak(self):
         points = L.plan(["soak"], OPTS)
@@ -153,7 +153,7 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(L.against([{"test": "chests", "mode": "plugin", "params": {}, "summary": {}}], base), [])
 
     def test_the_new_tests_are_planned(self):
-        opts = dict(OPTS, mobs=300)
+        opts = dict(OPTS, mobs=300, distances=[32, 64, 96, 128])
         self.assertEqual([p["params"]["avoid_cauldrons"] for p in L.plan(["mobs"], opts)], [True, False, True])
         self.assertEqual(len(L.plan(["idle"], opts)), 5)
         for t in ("idle", "mobs", "labels", "search"):
