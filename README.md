@@ -96,6 +96,21 @@ Every feature has a setting. See [Settings reference](#settings-reference).
 
 Spigot and Bukkit aren't supported. The plugin uses Paper-only golem events.
 
+### Which Paper versions are supported
+
+Each release supports the newest Paper version it's made for and the two before it. A release
+for Paper 27.1, for example, also runs on 26.4 and 26.3. Small updates such as 26.4.1 count as
+part of 26.4. Nothing older than 26.3 build 190 can be supported, because it doesn't have the
+golem sorting event.
+
+| Paper version | Compiled against in every build | Full in-game tests before a release | Supported |
+|---|---|---|---|
+| The newest three | yes | yes | yes |
+| Older ones | yes, until one no longer compiles | no | no: it may work, but it isn't tested |
+
+A feature that needs a newer Paper version does nothing on older ones. When a version is no longer
+supported, or no longer compiles, the [changelog](CHANGELOG.md) says so.
+
 ## Install
 
 1. Download `CopperGolemClerk-<version>.jar` from
@@ -1585,6 +1600,11 @@ cd copperGolemClerk
 
 The jar is written to `build/libs/CopperGolemClerk-<version>.jar`. Install it as described in
 [Install](#install).
+
+The build also compiles the plugin against the oldest supported Paper build (`minPaperApi` in
+`build.gradle.kts`) and fails if the code uses anything newer. Anything that only newer Paper
+versions have must be looked up while the server runs, and skipped if it isn't there. See
+[Which Paper versions are supported](#which-paper-versions-are-supported).
 
 ### Adding a setting
 
