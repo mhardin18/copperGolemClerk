@@ -251,8 +251,6 @@ cobblestone.
 - `/cgc golems` no longer lists a golem as "not loaded" for 30 days when it was killed just before its
   chunk unloaded.
 
-Older versions are in the [full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
-
 I'm always open to new ideas for this plugin. Open an enhancement request on GitHub:
 https://github.com/mhardin18/copperGolemClerk/issues
 
