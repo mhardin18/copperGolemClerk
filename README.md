@@ -1091,6 +1091,10 @@ something in, and again as the item drops in. The new item then sits with its ki
 Copper chests are left alone. So is a chest a player has open, which is tidied after they
 close it.
 
+On Paper 26.4, a jukebox plays the music discs in a single chest on top of it, slot by slot.
+Golems don't tidy that chest, so your playlist keeps its order. A double chest can't be a
+playlist, so it's tidied as usual.
+
 ### Golem limits
 
 Two settings cap how many copper golems in one GriefPrevention claim use this plugin. Both
@@ -1477,7 +1481,7 @@ line number, and the old settings are kept.
 | `overflow-before-empty` | `true` | When no matching chest has room, try `[Overflow]` chests before empty ones. `false` fills empty chests first. |
 | `item-frame-labels` | `true` | An item in a frame on a chest means "only this item goes here". |
 | `sign-labels` | `true` | Sign labels (`[logs]`, `[Overflow]`, `[No Golems]`, `[Only ...]`, and enchantment labels such as `[Mending]` and `[Books: Silk, Aqua]`). |
-| `tidy-chests` | `true` | Merge partial stacks and keep like items together in the chests golems use, with enchanted books A to Z by enchantment, then by level. Copper chests and chests a player has open are left alone. |
+| `tidy-chests` | `true` | Merge partial stacks and keep like items together in the chests golems use, with enchanted books A to Z by enchantment, then by level. Copper chests, chests a player has open and, from Paper 26.4, a chest on a jukebox are left alone. |
 | `destination-containers` | `[chest, trapped_chest]` | What golems put items into. Add `barrel` and/or `shulker_box` (every colour). Leave `chest` out to keep golems away from plain chests. Golems always take from copper chests. |
 | `groups` | 58 groups | In `groups.yml`, not `config.yml` (since 3.3.0). The item groups (see [How it works](#how-it-works)). Order matters for tidying: like items are ordered by the first group they're in. |
 | `group-aliases` | none (`{}`) | In `groups.yml`. Other names for groups on signs: `alias: group`, or `alias: [group, group]` for several. A group's own name wins. See [Other names for groups](#other-names-for-groups). |

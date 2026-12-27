@@ -6,6 +6,14 @@ jar. Plugin changes are in the main [CHANGELOG](../CHANGELOG.md).
 
 Versions are the plugin release each change came out with.
 
+## 3.5.0 (not released yet)
+
+### New
+- `tidy`: a new scenario `tidy-jukebox-playlist`. A golem delivers birch logs to a `[logs]` chest on a jukebox. On Paper 26.4 the chest's split stacks must be left alone; on 26.3, which has no jukebox playlists, they must be merged.
+
+### Changed
+- The itest hooks plugin is built against the Paper 26.4.1 API (build 91, beta) with Gradle 9.9.4.
+
 ## 3.4.2 (2026-12-24)
 
 ### New

@@ -6,6 +6,17 @@ To upgrade, replace the old plugin jar in `plugins/` with the new one and restar
 
 Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
 
+## 3.5.0 (not released yet)
+
+### New
+- Nothing in this release yet.
+
+### Changed
+- On Paper 26.4, golems no longer tidy a chest that sits on a jukebox, so the playlist keeps its order. Nothing changes on Paper 26.3.
+
+### Fixed
+- Nothing in this release yet.
+
 ## 3.4.2 (2026-12-24)
 
 This release is bug fixes and small improvements, with no new settings or commands. Upgrading is recommended for every server, and it is for Paper 26.3 (build 190 or newer).

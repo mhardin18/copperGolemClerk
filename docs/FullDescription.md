@@ -20,11 +20,14 @@ cobblestone.
 
 ### 🔄 Changed
 
-- Nothing yet.
+- **Jukebox playlists keep their order.** On Paper 26.4 a jukebox plays the discs in a chest
+  on top of it, slot by slot, so golems don't tidy that chest.
 
 ### 🐛 Fixed
 
 - Nothing yet.
+
+[More details on 3.5.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
 
 ## 3.4.2 (2026-12-24)
 
