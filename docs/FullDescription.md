@@ -24,7 +24,7 @@ cobblestone.
   on top of it, slot by slot, so golems don't tidy that chest. Nothing changes on Paper 26.3.
 - **Three Paper versions.** Each release now supports the newest three Paper versions, each at its
   newest build (Paper 26.3 build 278 for this release). See "Which Paper versions are supported" under For admins.
-- **Less background work.** The plugin does less work in the background, which should be most noticeable on servers with many mobs and other entities. Golems behave the same.
+- **Less background work.** The plugin does less work in the background. Golems behave the same.
 
 ### 🐛 Fixed
 
