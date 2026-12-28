@@ -108,7 +108,7 @@ final class GolemGreetings {
         }
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 UUID id = golem.getUniqueId();
                 Visit visit = visits.get(id);
                 if (!plugin.manages(golem)) {
@@ -171,7 +171,7 @@ final class GolemGreetings {
      * second) keep the answer for a while.
      */
     boolean sortingWaiting(CopperGolem golem) {
-        for (BlockState state : HomeFinder.containersInRange(golem, Returns::isCopperChest)) {
+        for (BlockState state : HomeFinder.unsortedInRange(golem, Returns::isCopperChest)) {
             var inventory = ((Container) state).getInventory();
             if (returns.mayWorkFrom(inventory)) {
                 return true; // there's sorting to do

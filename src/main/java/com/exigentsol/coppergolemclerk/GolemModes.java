@@ -202,7 +202,7 @@ final class GolemModes implements Listener {
     /** Runs every two seconds, and after a reload: each golem's marker matches its mode. */
     void syncAll() {
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 sync(golem);
             }
         }

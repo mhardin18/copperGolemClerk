@@ -131,7 +131,7 @@ final class GolemFinder implements Listener {
     /** Runs every 30 seconds: note where each loaded golem is, forget long-unseen ones, then save. */
     void tick() {
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 note(golem);
             }
         }

@@ -65,7 +65,7 @@ final class StaleChestOpens {
         int now = plugin.getServer().getCurrentTick();
         Set<UUID> noted = new HashSet<>();
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 if (!plugin.manages(golem)) {
                     continue;
                 }

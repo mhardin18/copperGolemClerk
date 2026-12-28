@@ -426,7 +426,7 @@ public final class SortListener implements Listener {
      */
     private void startPluginDeliveries() {
         for (org.bukkit.World world : plugin.getServer().getWorlds()) {
-            for (org.bukkit.entity.CopperGolem golem : world.getEntitiesByClass(org.bukkit.entity.CopperGolem.class)) {
+            for (org.bukkit.entity.CopperGolem golem : LoadedGolems.in(world)) {
                 if (!plugin.manages(golem) || reach.isDelivering(golem.getUniqueId())
                         || furnaces.isBusy(golem.getUniqueId()) || golem.isLeashed()
                         || golem.isInsideVehicle()) {

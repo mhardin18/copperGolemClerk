@@ -1,8 +1,9 @@
 #!/bin/bash
 # Performance tests on pluginDev: build, deploy, (re)start the server, run tools/perf/perf.py.
-#   tools/perf/run-perf.sh all                       # ~5 h: everything except the soak
+#   tools/perf/run-perf.sh all                       # ~2 h 45 min: everything except the stress test and the soak
+#   tools/perf/run-perf.sh stress                    # ~36 min: 150 golems, more than any server reports
 #   tools/perf/run-perf.sh soak                      # ~1 h: 100 golems for 60 minutes
-#   tools/perf/run-perf.sh golems --counts 0,100 --modes plugin --reps 1   # perf.py options pass through
+#   tools/perf/run-perf.sh golems --counts 0,25,75 --modes plugin --reps 1   # perf.py options pass through
 #   tools/perf/run-perf.sh --no-deploy search        # the jar pluginDev already has
 #   tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0
 #                                                    # an older version, built from that tag; this
@@ -29,7 +30,7 @@ case "${1:-}" in
     --ref) ref=${2:?--ref needs a git ref}; shift 2 ;;
     --no-plugin) noplugin=1; shift ;;
 esac
-[ $# -gt 0 ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 log() { echo "[$(date "+%F %T")] $*"; }
 

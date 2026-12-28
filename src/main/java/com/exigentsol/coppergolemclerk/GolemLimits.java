@@ -62,7 +62,7 @@ final class GolemLimits {
             if (!plugin.enabledIn(world)) {
                 continue;
             }
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 if (plugin.modes() != null && plugin.modes().isVanilla(golem)) {
                     continue; // switched to vanilla by a player: doesn't count
                 }

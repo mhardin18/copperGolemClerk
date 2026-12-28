@@ -202,6 +202,13 @@ def plan(tests, opts):
             for mode in opts["modes"]:
                 for n in opts["counts"]:
                     points.append({"test": "golems", "mode": mode, "params": {"golems": n}})
+        elif test == "stress":
+            # More golems than any server reports, only when named. 0 golems too, for what they add.
+            for mode in opts["modes"]:
+                for n in (0, opts["stress_golems"]):
+                    point = {"test": "golems", "mode": mode, "params": {"golems": n}}
+                    if point not in points:  # `golems stress`: 0 golems once
+                        points.append(point)
         elif test == "search":
             for mode in ("vanilla", "nojar"):
                 if mode in opts["modes"]:

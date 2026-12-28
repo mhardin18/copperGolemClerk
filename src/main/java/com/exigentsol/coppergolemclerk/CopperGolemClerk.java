@@ -155,6 +155,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         addMissingSettings();
         explainGroups();
         loadSettings();
+        getServer().getPluginManager().registerEvents(new LoadedGolems(), this); // before everything that goes over the golems
+        LoadedGolems.resync(getServer());
+        getServer().getScheduler().runTaskTimer(this, () -> LoadedGolems.refresh(getServer()),
+                LoadedGolems.RESYNC_TICKS, LoadedGolems.RESYNC_TICKS);
         stats = new GolemStats(this);
         getServer().getPluginManager().registerEvents(stats, this);
         getServer().getPluginManager().registerEvents(claims, this); // who has opened which locked chest
@@ -484,6 +488,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             sightings.save(System.currentTimeMillis());
             sightings = null;
         }
+        LoadedGolems.clear();
         CauldronIndex.clear();
         ContainerIndex.clear();
         ChestLabels.clearCache();

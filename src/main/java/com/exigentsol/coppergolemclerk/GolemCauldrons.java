@@ -270,7 +270,7 @@ final class GolemCauldrons implements Listener {
             if (near) {
                 break;
             }
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 if (guarding(golem) && CauldronIndex.nearest(golem.getLocation().getBlock(), WATCH_RADIUS,
                         CauldronIndex.VERTICAL, b -> isFilled(b.getType()), now) != null) {
                     near = true;

@@ -34,7 +34,7 @@ final class GolemTracer {
         }
         long now = System.currentTimeMillis();
         for (World world : plugin.getServer().getWorlds()) {
-            for (CopperGolem golem : world.getEntitiesByClass(CopperGolem.class)) {
+            for (CopperGolem golem : LoadedGolems.in(world)) {
                 ItemStack held = golem.getEquipment().getItemInMainHand();
                 Location at = golem.getLocation();
                 var path = golem.getPathfinder().getCurrentPath();
