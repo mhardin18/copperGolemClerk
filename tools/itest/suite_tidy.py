@@ -122,6 +122,31 @@ def _(c):
     return check
 
 
+@scenario("tidy-jukebox-playlist", "tidy", 150, "On Paper 26.4 a jukebox plays the chest on top of it slot by slot, so a delivery leaves that chest's slots alone. On 26.3, which has no playlists, it's tidied.")
+def _(c):
+    c.chest("copper", 2, 10, [("birch_log", 16)], block="waxed_copper_chest")
+    c.block(12, 10, "jukebox", dy=-1)
+    c.chest("logs", 12, 10, [("oak_log", 10), ("air", 1), ("oak_log", 20)])
+    c.sign(12, 10, "[logs]")
+    c.golem(4, 10)
+    x, y, z = c.chests["logs"][0]
+    # "Test passed" on 26.4; 26.3 doesn't know the tag.
+    playlists = "passed" in c.r.cmd(f"execute if block {x} {y} {z} #minecraft:jukebox_containers").lower()
+    want = [10, 20] if playlists else [30]
+    state = {}
+
+    def check():
+        got = slots(c, "logs")
+        delivered = sum(k for _, i, k, _ in got if i == "birch_log") == 16
+        if delivered:
+            state.setdefault("at", c.elapsed())
+        waited = delivered and c.elapsed() - state["at"] > 10  # longer than the tidy delay
+        return [(delivered, f"birch logs delivered ({show(got)})"), (waited, "waited 10s after delivery"),
+                ([k for _, i, k, _ in got if i == "oak_log"] == want,
+                 f"oak logs {'left as they were' if playlists else 'merged'} (jukebox playlists: {playlists})")]
+    return check
+
+
 def stacks(c, name, item):
     """Stack sizes of an item across every block of a named chest."""
     return sorted((k for b in range(len(c.chests[name])) for _, i, k, _ in slots(c, name, b) if i == item), reverse=True)

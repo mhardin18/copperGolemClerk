@@ -27,7 +27,7 @@ permissions:
     description: /cgc overflow - what's in the [Overflow] chests near you that you could open.
     default: true
   coppergolemclerk.stats:
-    description: /cgc stats - what golems have sorted in your own claims.
+    description: /cgc stats - what golems have sorted in your own claims (without GriefPrevention, the server's numbers).
     default: true
   coppergolemclerk.golems:
     description: /cgc golems - your own golems (only if golems-command-for-players is true).
@@ -42,5 +42,5 @@ permissions:
     description: Lost golems belonging to this player's claims may be teleported home (only with lost-golem-teleport-home true).
     default: false
   coppergolemclerk.admin:
-    description: Every /cgc command, including reload and version, positions and 'all'; hear about new releases.
+    description: Every /cgc command, including reload, config, settings, groups and version, positions and 'all'; hear about new releases.
     default: op

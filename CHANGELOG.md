@@ -6,12 +6,24 @@ To upgrade, replace the old `SmartCopperGolems-*.jar` in `plugins/` with the new
 
 Changes to the developer tools in `tools/` (tests and scripts that aren't part of the plugin) are in [tools/CHANGELOG.md](tools/CHANGELOG.md).
 
+## 3.5.0 (not released yet)
+
+### Changed
+- Golems don't tidy a chest that sits on a jukebox (`tidy-chests`). From Paper 26.4 the jukebox plays that chest's discs slot by slot, and tidying would reorder the playlist. It applies to the blocks in the game's `jukebox_containers` tag and not to double chests, which can't be a playlist. Nothing changes on Paper 26.3.
+- The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 278. It still compiles against Paper 26.3 build 190, the oldest build that can work.
+- Built with Gradle 9.9.4 (was 9.8.2). The Gradle wrapper now checks the download's checksum, and the build no longer reads the project while processing resources, which Gradle 10 won't allow.
+- The README and the Hangar and Modrinth page now say which Paper versions each release supports: the newest three, and within each only its newest build is supported and tested in game (26.3 build 278 for 3.5.0). The policy states which build was newest at each release. Older builds and versions are only compiled against (down to 26.3 build 190), until one no longer compiles.
+- Documentation corrected and completed. The README and `config.yml` give the allowed range of more settings, the descriptions of `coppergolemclerk.stats` and `coppergolemclerk.admin` are more complete, `/cgc help stats` says "the last 7 days" instead of "this week", and the `config.yml` explanation of which chest wins matches what golems do.
+
 ## 3.4.2 (2026-12-24)
 
 Bug fixes and small improvements: no new settings or commands. Upgrading is recommended for every server, especially for the fixes for golems stuck at a cauldron, items counted twice (or not at all) in `/cgc stats`, and golems that Paper pauses far from players not doing their jobs.
 
-### Changed
+### New
 - `/cgc check` on a furnace, smoker or blast furnace starts with a red line when its input slot holds something that kind of furnace can't cook, such as cooked chicken a hopper pushed in. It does this for unlabelled furnaces too, and with furnace feeding off. That item never cooks, so it blocks the furnace for good: hoppers and golems never take items out of the input slot.
+- `/cgc check` with an item in your hand, not looking at a chest, now says where golems would take it. Before, it showed only the item's groups, such as `building`, and a group alone doesn't say where an item goes: a label or a more specific chest wins. A second line names the chest golems sorting where you stand would take it to, with its distance and why, for example `label matches [Ladders]`. When several chests tie, it says "or one of N more that tie". If no chest in range takes it, it says golems would take it back to where they found it, or keep holding it with `return-unsortable-items` off. Chests in claims you can't see into are shown as hidden, as in `/cgc route`. A hint points to `/cgc route` for the full picture.
+
+### Changed
 - With `debug: true`, an idle golem's furnace scan logs once per furnace and item when the input slot holds an item that kind of furnace can't cook. It covers labelled furnaces and furnaces a hopper, dropper or crafter feeds. It logs again only if the item changes, or if it's cleared and comes back.
 - With `debug: true`, the line "COPPER_GOLEM carrying X may target CHEST at x,y,z: false (...)" is logged at most once a minute per golem, item, chest and reason, with " (N more like it since it was last logged)" added when some were held back. Lines with `true` are logged every time. Before, these lines were about 95% of the debug output on a busy server (11,000 to 13,000 lines a day).
 - With `debug: true`, the log says when a chest lid a golem opened stays open over 20 seconds, with what the golem was doing when it opened it and what it's doing now, and how long the lid stayed open once it closes. It also says when a plugin job sends a golem off while a chest it opened is still open, with the code that sent it. These lines start with "Lid watch:".
@@ -20,7 +32,6 @@ Bug fixes and small improvements: no new settings or commands. Upgrading is reco
   - When the item has no room left, one alert names all the full chests for it, for example "The [dirt] chests at A, B and C are all full: golems can't put dirt in them." More than 3 are shown as "A, B, C and 2 more".
   - The same set of chests is not repeated within `alert-cooldown-minutes`.
   - The "[Overflow] is N% full" alert (`overflow-alert-percent`) is unchanged. Each full chest still counts in the join summary.
-- `/cgc check` with an item in your hand, not looking at a chest, now says where golems would take it. Before, it showed only the item's groups, such as `building`, and a group alone doesn't say where an item goes: a label or a more specific chest wins. A second line names the chest golems sorting where you stand would take it to, with its distance and why, for example `label matches [Ladders]`. When several chests tie, it says "or one of N more that tie". If no chest in range takes it, it says golems would take it back to where they found it, or keep holding it with `return-unsortable-items` off. Chests in claims you can't see into are shown as hidden, as in `/cgc route`. A hint points to `/cgc route` for the full picture.
 - Locked chests in `/cgc route`, `/cgc overflow`, `/cgc check` and `/cgc find` are named to a player who has opened them with their key since the server started (opening one as a spectator doesn't count, because spectators can look into any locked chest), or when they're in a GriefPrevention claim the player owns. Before, every locked chest showed as "a chest you can't open (someone else's claim, or locked)", even to the player who locked it. Everyone else still sees that line. Container trust alone doesn't count for a locked chest.
 - A dropper or a crafter pushing into a chest now counts as filling it, so it is a hopper-fed chest (`hopper-fed-chests`), like one a hopper fills. A smelter line (chest, hopper, furnace) is followed through droppers and through up to 2 containers between hoppers (chest, hopper, chest, hopper, furnace), so those chests are no longer sorted into. A longer line is treated as a storage line. Hopper minecarts are not followed, since they never push into a block.
 - When the same version is released for two Minecraft versions (a backport, such as `v3.6.0-paper26.1` and `v3.6.0-paper26.3`), the update check offers the build for the newest Minecraft version the server runs. "Needs a newer server" names the build that needs the least newer server.
@@ -316,7 +327,7 @@ Bug fixes only: no new settings or commands. Upgrading is recommended for every 
   - The old file is kept as `config-before-<version>.yml`. The console lists what was added and which explanations changed.
   - A `config.yml` with a YAML error is left alone. One that can't be written gets a clear console warning, and new settings use their defaults.
 - Golems run your furnaces (`furnace-feeding`, on by default). Label a furnace, smoker or blast furnace like a chest (`[raw iron]`) and golems keep it going.
-  - Items to cook come only from `[Furnace Supply]` containers. Each load is split between all the labelled furnaces that take it.
+  - Items to cook come only from `[Furnace Supply]` containers. Each load is split between labelled furnaces that take it.
   - Golems take only as much as the furnaces have room for. They top a furnace up once it's running low (`furnace-refill-below`, default 16).
   - A load goes to at most 2 furnaces, in shares of at least 8 (`furnace-split-min`), emptiest furnaces first.
   - A golem never brings a load or fuel to a furnace another golem is already handling.

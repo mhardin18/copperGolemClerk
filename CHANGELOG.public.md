@@ -1,10 +1,23 @@
 # Changelog
 
-All versions are for Paper 26.3 (Java 25), build 190 or newer.
+All versions are for Paper 26.3 (Java 25). Nothing older than build 190 can work.
 
 To upgrade, replace the old plugin jar in `plugins/` with the new one and restart. Your `config.yml` is kept. Settings new in a version are added to it at startup, with their explanations, and the explanations of the settings you have are updated.
 
 Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md).
+
+## 3.5.0 (not released yet)
+
+### New
+- Nothing in this release yet.
+
+### Changed
+- On Paper 26.4, golems no longer tidy a chest that sits on a jukebox, so the playlist keeps its order. Nothing changes on Paper 26.3.
+- Each release now supports the newest three Paper versions. Within each, only the newest build is supported. For this release that is Paper 26.3 build 278. If you are on an older build, update Paper first. Nothing older than 26.3 build 190 can work.
+- The help text, permission descriptions and explanations in `config.yml` are clearer, with the allowed range of more settings.
+
+### Fixed
+- Nothing in this release yet.
 
 ## 3.4.2 (2026-12-24)
 
@@ -227,7 +240,7 @@ Bug fixes only: no new settings or commands. Upgrading is recommended for every 
   - The old file is kept as `config-before-<version>.yml`. The console lists what was added and which explanations changed.
   - A `config.yml` with a YAML error is left alone. One that can't be written gets a clear console warning, and new settings use their defaults.
 - Golems run your furnaces (`furnace-feeding`, on by default). Label a furnace, smoker or blast furnace like a chest (`[raw iron]`) and golems keep it going.
-  - Items to cook come only from `[Furnace Supply]` containers. Each load is split between all the labelled furnaces that take it.
+  - Items to cook come only from `[Furnace Supply]` containers. Each load is split between labelled furnaces that take it.
   - Golems take only as much as the furnaces have room for. They top a furnace up once it's running low (`furnace-refill-below`, default 16).
   - A load goes to at most 2 furnaces, in shares of at least 8 (`furnace-split-min`), emptiest furnaces first.
   - If a furnace filled up in the meantime, the golem waits for room (`furnace-wait-seconds`, default 20). Anything left over goes back in the supply instead of being sorted away.

@@ -20,11 +20,11 @@ repositories {
 
 // The newest Paper API to build and test against, and the oldest Paper build the plugin supports
 // (PaperSupport.MIN_BUILD: Paper added the golem sorting event in 26.3 build 190).
-val paperApi = "26.4.build.71-alpha"
+val paperApi = "26.4.1.build.91-beta"
 val minPaperApi = "26.3.build.190-stable"
 // The Paper API the unit tests run on: MockBukkit has no 26.4 build yet, and the newest one
 // (mockbukkit-v26.3) refuses any other API. Paper 26.4 itself is tested on pluginDev (tools/itest).
-val testPaperApi = "26.3.build.277-stable"
+val testPaperApi = "26.3.build.278-stable"
 
 // The oldest supported API, used only to check the plugin still compiles against it.
 val minPaper: Configuration by configurations.creating
@@ -120,9 +120,11 @@ val jacocoItestReport by tasks.registering(JacocoReport::class) {
 
 tasks.processResources {
     // Rebuild plugin.yml when the version changes (otherwise Gradle reuses the old one).
-    inputs.property("version", project.version)
+    // Read here, not while the task runs: Gradle 10 refuses that.
+    val pluginVersion = project.version
+    inputs.property("version", pluginVersion)
     filesMatching("plugin.yml") {
-        expand("version" to project.version)
+        expand("version" to pluginVersion)
     }
 }
 

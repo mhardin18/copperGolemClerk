@@ -206,7 +206,7 @@ error or exception in the server log during a scenario fails it.
 | commands | `/cgc check` on chests (including when a more specific chest wins), `/cgc route`, `/cgc overflow`, `disabled-worlds` |
 | config | broken configs: unknown entries, bad values, YAML errors, minimal config, console commands, the `/cgc settings` and `/cgc groups` reports, `/cgc config` (`config-command`, `config-command-linked` for a symbolic-link `config.yml`, and `config-command-number-like-words` for world names that look like numbers or dates) |
 | books | sign labels naming an enchantment (`[Mending]`, `[Efficiency bks]`, `[Books: Silk, Aqua]` over two lines, ranges like `[Bk: A-E]`) send enchanted books to their own chests; a homeless book doesn't block the others |
-| tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off |
+| tidy | golems tidy chests they deliver to (while the lid is open): stacks merged, like items together, enchanted books A to Z then by level, option off; a chest on a jukebox is left alone on Paper 26.4 and tidied on 26.3 (`tidy-jukebox-playlist`) |
 | options | each config switch changes what golems do |
 | lifecycle | reloads mid-task, reload spam; manual server restart |
 | perf | hundreds of chests in range, many golems: tick time stays healthy |

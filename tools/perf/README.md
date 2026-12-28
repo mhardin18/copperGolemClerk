@@ -18,12 +18,14 @@ python3 -I tools/perf/perf.py --estimate all   # what a run would do and how lon
    puts this tree's jar back afterwards.
 2. Restarts pluginDev and waits for it to settle.
 3. Runs `perf.py`.
+4. Stops pluginDev if it wasn't running before.
 
-`--no-deploy` uses the jar pluginDev already has. Options after the test names go to
+`--no-deploy` uses the jar pluginDev already has: it skips steps 1 and 2, and starts the server only
+if it isn't running. Options after the test names go to
 `perf.py` (`--help` lists them):
 
 - `--label NAME` names the results folder; `--compare FOLDER` and `--no-plugin-run FOLDER` take an earlier one.
-- `--reps` (2), `--warmup` (60 s) and `--measure` (180 s) set how each point is repeated and sampled.
+- `--reps` (2), `--warmup` (60 s) and `--measure` (180 s) set how each point is repeated and sampled. `chests` and `soak` always run once.
 - `--counts` (0,20,50,100,150,200) sets the golem counts for `golems`; `--modes` (plugin,vanilla) picks the modes for the tests that have them.
 - `--distances` (32,64,96,128), `--cauldron-distances` (32,128) and `--search-golems` (20) set the search, idle, cauldron and labels points.
 - `--mobs` (300), `--soak-golems` (100) and `--soak-minutes` (60) size the `mobs` and `soak` points.
@@ -48,7 +50,8 @@ tools/perf/run-perf.sh quick --jfr 60 --no-plugin-run ~/claude/perf-results/<the
 
 `--no-plugin` moves the jar to `/opt/minecraft/pluginDev/perf-aside`, restarts pluginDev, runs
 the points as `nojar` and puts the jar back. If the run is killed, the next `run-perf.sh` puts
-it back first (unless a newer jar has been deployed). `--no-plugin-run` adds a table of what
+it back first (unless a newer jar has been deployed). `cauldrons`, `chests` and `soak` are left out,
+because they test the plugin itself. `--no-plugin-run` adds a table of what
 the plugin adds. Points are matched by scene, ignoring `search-distance` and `avoid-cauldrons`.
 
 ## Profiles
@@ -79,12 +82,12 @@ setting was in use.
 | Test | What runs | Points | Time |
 |---|---|---|---|
 | `baseline` | the server with nothing built | 1 | 9 min |
-| `golems` | 0, 20, 50, 100, 150 and 200 golems sorting, with the plugin and with it off for the world (`disabled-worlds`) | 12 | 1 h 45 min |
-| `search` | 20 golems sorting among 1,849 chests they can't reach, out to 128 blocks: the plugin off, then `search-distance` 32, 64, 96, 128 | 5 | 50 min |
-| `cauldrons` | 20 idle golems with an empty bucket in a `[Fuel]` chest, at `search-distance` 32 and 128, without and then with an empty cauldron in every chunk out to 128 blocks | 4 | 40 min |
+| `golems` | 0, 20, 50, 100, 150 and 200 golems sorting, with the plugin and with it off for the world (`disabled-worlds`) | 12 | 1 h 47 min |
+| `search` | 20 golems sorting among 1,849 chests they can't reach, out to 128 blocks: the plugin off, then `search-distance` 32, 64, 96, 128 | 5 | 46 min |
+| `cauldrons` | 20 idle golems with 4 `[Fuel]` chests, each holding an empty bucket, at `search-distance` 32 and 128, without and then with an empty cauldron in every chunk out to 128 blocks | 4 | 37 min |
 | `idle` | 20 golems with nothing to sort beside 1,849 chests, plugin off and at each `search-distance` | 5 | 45 min |
 | `mobs` | 300 cows and no golems: `avoid-cauldrons` on, off, and the plugin off | 3 | 27 min |
-| `labels` | 20 golems sorting among 441 labelled chests and 8 labelled furnaces, `search-distance` 64, `deliver-reach` 4 | 2 | 18 min |
+| `labels` | 20 golems sorting among 441 labelled chests and 8 labelled furnaces, `search-distance` 64, `deliver-reach` 4 | 2 | 19 min |
 | `chests` | the itest `perf` suite (`many-chests-tick-time`, `many-idle-golems-scan`): pass or fail | 1 | 11 min |
 | `soak` | 100 golems sorting for 60 minutes: whether tick time or memory creeps up | 1 | 1 h |
 
@@ -93,7 +96,7 @@ options). The first run also generates the chunks the perf area uses.
 
 ### The golems' work
 
-Golems work in units on a glowstone floor at x 3000, z 3000, y 230, far from the itest
+Golems work in units around x 3000, z 3000, standing at y 230 on a glowstone floor, far from the itest
 platforms. Each unit has:
 
 - a waxed copper chest full of birch logs
@@ -108,20 +111,20 @@ player is near, as `arena.golem` does for the itests.
 
 ### The cauldron test
 
-This is the worst case for the lava cauldron lookup (`CauldronIndex`). An empty bucket is
-waiting in `[Fuel]` and there is no full cauldron. So:
+This is the worst case for the lava cauldron lookup (`CauldronIndex`). Empty buckets are
+waiting in 4 `[Fuel]` chests and there is no full cauldron. So:
 
 - every idle golem looks for a cauldron on every upkeep check
 - every chunk with a cauldron in it is scanned again every 5 seconds
 
 ## Each point
 
-A point goes through these steps:
+A point goes through these steps (`chests` runs its itest scenarios instead):
 
 1. Reset: units refilled, golems killed and summoned again, settings set and reloaded.
 2. Warm up for 60 seconds.
-3. Sample every 5 seconds for 180 seconds.
-4. Do it all again (`--reps 2`).
+3. Sample every 5 seconds for 180 seconds (`soak`: every 30 seconds for `--soak-minutes`).
+4. Do it all again (`--reps 2`; not for `soak`).
 
 Each test loads the same chunks for all its points, so points within a test compare
 fairly. `golems` loads only the units' area. `search` and `cauldrons` load everything out
@@ -132,7 +135,6 @@ builds and installs):
 
 - every tick's length, so the summary has the p99 and the worst tick, which averages hide
 - items that left golems' hands, so faster ticks from sorting less show up
-
 - Paper's `/mspt` average over the last 5 seconds (the main number), and its maximum.
 - The CPU's package temperature, its fastest core's clock speed, and the host's load. Idle
   cores drop to 800 MHz to save power. When the fastest core is slow, heat or power limits
