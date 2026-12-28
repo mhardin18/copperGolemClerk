@@ -52,6 +52,8 @@ abstract class PaperTest {
         // MockBukkit gaps: stand-ins for calls it doesn't implement.
         ChestLabels.holderOf = inv -> inv.getHolder();
         ChestLabels.locationOf = inv -> inv.getHolder() instanceof BlockState s ? s.getLocation() : inv.getLocation();
+        ManualBook.writePages = (meta, pages) -> pages.forEach(p -> meta.addPage(
+                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(p)));
         GolemTraffic.passable = b -> !b.getType().isSolid();
         GolemTraffic.collisionTop = b -> b.getType().isSolid() ? 1.0 : -1;
         GolemCauldrons.fits = (g, at) -> true;

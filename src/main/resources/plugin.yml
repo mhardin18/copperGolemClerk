@@ -32,6 +32,9 @@ permissions:
   coppergolemclerk.golems:
     description: /cgc golems - your own golems (only if golems-command-for-players is true).
     default: true
+  coppergolemclerk.getmanual:
+    description: /cgc getmanual - get the book that explains how to sort with copper golems.
+    default: true
   coppergolemclerk.allclaims:
     description: /cgc find, check, route, label, overflow, storage, stats and golems see into every claim and locked containers.
     default: op

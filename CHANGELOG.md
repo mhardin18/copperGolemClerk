@@ -8,6 +8,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ## 3.5.0 (not released yet)
 
+### New
+- `/cgc getmanual` gives the player a written book, the "Copper Golem Manual", that explains how to set up sorting: getting started, how far golems go, which chest they pick, sign labels, item frames, furnaces, chests they skip and the commands. Its contents page is clickable. It is written from the server's settings and the commands that player may use, so it doesn't explain features the server has turned off. Running it again brings the copy the player carries up to date instead of giving a second one, and with a full inventory the player is told to make room. Admins and the console can give it to an online player with `/cgc getmanual <player>`. Permission `coppergolemclerk.getmanual`, everyone by default. A book already handed out doesn't change when settings change: run the command again.
+
 ### Changed
 - Golems don't tidy a chest that sits on a jukebox (`tidy-chests`). From Paper 26.4 the jukebox plays that chest's discs slot by slot, and tidying would reorder the playlist. It applies to the blocks in the game's `jukebox_containers` tag and not to double chests, which can't be a playlist. Nothing changes on Paper 26.3.
 - The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 278. It still compiles against Paper 26.3 build 190, the oldest build that can work.

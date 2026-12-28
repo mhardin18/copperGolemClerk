@@ -16,7 +16,9 @@ cobblestone.
 
 ### ✨ New
 
-- Nothing yet.
+- **A manual in a book.** `/cgc getmanual` gives you a book that explains how to set up sorting. It only
+  covers what your server has turned on and what you may use. Run it again to bring your copy up to
+  date. Admins can give it to a player with `/cgc getmanual <player>`.
 
 ### 🔄 Changed
 
@@ -439,6 +441,8 @@ Neither chest receives sorted items unless it also has an item label. Put both o
   all time (without GriefPrevention, the server's numbers).
 - **`/cgc golems`** lists your own golems and where they are, if the server allows it.
   `/cgc golems 50` lists only those within 50 blocks on each axis, the same way find counts.
+- **`/cgc getmanual`** gives you a book that explains how to set up sorting. Run it again to update
+  your copy after the server's settings change.
 - **`/cgc help`** lists the commands. `/cgc help <command>` explains one.
 - **Hold bamboo** to see a label over each golem saying what it's doing ("carrying 16 birch
   log", "fetching granite", "lost, walking home") and how weathered it is.
@@ -456,6 +460,8 @@ Neither chest receives sorted items unless it also has an item label. Put both o
 - `/cgc golems` shows where the golems are, what they're carrying and whether any are lost.
   Add a radius to list only those nearby.
 - `/cgc stats` shows how much the golems have sorted, server-wide.
+- `/cgc getmanual <player>` gives the manual book to a player who is online. It is written from your
+  settings, so it doesn't explain features you have turned off.
 - `/cgc settings` lists the settings that differ from the defaults, including old defaults
   an upgrade kept and misspelt settings.
 - `/cgc config <setting> <value>` changes one setting in `config.yml` and applies it at once,
@@ -584,6 +590,7 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 |---|---|---|
 | `coppergolemclerk.find`, `.check`, `.route`, `.label`, `.overflow`, `.storage`, `.stats` | everyone | the player commands, limited to their own claims or what they could open |
 | `coppergolemclerk.golems` | everyone | `/cgc golems` for their own golems, if the server turns it on |
+| `coppergolemclerk.getmanual` | everyone | `/cgc getmanual`, the manual book (giving it to someone else needs admin) |
 | `coppergolemclerk.toggle` | everyone | switching a golem to vanilla and back |
 | `coppergolemclerk.allclaims` | op | the commands above see into every claim |
 | `coppergolemclerk.alerts` | op | alerts about things outside any claim, where there's no owner to tell |
