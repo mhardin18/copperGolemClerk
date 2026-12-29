@@ -493,8 +493,11 @@ sit-on-cushions: true
 # took items from, the [Overflow] chest it fetched from, the [Furnace Supply] or [Fuel]
 # container it took from, or the furnace it took finished items out of). If no work place
 # (copper chest, furnace, [Overflow], [Fuel] or [Furnace Supply] container) is in its
-# range and its home is more than 40 blocks away (or 12 up or down, e.g. after falling
-# down a shaft), it walks back.
+# range and its home is more than 40 blocks away sideways, or more than 8 up or down
+# (e.g. after falling down a shaft or wandering up a staircase), it walks back. Golems
+# only see chests up to 8 blocks up or down. Up or down, it counts as lost after 10
+# seconds, or 2 minutes while carrying something (up to 12 up or down). It is walked
+# until it is within 4 blocks of its home's height, so it doesn't wander straight back up.
 # If it can't get any closer, or it is stuck where it can't walk to a copper chest
 # (a pit, walled in), its owner gets an alert (see below) saying where it is. The golem
 # tries again every 5 minutes.

@@ -10,6 +10,7 @@ Versions are the plugin release each change came out with.
 
 ### New
 - `run-perf.sh stress`: an optional performance test with 0 and 150 golems (`--stress-golems`). It only runs when named.
+- `rescue`: a new scenario `rescue-from-upstairs`. A golem on a floor 12 blocks above its copper chest, with stairs down, must count as lost and walk back down.
 - `tidy`: a new scenario `tidy-jukebox-playlist`. A golem delivers birch logs to a `[logs]` chest on a jukebox. On Paper 26.4 the chest's split stacks must be left alone; on 26.3, which has no jukebox playlists, they must be merged.
 
 ### Changed

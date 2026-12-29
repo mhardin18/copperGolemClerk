@@ -71,6 +71,25 @@ def _(c):
                     (far_golems(c) == 0, "no golem left out on the walkway")]
 
 
+@scenario("rescue-from-upstairs", "rescue", 150, "A golem idling on a floor 12 blocks above its copper chest (too high to see it), with stairs down: it counts as lost and walks back down.")
+def _(c):
+    c.chest("copper", 2, 10, block="waxed_copper_chest")
+    x, y, z = c.abs(0, 16)
+    c.cleanup += [f"fill {x + 4} {y} {z - 5} {x + 21} {y + 14} {z + 3} minecraft:air"]
+    for i in range(12):
+        c.run(f"fill {x + 5 + i} {y + i} {z} {x + 5 + i} {y + i} {z + 1} minecraft:stone_stairs[facing=east]")
+    c.run(f"fill {x + 17} {y + 11} {z - 4} {x + 20} {y + 11} {z + 1} minecraft:glowstone")
+    for x1, z1, x2, z2 in ((17, -5, 20, -5), (17, 2, 20, 2), (21, -5, 21, 2), (16, -4, 16, -1)):
+        c.run(f"fill {x + x1} {y + 11} {z + z1} {x + x2} {y + 13} {z + z2} minecraft:glass")
+    c.run(f"summon minecraft:copper_golem {x + 19.5} {y + 12} {z - 2.5} "
+          f"{{active_effects:[{LUCK}],{home_nbt(c, 2, 10)}}}")
+    upstairs = lambda: _count(c.r.cmd("execute if entity @e[type=minecraft:copper_golem,"
+                                      f"x={x + 3},y={y + 9},z={z - 6},dx=19,dy=6,dz=10]"))
+    return lambda: [(bool(logged(c, "is lost")), "logged that it's lost and walking back"),
+                    (bool(logged(c, "is back near its copper chest")), "logged that it's back"),
+                    (upstairs() == 0, "it's not upstairs any more"), (c.golems() == 1, "still one golem")]
+
+
 @scenario("rescue-gives-up-alert", "rescue", 150, "A lost golem boxed in out on the walkway can't get closer: an alert says where it is; /cgc golems lists it as lost.")
 def _(c):
     c.chest("copper", 2, 10, block="waxed_copper_chest")

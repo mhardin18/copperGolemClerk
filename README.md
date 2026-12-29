@@ -1032,8 +1032,13 @@ it only delivers into never become home. If the home stops being a work place (i
 or its sign is removed), the golem forgets it.
 
 A golem counts as lost when no work place is in its range and its home is more than 40
-blocks away, or 12 up or down (after falling down a shaft, say). A lost golem walks back
-home. Work places are:
+blocks away sideways, or more than 8 blocks up or down (after falling down a shaft, or
+wandering up a staircase, say). Golems only see chests up to 8 blocks above or below them.
+A golem that is more than 8 up or down counts as lost after 10 seconds. One that is carrying
+something, and is no more than 12 up or down, gets 2 minutes, so that a delivery to a higher
+chest isn't cut short. A lost golem walks back home, and keeps walking until it is within 4
+blocks of its home's height, so it doesn't wander straight back up (unless it's carrying
+something, or it gets no closer). Work places are:
 
 - copper chests
 - furnaces, smokers and blast furnaces
@@ -1552,7 +1557,7 @@ line number, and the old settings are kept.
 | `avoid-trapdoors` | `true` | Golems never walk onto or through trapdoors (vanilla golems fall through open ones). |
 | `avoid-portals` | `true` | Golems never go through Nether portals, End portals or End gateways, unless on a lead or riding something. |
 | `avoid-cauldrons` | `true` | Golems never step into or onto a cauldron holding lava, water or powder snow (vanilla golems can slip into a lava cauldron and burn) and are walked around one; an idle golem turned back doesn't wander back to it for 30 seconds; touching a lava cauldron doesn't hurt them. Not for golems on a lead or riding something. |
-| `rescue-lost-golems` | `true` | A golem walks home when it has no work place in range and its home (the last place it got work from) is more than 40 blocks away, or 12 up or down. If it can't get there, or is stuck where it can't reach a copper chest, its owner gets an alert. A golem with no home goes to the nearest work place within 64 blocks. |
+| `rescue-lost-golems` | `true` | A golem walks home when it has no work place in range and its home (the last place it got work from) is more than 40 blocks away sideways, or more than 8 up or down (for 10 seconds, or 2 minutes while carrying something). If it can't get there, or is stuck where it can't reach a copper chest, its owner gets an alert. A golem with no home goes to the nearest work place within 64 blocks. |
 | `lost-golem-teleport-home` | `false` | Off by default. When on, a stuck golem is teleported back to its home, but only if the owner of the claim that home is in has `coppergolemclerk.teleport` (nobody does unless you grant it; checked through LuckPerms when the owner is offline). Golems whose home isn't in a claim are never teleported. |
 | `greet-other-golems` | `true` | An idle copper golem says hello to an iron or snow golem within 16 blocks of its home and 2 blocks up or down, if it can walk up to it (see [Golems say hello](#golems-say-hello)). |
 | `greet-cooldown-minutes` | `5` | How long before a golem greets again, in minutes (0.1 or more). |

@@ -28,7 +28,9 @@ cobblestone.
 
 ### 🐛 Fixed
 
-- Nothing yet.
+- **Golems that wandered up the stairs are walked back.** A golem 9 to 12 blocks above or below its
+  copper chest was never rescued, so in tall buildings idle golems collected on one floor. `rescue-lost-golems`
+  now starts at 8 blocks up or down.
 
 [More details on 3.5.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#350-not-released-yet)
 

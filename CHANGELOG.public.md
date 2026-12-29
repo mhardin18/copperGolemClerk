@@ -18,7 +18,7 @@ Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](ht
 - The help text, permission descriptions and explanations in `config.yml` are clearer, with the allowed range of more settings.
 
 ### Fixed
-- Nothing in this release yet.
+- Golems that wandered a few floors up or down from their copper chest in a tall building are now walked back home. Before, a golem 9 to 12 blocks above or below its chest was never rescued, and idle golems collected on such a floor. `rescue-lost-golems` now starts at 8 blocks up or down.
 
 ## 3.4.2 (2026-12-24)
 
