@@ -21,6 +21,13 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - Searches that only ask whether there is a container no longer sort them by distance, and sorting itself is cheaper.
 - Documentation corrected and completed. The README and `config.yml` give the allowed range of more settings, the descriptions of `coppergolemclerk.stats` and `coppergolemclerk.admin` are more complete, `/cgc help stats` says "the last 7 days" instead of "this week", and the `config.yml` explanation of which chest wins matches what golems do.
 
+### Fixed
+- Golems that wandered up or down a few floors from their copper chest were never rescued (`rescue-lost-golems`). Golems see chests only up to 8 blocks above or below them, but the rescue started only when a golem was more than 12 blocks up or down from its home. A golem 9 to 12 blocks above or below its chest neither saw it nor was rescued, so in tall buildings idle golems that wandered up the stairs collected on such a floor and stayed.
+  - A golem more than 8 blocks up or down from its home, with no work place in range, now counts as lost after 10 seconds. Sideways is unchanged: more than 40 blocks.
+  - A golem carrying something, and no more than 12 up or down, gets 2 minutes, so that a delivery to a higher chest isn't cut short.
+  - A golem being walked back is no longer let go as soon as its chest is in range. It is walked until it is within 4 blocks of its home's height (unless it's carrying something, or it gets no closer), so it doesn't wander straight back up.
+  - Unchanged: a golem with no home looks for work up to 64 blocks sideways and 12 up or down. A golem with no walkable way back (say, at the bottom of a shaft) still can't get back, and its owner gets an alert.
+
 ## 3.4.2 (2026-12-24)
 
 Bug fixes and small improvements: no new settings or commands. Upgrading is recommended for every server, especially for the fixes for golems stuck at a cauldron, items counted twice (or not at all) in `/cgc stats`, and golems that Paper pauses far from players not doing their jobs.

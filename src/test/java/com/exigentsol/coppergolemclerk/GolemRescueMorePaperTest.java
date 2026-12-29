@@ -499,6 +499,60 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertTrue(rescue.isRescuing(g.getUniqueId()));
     }
 
+    // ---- on another floor
+
+    /** A golem this far above (or below) its copper chest, which has been out of its sight for so long. */
+    private ScriptGolem upstairs(int up, long forMillis) {
+        ScriptGolem g = golemAt(0, 0);
+        rescue.noteHome(g, copperChest(4, 0));
+        g.setLocation(new Location(world, 0.5, FLOOR + up, 0.5));
+        map("lostSince").put(g.getUniqueId(), System.currentTimeMillis() - forMillis);
+        return g;
+    }
+
+    @Test
+    void aGolemOnAFloorItCantSeeItsChestFromIsLost() {
+        for (int up : new int[] {9, 10, 12, 13, -9, -12, -16}) {
+            ScriptGolem g = upstairs(up, 11_000);
+            tick();
+            assertTrue(rescue.isRescuing(g.getUniqueId()), up + " blocks up");
+            assertEquals(1, g.moves.size(), up + " blocks up");
+            g.remove();
+        }
+    }
+
+    @Test
+    void aGolemThatStillSeesItsChestFromAnotherFloorIsNotLost() {
+        for (int up : new int[] {8, -8}) {
+            ScriptGolem g = upstairs(up, 11_000);
+            tick();
+            assertFalse(rescue.isRescuing(g.getUniqueId()), up + " blocks up");
+            assertFalse(map("lostSince").containsKey(g.getUniqueId()), up + " blocks up");
+            g.remove();
+        }
+    }
+
+    @Test
+    void aGolemCarryingSomethingUpstairsGetsTimeToDeliverIt() {
+        ScriptGolem g = upstairs(10, 60_000);
+        g.getEquipment().setItemInMainHand(item(Material.BIRCH_LOG, 4));
+        tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()), "a minute isn't too long for a delivery");
+        assertTrue(map("lostSince").containsKey(g.getUniqueId()), "but its time runs");
+
+        map("lostSince").put(g.getUniqueId(), System.currentTimeMillis() - 121_000);
+        tick();
+        assertTrue(rescue.isRescuing(g.getUniqueId()), "two minutes is");
+    }
+
+    @Test
+    void aGolemCarryingSomethingFarBelowIsLostAfterTenSeconds() {
+        ScriptGolem g = upstairs(-13, 11_000);
+        g.getEquipment().setItemInMainHand(item(Material.BIRCH_LOG, 4));
+        tick();
+        assertTrue(rescue.isRescuing(g.getUniqueId()));
+    }
+
     // ---- lost
 
     @Test
@@ -778,6 +832,43 @@ class GolemRescueMorePaperTest extends PaperTest {
         assertEquals(1, g.stops);
         assertNull(rescue.note(g));
         assertTrue(logged("The lost copper golem is back near its copper chest at 10, " + FLOOR + ", 0 (now at 0, " + FLOOR + ", 0)"), log.toString());
+    }
+
+    private ScriptGolem walkerUpstairs(int up, long bestAgo) {
+        copperChest(4, 0);
+        long now = System.currentTimeMillis();
+        ScriptGolem g = walker(0, new GolemRescue.Home("world", 4, FLOOR, 0), now - 30_000, 3, now - bestAgo);
+        g.setLocation(new Location(world, 0.5, FLOOR + up, 0.5));
+        return g;
+    }
+
+    @Test
+    void aGolemComingDownIsWalkedOnToItsHomesHeight() {
+        ScriptGolem g = walkerUpstairs(8, 0);
+        rescue.tick();
+        assertTrue(rescue.isRescuing(g.getUniqueId()), "it sees its chest, but would soon wander back up");
+        assertEquals(1, g.moves.size());
+        g.setLocation(new Location(world, 0.5, FLOOR + 4, 0.5));
+        rescue.tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()));
+        assertTrue(logged("is back near its copper chest"), log.toString());
+    }
+
+    @Test
+    void aGolemComingDownWithAnItemIsLetGoAsSoonAsItSeesItsChest() {
+        ScriptGolem g = walkerUpstairs(8, 0);
+        g.getEquipment().setItemInMainHand(item(Material.BIRCH_LOG, 4));
+        rescue.tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()));
+    }
+
+    @Test
+    void aGolemThatSeesItsChestButGetsNoCloserIsLetGoWithoutAnAlert() {
+        PlayerMock admin = admin();
+        ScriptGolem g = walkerUpstairs(8, 21_000);
+        rescue.tick();
+        assertFalse(rescue.isRescuing(g.getUniqueId()));
+        assertEquals("", heard(admin));
     }
 
     @Test

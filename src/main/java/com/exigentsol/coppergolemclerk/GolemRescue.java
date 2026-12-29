@@ -25,9 +25,12 @@ import org.bukkit.persistence.PersistentDataType;
  * works somewhere else.
  * Every five seconds each golem is checked:
  * - lost: no work place (copper chest, furnace, [Overflow], [Fuel] or [Furnace Supply]
- *   container) within its range, and its home more than 40 blocks away (or 12 up or down),
- *   for 10 seconds. It walks home (Paper's pathfinder, re-aimed every second) until a work
- *   place is in range again. If it gets no closer for 20 seconds, it gives up.
+ *   container) within its range, and its home more than 40 blocks away (or 8 up or down, the
+ *   most a golem sees), for 10 seconds. One carrying something gets two minutes if it's no more
+ *   than 12 up or down: it may be delivering to a chest up there. It walks home (Paper's
+ *   pathfinder, re-aimed every second) until a work place is in range again and, unless it's
+ *   carrying something, it's within 4 blocks of its home's height. If it gets no closer for 20
+ *   seconds, it gives up.
  * - stuck: a copper chest is in range, but the golem has stood in one spot for two minutes
  *   more than 4 blocks from its home and there's no path there, nor to the nearest copper
  *   chest (fell into a pit, walled in).
@@ -43,6 +46,8 @@ final class GolemRescue {
 
     private static final long CHECK_MILLIS = 5_000;
     private static final long LOST_FOR_MILLIS = 10_000;
+    /** The same for a golem with an item in hand that's a floor away at most: time to deliver it. */
+    private static final long LOST_CARRYING_MILLIS = 2 * 60_000;
     private static final long NO_PROGRESS_MILLIS = 20_000;
     private static final long MAX_WALK_MILLIS = 5 * 60_000;
     private static final long STUCK_MILLIS = 2 * 60_000;
@@ -51,7 +56,15 @@ final class GolemRescue {
     /** How far a golem with no home looks for a place to work from. */
     private static final int SEEK_SIDEWAYS = 64;
     private static final int SEEK_UP_DOWN = 12;
-    private static final int FAR_UP_DOWN = 12;
+    /**
+     * Golems see 8 blocks up and down (HomeFinder). Any higher limit here leaves floors where a golem
+     * neither sees its copper chest nor counts as lost, and wandering golems collect there.
+     */
+    private static final int FAR_UP_DOWN = 8;
+    /** A chest a golem sees from beside its home can be this far up or down from there, or a bit more. */
+    private static final int DELIVERY_UP_DOWN = 12;
+    /** A golem from another floor is walked on until it's this close to its home's height. */
+    private static final int SETTLED_UP_DOWN = 4;
 
     /** A golem's home: the last place it got work from. */
     record Home(String world, int x, int y, int z) {
@@ -292,7 +305,7 @@ final class GolemRescue {
             }
             return;
         }
-        if (homeWorld.equals(at.getWorld()) && !far(at, home)) {
+        if (homeWorld.equals(at.getWorld()) && !far(at, home, FAR_UP_DOWN)) {
             lostSince.remove(id);
             return; // near home; its copper chest just isn't in vanilla's view from here
         }
@@ -301,7 +314,9 @@ final class GolemRescue {
             return; // no copper chest, but a furnace or [Overflow], [Fuel] or [Furnace Supply] chest to work from
         }
         long since = lostSince.computeIfAbsent(id, k -> now);
-        if (now - since < LOST_FOR_MILLIS) {
+        boolean delivering = homeWorld.equals(at.getWorld()) && !golem.getEquipment().getItemInMainHand().isEmpty()
+                && !far(at, home, DELIVERY_UP_DOWN);
+        if (now - since < (delivering ? LOST_CARRYING_MILLIS : LOST_FOR_MILLIS)) {
             return;
         }
         lostSince.remove(id);
@@ -391,7 +406,12 @@ final class GolemRescue {
             trouble.remove(golem.getUniqueId());
             return true;
         }
-        if (inRange(at, walk.home()) && workPlaceInRange(golem)) {
+        // Let go of at the edge of its range, halfway down the stairs, it soon wanders back up. So it
+        // walks on to about its home's height, unless it has something to deliver or gets no closer.
+        boolean settled = Math.abs(at.getBlockY() - home.y()) <= SETTLED_UP_DOWN
+                || !golem.getEquipment().getItemInMainHand().isEmpty()
+                || now - walk.bestAt() > NO_PROGRESS_MILLIS || now - walk.started() > MAX_WALK_MILLIS;
+        if (inRange(at, home) && settled && workPlaceInRange(golem)) {
             golem.getPathfinder().stopPathfinding();
             trouble.remove(golem.getUniqueId());
             plugin.getLogger().info(String.format("The lost copper golem is back near its %s at %d, %d, %d (now at %s)",
@@ -486,9 +506,9 @@ final class GolemRescue {
                 && Math.abs(at.getBlockY() - home.y()) <= 8;
     }
 
-    private static boolean far(Location at, Home home) {
+    private static boolean far(Location at, Home home, int upDown) {
         return Math.abs(at.getBlockX() - home.x()) > FAR_SIDEWAYS || Math.abs(at.getBlockZ() - home.z()) > FAR_SIDEWAYS
-                || Math.abs(at.getBlockY() - home.y()) > FAR_UP_DOWN;
+                || Math.abs(at.getBlockY() - home.y()) > upDown;
     }
 
     private static double distance(Location at, Home home) {
