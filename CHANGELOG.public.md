@@ -9,7 +9,7 @@ Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](ht
 ## 3.5.0 (not released yet)
 
 ### New
-- Nothing in this release yet.
+- `/cgc getmanual` gives you a book, the Copper Golem Manual, that explains how to set up sorting with copper golems. It only covers what your server has turned on and what you may use. Run it again to bring your copy up to date. Admins can give it to a player with `/cgc getmanual <player>`. Everyone may use it by default (`coppergolemclerk.getmanual`).
 
 ### Changed
 - On Paper 26.4, golems no longer tidy a chest that sits on a jukebox, so the playlist keeps its order. Nothing changes on Paper 26.3.

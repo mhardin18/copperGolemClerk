@@ -197,10 +197,18 @@ def _(c):
                     has(listing, "/cgc reload"),
                     has(listing, "/cgc golems [<x> <y> <z> [world]] [radius] - Where the copper golems are"),
                     has(listing, "/cgc stats - How much golems have sorted"),
+                    has(listing, "/cgc getmanual <player> - Get a book"),
                     has(listing, "/cgc help"),
                     has(one, "idle golems will move it"),
                     has(one, "From the console, give the position"),
                     has(bad, "No command named 'frob'")]
+
+
+@scenario("getmanual-console", "commands", 30, "/cgc getmanual from the console: without a player it says how to use it, and a player who isn't online is named.")
+def _(c):
+    bare = say(c, "cgc getmanual")
+    nobody = say(c, "cgc getmanual itest_nobody")
+    return lambda: [has(bare, "/cgc getmanual <player>"), has(nobody, "No player named 'itest_nobody' is online")]
 
 
 @scenario("check-odd-chests", "commands", 30, "/cgc check flags a waterlogged chest and a locked one; a check far above the world says there's no container; [#] on a sign is listed as matching nothing.")

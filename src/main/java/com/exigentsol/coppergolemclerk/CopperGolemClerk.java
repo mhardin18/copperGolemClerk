@@ -87,6 +87,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
     private volatile boolean statusLabelsEverywhere;
     private GolemFinder finder;
     private ItemFinder itemFinder;
+    private ManualBook manual;
     private LabelAdvisor labelAdvisor;
     private StorageReport storageReport;
     private SettingsReport settingsReport;
@@ -226,6 +227,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
         getServer().getPluginManager().registerEvents(finder, this);
         getServer().getScheduler().runTaskTimer(this, finder::tick, 20 * 30, 20 * 30);
         itemFinder = new ItemFinder(this);
+        manual = new ManualBook(this);
         labelAdvisor = new LabelAdvisor(this);
         storageReport = new StorageReport(this);
         settingsReport = new SettingsReport(this);
@@ -1375,6 +1377,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
             case "storage" -> "coppergolemclerk.storage";
             case "stats" -> "coppergolemclerk.stats";
             case "golems" -> "coppergolemclerk.golems";
+            case "getmanual" -> "coppergolemclerk.getmanual";
             case "", "help", "?" -> null;
             default -> "coppergolemclerk.admin";
         };
@@ -1419,7 +1422,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 HelpText.send(sender, null, s -> mayUse(sender, s));
                 return;
             }
-            if (!admin && args.length > 2 && !sub.equals("find") && !sub.equals("help")) {
+            if (!admin && args.length > 2 && !sub.equals("find") && !sub.equals("help") && !sub.equals("getmanual")) {
                 throw new IllegalArgumentException("Only admins can give a position or 'all'.");
             }
             if (!admin && sub.equals("golems") && args.length > 1 && !(args.length == 2 && args[1].matches("-?\\d+"))) {
@@ -1563,6 +1566,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 case "config" -> configCommand.run(sender, args);
                 case "groups" -> groupsReport.report(sender, args);
                 case "stats" -> stats.report(sender);
+                case "getmanual" -> manual.run(sender, args);
                 case "golems" -> {
                     RadiusArgs.Golems parsed = RadiusArgs.parseGolems(List.of(args).subList(1, args.length));
                     org.bukkit.Location spot = null;
@@ -1766,6 +1770,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 }
                 return out;
             }
+            if (args.length == 2 && args[0].equalsIgnoreCase("getmanual") && admin) {
+                String prefix = args[1].toLowerCase(Locale.ROOT);
+                return getServer().getOnlinePlayers().stream().map(Player::getName)
+                        .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(prefix)).sorted().toList();
+            }
             if (args.length == 2 && args[0].equalsIgnoreCase("help")) {
                 String prefix = args[1].toLowerCase(Locale.ROOT);
                 return HelpText.names().stream().filter(s -> s.startsWith(prefix)).toList();
@@ -1775,7 +1784,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
         @Override
         public boolean canUse(CommandSender sender) {
-            for (String sub : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems")) {
+            for (String sub : List.of("find", "check", "route", "label", "overflow", "storage", "stats", "golems", "getmanual")) {
                 if (mayUse(sender, sub)) {
                     return true;
                 }
@@ -1786,6 +1795,10 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
 
     LabelAdvisor labelAdvisor() {
         return labelAdvisor;
+    }
+
+    ManualBook manual() {
+        return manual;
     }
 
     ChestReports reports() {

@@ -64,6 +64,7 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
 - **`/cgc storage`:** how full the storage around you is, by label, fullest first.
 - **`/cgc stats`:** what golems have sorted in your claims today, in the last 7 days and all time.
 - **`/cgc golems [radius]`:** your own golems and where they are (only with `golems-command-for-players`).
+- **`/cgc getmanual`:** gives you a book that explains how to set up sorting.
 - **`/cgc help`:** the commands. `/cgc help <command>` explains one.
 - **Full-chest alerts** go to the claim owner, even if they're offline.
 - **Status labels:** hold bamboo to see what each golem is doing.
@@ -1242,7 +1243,7 @@ covers every plugin on the server that uses bStats. There's no setting for it in
 
 `/cgc` is short for `/coppergolemclerk`.
 
-Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage` and `stats`. They can
+Players can use `help`, `find`, `check`, `route`, `label`, `overflow`, `storage`, `stats` and `getmanual`. They can
 use `golems` too if `golems-command-for-players` is on. See [Permissions](#permissions).
 
 - With GriefPrevention, players only ever see their own claims or containers they could open.
@@ -1384,6 +1385,20 @@ all time. Numbers are kept in `stats.yml`.
   numbers instead, if golems have sorted anything outside every claim (without GriefPrevention,
   that's everything).
 
+### `/cgc getmanual`
+
+Puts a written book, the Copper Golem Manual, in your inventory. It explains how to set up sorting:
+getting started, how far golems go, which chest they pick, sign labels, item frames, furnaces,
+chests they skip and the commands. Its contents page is clickable. It is like GriefPrevention's
+`/claimbook`.
+
+- The book is written from the server's current settings and the commands you may use, so it
+  doesn't explain features the server has turned off. A book you already have doesn't change when
+  settings change: run the command again.
+- If you carry the manual already, the command brings that copy up to date instead of giving you a
+  second one. With a full inventory you are told to make room, and you get nothing.
+- Admins and the console can give it to an online player with `/cgc getmanual <player>`.
+
 ### `/cgc settings`
 
 For admins and the console. Compares `config.yml` with this version's defaults and lists only
@@ -1500,6 +1515,10 @@ Give a position:
   (the first 100).
 - `/cgc find <item> <x> <y> <z> [world] [radius]`
 
+Give the manual to an online player:
+
+- `/cgc getmanual <player>`
+
 ## Settings reference
 
 All settings live in `plugins/CopperGolemClerk/config.yml` (the item groups are in
@@ -1607,6 +1626,7 @@ line number, and the old settings are kept.
 | `coppergolemclerk.storage` | everyone | `/cgc storage`: how full the containers near you that you could open are. |
 | `coppergolemclerk.stats` | everyone | `/cgc stats`: what golems sorted in your claims (the server's numbers without GriefPrevention). |
 | `coppergolemclerk.golems` | everyone | `/cgc golems`: your own golems. Only works if `golems-command-for-players` is `true` (it's `false` by default). |
+| `coppergolemclerk.getmanual` | everyone | `/cgc getmanual`: the Copper Golem Manual, a book that explains how to set up sorting. Giving it to another player needs `coppergolemclerk.admin`. |
 | `coppergolemclerk.toggle` | everyone | Switching golems between the plugin and vanilla with the toggle item (with GriefPrevention, only where you may build). |
 | `coppergolemclerk.allclaims` | op | `find`, `check`, `route`, `label`, `overflow`, `storage`, `stats` and `golems` see into every claim and locked containers. |
 | `coppergolemclerk.alerts` | op | Alerts (full chests, far deliveries, lost golems) usually go to the owner of the claim where they happen. Outside every claim there's no owner, so they go to online players with this permission instead. Without GriefPrevention, every alert does. |

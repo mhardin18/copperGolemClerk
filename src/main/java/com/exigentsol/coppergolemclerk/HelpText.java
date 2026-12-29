@@ -106,6 +106,12 @@ final class HelpText {
                             "Admins (coppergolemclerk.allclaims) also see the whole server's numbers, the most-sorted"
                                     + " items and the busiest claims.",
                             "Players are also told what golems sorted while they were away when they join (join-summary).")),
+            new Entry("getmanual", "/cgc getmanual", "/cgc getmanual <player>",
+                    "Get a book that explains how to sort with copper golems.",
+                    List.of("Puts the Copper Golem Manual in your inventory: setting up, sign labels, furnaces and"
+                                    + " the commands you can use, as this server is set up.",
+                            "If you already have one, it's brought up to date instead of giving you a second one.",
+                            "Admins can give it to someone else: /cgc getmanual <player>.")),
             new Entry("reload", "/cgc reload", "/cgc reload",
                     "Reload config.yml and groups.yml.",
                     List.of("Reads plugins/CopperGolemClerk/config.yml (settings) and groups.yml (item groups) again.",
@@ -171,7 +177,7 @@ final class HelpText {
                     for (String line : e.details()) {
                         sender.sendMessage(Component.text("  " + line, NamedTextColor.GRAY));
                     }
-                    if (!player && !e.usage().equals(e.consoleUsage())) {
+                    if (!player && e.consoleUsage().contains("<x>")) {
                         sender.sendMessage(Component.text("  From the console, give the position to check.",
                                 NamedTextColor.GRAY));
                     }
