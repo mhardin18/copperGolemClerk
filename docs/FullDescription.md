@@ -286,12 +286,12 @@ cobblestone.
 
 ---
 
-I'm always open to new ideas for this plugin. Open an enhancement request on GitHub:
-https://github.com/mhardin18/copperGolemClerk/issues
+Got a question, an idea or a storage room to show off? Come and talk about it in
+[GitHub Discussions](https://github.com/mhardin18/copperGolemClerk/discussions). I'm always open to new ideas for this plugin.
 
-Bug reports go there too, though you won't need one: there are no bugs. None. You can trust me
-on that. (If a golem does something odd anyway, it's a feature I haven't documented yet. I'd
-love to hear about it.)
+Bug reports go to [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues), though you
+won't need one: there are no bugs. None. You can trust me on that. (If a golem does something odd
+anyway, it's a feature I haven't documented yet. I'd love to hear about it.)
 
 ---
 
@@ -556,5 +556,6 @@ All permissions are standard nodes, so they work with LuckPerms or any other per
 - Full documentation and every setting: [README on GitHub](https://github.com/mhardin18/copperGolemClerk#readme)
 - Every built-in item group, its items, and what upgrading does to your groups: [GROUPS.md](https://github.com/mhardin18/copperGolemClerk/blob/main/GROUPS.md)
 - Changelog: [CHANGELOG.md](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md)
-- Bugs, ideas and debug logs: [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues)
+- Questions, ideas and showing off your storage: [GitHub Discussions](https://github.com/mhardin18/copperGolemClerk/discussions)
+- Bugs and debug logs: [GitHub issues](https://github.com/mhardin18/copperGolemClerk/issues)
 - Licence: GPL-3.0, source on [GitHub](https://github.com/mhardin18/copperGolemClerk)

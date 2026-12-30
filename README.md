@@ -1612,6 +1612,11 @@ Every release also adds its own section to `docs/FullDescription.md`, with New, 
 Fixed parts ("Nothing in this release." where empty) taken from `CHANGELOG.public.md`, and a
 link to its section in `CHANGELOG.md`.
 
+## Questions, ideas and bugs
+
+- **Questions and ideas:** ask or share in [GitHub Discussions](https://github.com/mhardin18/copperGolemClerk/discussions). You need a free GitHub account to post.
+- **Bugs:** open a [GitHub issue](https://github.com/mhardin18/copperGolemClerk/issues).
+
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
