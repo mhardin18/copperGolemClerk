@@ -123,15 +123,6 @@ final class Claims implements Listener {
     }
 
     /**
-     * Which claim a spot is in, as "claim:<id>" for the top-level claim (a subdivision counts as
-     * its parent), or null (unclaimed, or no GriefPrevention).
-     */
-    String claimKeyAt(Location place) {
-        ClaimInfo info = claimInfoAt(place);
-        return info != null ? info.key() : null;
-    }
-
-    /**
      * The top-level claim at a spot (a subdivision counts as its parent): its key ("claim:<id>"),
      * its owner (null for an admin claim) and its area in claim blocks (0 if it can't be read).
      */

@@ -173,13 +173,19 @@ class ClaimsPaperTest extends PaperTest {
         gp.dataStore.claims = l -> l.getBlockX() < 20 ? claim : null;
     }
 
+    /** The key of the claim at a spot, or null where there's none. */
+    private String keyAt(Location place) {
+        Claims.ClaimInfo info = claims.claimInfoAt(place);
+        return info == null ? null : info.key();
+    }
+
     // ---- without GriefPrevention
 
     @Test
     void withoutGriefPreventionNothingIsClaimed() {
         assertFalse(claims.present());
         assertFalse(claims.claimed(inside));
-        assertNull(claims.claimKeyAt(inside));
+        assertNull(keyAt(inside));
         assertNull(claims.claimInfoAt(inside));
         assertNull(claims.ownerAt(inside));
         assertFalse(claims.hasContainerTrust(UUID.randomUUID(), inside));
@@ -263,8 +269,8 @@ class ClaimsPaperTest extends PaperTest {
         assertTrue(info.key().startsWith("claim:@"), info.key());
         assertEquals(owner, info.owner());
         assertEquals(0, info.area(), "unknown area reads as 0");
-        assertEquals(info.key(), claims.claimKeyAt(inside), "the same claim has the same key");
-        assertNull(claims.claimKeyAt(outside));
+        assertEquals(info.key(), keyAt(inside), "the same claim has the same key");
+        assertNull(keyAt(outside));
     }
 
     @Test
@@ -293,7 +299,7 @@ class ClaimsPaperTest extends PaperTest {
         sub.parent = middle;
         claim(gp(), sub);
         assertEquals(new Claims.ClaimInfo("claim:7", owner, 900), claims.claimInfoAt(inside));
-        assertEquals("claim:7", claims.claimKeyAt(inside));
+        assertEquals("claim:7", keyAt(inside));
     }
 
     @Test
@@ -302,7 +308,7 @@ class ClaimsPaperTest extends PaperTest {
         loop.id = 3L;
         loop.parent = loop;
         claim(gp(), loop);
-        assertEquals("claim:3", claims.claimKeyAt(inside));
+        assertEquals("claim:3", keyAt(inside));
     }
 
     @Test
@@ -310,7 +316,7 @@ class ClaimsPaperTest extends PaperTest {
         RichClaim claim = new RichClaim(UUID.randomUUID());
         claim.id = null;
         claim(gp(), claim);
-        assertTrue(claims.claimKeyAt(inside).startsWith("claim:@"), claims.claimKeyAt(inside));
+        assertTrue(keyAt(inside).startsWith("claim:@"), keyAt(inside));
     }
 
     @Test
