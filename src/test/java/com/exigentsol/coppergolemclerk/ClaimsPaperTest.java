@@ -241,14 +241,16 @@ class ClaimsPaperTest extends PaperTest {
     }
 
     @Test
-    void aFailingClaimLookupMeansNoClaim() {
+    void aFailingClaimLookupIsNotTakenForUnclaimedLand() {
         GriefPrevention gp = gp();
         gp.dataStore.claims = l -> {
             throw new IllegalStateException("store");
         };
         assertTrue(claims.present());
-        assertFalse(claims.claimed(inside));
+        assertTrue(claims.claimed(inside), "can't tell, so it counts as claimed");
         assertNull(claims.claimInfoAt(inside));
+        assertFalse(claims.mayOpen(server.addPlayer(), chest(50, 50)), "can't tell whose it is: not shown");
+        assertFalse(claims.sameClaim(inside, inside));
     }
 
     // ---- claim keys and sizes

@@ -113,4 +113,42 @@ class ContainerIndexPaperTest extends PaperTest {
         assertTrue(ChestLabels.of(inv(chest), plugin.groups(), true, true).hasItemRules());
         assertFalse(ChestLabels.of(inv(chest), plugin.groups(), true, false).hasItemRules());
     }
+
+    // ---- explosions, item frames, unloading
+
+    private static final org.bukkit.ExplosionResult DESTROY = org.bukkit.ExplosionResult.DESTROY;
+
+    private void assertForgottenBy(java.util.function.Consumer<Block> blast) {
+        ChestLabels.keepMillis = 60_000;
+        Block chest = chest(0, 0);
+        Block sign = sign(chest, "[logs]");
+        assertTrue(ChestLabels.of(inv(chest), plugin.groups(), true, true).hasItemRules());
+        ContainerIndex.containers(world, 0, 0, 10_000);
+        int before = listings.get();
+        sign.setType(Material.AIR);
+        blast.accept(sign);
+        assertFalse(ChestLabels.of(inv(chest), plugin.groups(), true, true).hasItemRules(), "its label went with the sign");
+        ContainerIndex.containers(world, sign.getX() >> 4, sign.getZ() >> 4, 10_100);
+        assertEquals(before + 1, listings.get(), "its chunk is listed again");
+    }
+
+    @Test
+    void aSignBlownUpByACreeperIsForgotten() {
+        assertForgottenBy(sign -> new ContainerIndex().onExplode(new org.bukkit.event.entity.EntityExplodeEvent(golem(9, 9),
+                sign.getLocation(), new java.util.ArrayList<>(List.of(sign)), 1, DESTROY)));
+    }
+
+    @Test
+    void aSignBlownUpByABlockIsForgotten() {
+        assertForgottenBy(sign -> new ContainerIndex().onBlockExplode(new org.bukkit.event.block.BlockExplodeEvent(sign,
+                sign.getState(), new java.util.ArrayList<>(List.of(sign)), 1, DESTROY)));
+    }
+
+    @Test
+    void anUnloadedChunkIsForgotten() {
+        ContainerIndex.containers(world, 0, 0, 10_000);
+        new ContainerIndex().onUnload(new org.bukkit.event.world.ChunkUnloadEvent(world.getChunkAt(0, 0)));
+        ContainerIndex.containers(world, 0, 0, 10_100);
+        assertEquals(2, listings.get());
+    }
 }

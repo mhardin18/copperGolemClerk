@@ -1507,7 +1507,6 @@ class FurnaceFeederMorePaperTest extends PaperTest {
 
     @Test
     void tickForgetsGolemsThatLeft() {
-        assertFalse(feeder.upkeepBeforeVanillaTake(walker(1, 1)) && false);
         WalkGolem gone = walker(2, 2);
         feeder.upkeepBeforeVanillaTake(gone);
         UUID goneId = gone.getUniqueId();

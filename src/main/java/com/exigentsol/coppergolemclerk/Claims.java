@@ -97,17 +97,29 @@ final class Claims implements Listener {
         return getClaimAt != null || broken;
     }
 
-    /** The claim at a spot, or null (unclaimed, or no GriefPrevention). */
-    private Object claimAt(Location place) {
+    /** What lookUp answers when GriefPrevention is installed but can't say: that isn't "unclaimed". */
+    private static final Object UNREADABLE = new Object();
+
+    /** The claim at a spot, null (unclaimed, or no GriefPrevention), or UNREADABLE. */
+    private Object lookUp(Location place) {
         lookOnce();
+        if (broken) {
+            return UNREADABLE;
+        }
         if (getClaimAt == null || place == null) {
             return null;
         }
         try {
             return getClaimAt.invoke(dataStore, place, true, null);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
+            return UNREADABLE;
         }
+    }
+
+    /** The claim at a spot, or null (unclaimed, no GriefPrevention, or it can't be read). */
+    private Object claimAt(Location place) {
+        Object claim = lookUp(place);
+        return claim == UNREADABLE ? null : claim;
     }
 
     /**
@@ -128,7 +140,10 @@ final class Claims implements Listener {
 
     /** The top-level claim at a spot, or null (unclaimed, or no GriefPrevention). */
     ClaimInfo claimInfoAt(Location place) {
-        Object claim = claimAt(place);
+        return infoOf(claimAt(place));
+    }
+
+    private static ClaimInfo infoOf(Object claim) {
         if (claim == null) {
             return null;
         }
@@ -163,18 +178,23 @@ final class Claims implements Listener {
 
     /**
      * True if both spots are in the same top-level claim, or both unclaimed. Always true
-     * without GriefPrevention (or if it can't be read: every spot then reads as unclaimed).
+     * without GriefPrevention, and false if it can't be read.
      */
     boolean sameClaim(Location a, Location b) {
-        if (broken) {
+        Object claimA = lookUp(a); // one look-up each: golems ask this a lot
+        Object claimB = lookUp(b);
+        if (claimA == UNREADABLE || claimB == UNREADABLE) {
             return false; // GriefPrevention can't be read: fail closed, as claimed() and mayOpen() do
         }
-        return java.util.Objects.equals(claimKeyAt(a), claimKeyAt(b));
+        if (claimA == claimB) {
+            return true;
+        }
+        return claimA != null && claimB != null && infoOf(claimA).key().equals(infoOf(claimB).key());
     }
 
-    /** True if there's a claim here. */
+    /** True if there's a claim here, or it can't be told. */
     boolean claimed(Location place) {
-        return broken || claimAt(place) != null;
+        return lookUp(place) != null;
     }
 
     /** The owner of the claim here, or null (no claim, an admin claim, or no GriefPrevention). */
@@ -203,10 +223,10 @@ final class Claims implements Listener {
         if (HomeFinder.isLocked(state) && !hasKey(player, state)) {
             return false;
         }
-        if (broken) {
+        Object claim = lookUp(state.getLocation());
+        if (claim == UNREADABLE) {
             return false; // can't tell whose it is: don't show it
         }
-        Object claim = claimAt(state.getLocation());
         if (claim == null) {
             return true;
         }
@@ -296,7 +316,7 @@ final class Claims implements Listener {
         }
         if (broken) {
             plugin.getLogger().warning("Couldn't read GriefPrevention claims: players won't see into any claimed"
-                    + " container through /cgc commands, and claim owners won't get alerts.");
+                    + " container through /cgc commands, claim owners won't get alerts, and golems won't work furnaces.");
         }
     }
 
