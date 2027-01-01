@@ -13,6 +13,7 @@ Versions are the plugin release each change came out with.
 - `rescue`: a new scenario `rescue-from-upstairs`. A golem on a floor 12 blocks above its copper chest, with stairs down, must count as lost and walk back down.
 - `tidy`: a new scenario `tidy-jukebox-playlist`. A golem delivers birch logs to a `[logs]` chest on a jukebox. On Paper 26.4 the chest's split stacks must be left alone; on 26.3, which has no jukebox playlists, they must be merged.
 - `commands`: a new scenario `getmanual-console`. From the console, `/cgc getmanual` must say how to use it, and name a player who isn't online. The `help` scenario also checks that the command is listed.
+- `find`: two new scenarios. `find-enchantment` searches by enchantment and must find books and gear, one level, and books only. `find-enchantment-in-shulker` must find an enchanted book inside a shulker box.
 
 ### Changed
 - The `golems` performance test now uses 0 and 25 golems (was 0, 20, 50, 100, 150, 200), and `quick` uses the same counts (was 0 and 200), because 25 golems per server is the load the plugin is optimized for and no server using the plugin reports more than 50. `--counts 0,25,75` adds 75 when a higher load is needed. `all` takes about 2 h 45 min instead of 5 h. Results at the new counts can't be compared with older runs' golem points: measure the older version again with `--ref`.

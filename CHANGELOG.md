@@ -10,6 +10,12 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ### New
 - `/cgc getmanual` gives the player a written book, the "Copper Golem Manual", that explains how to set up sorting: getting started, how far golems go, which chest they pick, sign labels, item frames, furnaces, chests they skip and the commands. Its contents page is clickable. It is written from the server's settings and the commands that player may use, so it doesn't explain features the server has turned off. Running it again brings the copy the player carries up to date instead of giving a second one, and with a full inventory the player is told to make room. Admins and the console can give it to an online player with `/cgc getmanual <player>`. Permission `coppergolemclerk.getmanual`, everyone by default. A book already handed out doesn't change when settings change: run the command again.
+- `/cgc find` searches by enchantment. `/cgc find looting` lists the containers that hold enchanted books and gear (swords, tools, armour) with Looting, including inside shulker boxes. Any enchantment on a book counts, not only its first one (sign labels go by the first). Before, it looked for an item named looting and always said there was none, even with the book in a chest next to you.
+  - Each line names what was found with its level, books first, up to 4 kinds: `2 in chest at 10, 64, 5 (...): book (Looting III), diamond sword (Looting I)`.
+  - One level: `/cgc find looting_3` or `/cgc find looting iii`. A separate number is still the distance: `/cgc find looting 3` looks within 3 blocks, and the reply then says how to ask for the level.
+  - `/cgc find mending books` leaves out gear. Names are the same as on signs: short forms such as `bane`, and lists such as `books: mending, aqua`.
+  - A group or item comes first if a word is both.
+  - Tab completion offers enchantment names, and levels after `looting_`.
 
 ### Changed
 - Golems don't tidy a chest that sits on a jukebox (`tidy-chests`). From Paper 26.4 the jukebox plays that chest's discs slot by slot, and tidying would reorder the playlist. It applies to the blocks in the game's `jukebox_containers` tag and not to double chests, which can't be a playlist. Nothing changes on Paper 26.3.
