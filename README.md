@@ -93,7 +93,7 @@ Every feature has a setting. See [Settings reference](#settings-reference).
 
 ## Requirements
 
-- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, newest build (build 278 when 3.5.0 was released).
+- A [Paper](https://papermc.io/downloads/paper) server, version **26.3**, newest build (build 279 when 3.5.0 was released).
   Build 190 of 26.3 added the golem sorting event. On older builds the plugin logs why and turns itself off.
 - Java **25**
 
@@ -111,7 +111,7 @@ problem on one, update Paper to the newest build first.
 
 | Copper Golem Clerk | Newest Paper build when it was released |
 |---|---|
-| 3.5.0 | Paper 26.3 build 278 |
+| 3.5.0 | Paper 26.3 build 279 |
 
 This table is updated with every plugin release.
 
