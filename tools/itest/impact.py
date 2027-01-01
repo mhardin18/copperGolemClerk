@@ -41,7 +41,8 @@ SORTING = ["core", "edge", "setup", "world", "dimensions"]
 FURNACE = ["furnace", "furnace-edge", "furnace-refill", "furnace-trips", "lava", "edge30", "work-order"]
 SOURCE_SUITES = {
     "Alerts": ["alerts"],
-    "EnchantmentLabels": ["books", "tidy"],
+    "EnchantmentLabels": ["books", "tidy", "find"],
+    "EnchantmentSearch": ["find"],
     "ChestLabels": ["books", "core", "edge", "filters", "edge26"],
     "ChestMatcher": ["books", "core", "edge", "filters", "destinations"],
     "ChestReports": ["commands", "filters", "reach", "lava", "furnace-edge"],

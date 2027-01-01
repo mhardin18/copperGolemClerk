@@ -45,8 +45,8 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
  * A book goes by its first enchantment A to Z (the order ChestTidier puts books in), so a
  * Protection + Unbreaking book goes to a [Protection] chest, never an [Unbreaking] one. An
  * enchantment label is narrower than any item label, so it beats [books] or a framed
- * enchanted book, and one covering fewer enchantments beats one covering more (see BASE). Names are matched in any case, with spaces, underscores or dashes. Only for
- * chest labels: an [Only ...] filter on a copper chest can't name one.
+ * enchanted book, and one covering fewer enchantments beats one covering more (see BASE). Names are matched in any case, with spaces, underscores or dashes. For
+ * chest labels and /cgc find (EnchantmentSearch): an [Only ...] filter on a copper chest can't name one.
  */
 final class EnchantmentLabels {
 
@@ -60,6 +60,9 @@ final class EnchantmentLabels {
 
     private EnchantmentLabels() {
     }
+
+    /** How a rule's meaning starts; the enchantments it covers follow. */
+    private static final String MEANING = "enchanted books whose first enchantment (A to Z) is ";
 
     /** Words that may follow the name: [Mending books], [Mending bks], [Mending bk]. */
     private static final String[] SUFFIXES = {" books", " book", " bks", " bk"};
@@ -97,6 +100,17 @@ final class EnchantmentLabels {
         }
         Enchantment found = byName(SHORT.getOrDefault(name, name));
         return found == null ? null : rule(found::equals, title(ChestTidier.sortName(found)));
+    }
+
+    /** True if the label says books: [Mending books] or a [Books: ...] list. */
+    static boolean namesBooks(String label) {
+        String text = normalize(label);
+        return isList(label) || !withoutSuffix(text).equals(text);
+    }
+
+    /** The enchantments a rule covers, in words: "Mending", "a curse", "one of Aqua Affinity, Mending". */
+    static String what(ItemGroups.Rule rule) {
+        return rule.meaning().startsWith(MEANING) ? rule.meaning().substring(MEANING.length()) : rule.meaning();
     }
 
     private static ItemGroups.Rule listRule(String entries) {
@@ -178,7 +192,7 @@ final class EnchantmentLabels {
             }
         }
         return new ItemGroups.Rule(m -> false, BASE + Math.max(1, covers),
-                "enchanted books whose first enchantment (A to Z) is " + what, test);
+                MEANING + what, test);
     }
 
     /** Like normalize, but keeping dashes, which make ranges in a list (C-H). */
@@ -208,7 +222,7 @@ final class EnchantmentLabels {
         return null;
     }
 
-    private static Iterable<Enchantment> enchantments() {
+    static Iterable<Enchantment> enchantments() {
         try {
             return RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT);
         } catch (RuntimeException | LinkageError e) {

@@ -468,7 +468,7 @@ class ItemFinderMorePaperTest extends PaperTest {
         assertEquals("Wait a moment before searching again.", wait.getMessage());
         PlayerMock other = searcher();
         IllegalArgumentException bad = assertThrows(IllegalArgumentException.class, () -> plugin.findItems(other, "frobnitz", other.getLocation()));
-        assertEquals("'frobnitz' isn't an item, group, pattern or tag.", bad.getMessage());
+        assertEquals("'frobnitz' isn't an item, group, pattern, tag or enchantment.", bad.getMessage());
     }
 
     @Test

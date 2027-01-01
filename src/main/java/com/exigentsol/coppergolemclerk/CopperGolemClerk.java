@@ -1432,7 +1432,7 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                 case "find" -> { // find-enabled: false is turned away by mayUse above
                     if (args.length < 2) {
                         throw new IllegalArgumentException(sender instanceof Player
-                                ? "Usage: /cgc find <item, group, pattern or #tag> [radius]"
+                                ? "Usage: /cgc find <item, group, pattern, #tag or enchantment> [radius]"
                                 : "Usage: /cgc find <item> <x> <y> <z> [world] [radius]");
                     }
                     findCommand(sender, args);
@@ -1703,6 +1703,11 @@ public class CopperGolemClerk extends JavaPlugin { // not final: MockBukkit subc
                     String key = m.getKey().getKey();
                     if (key.startsWith(prefix) && out.size() < 100) {
                         out.add(key);
+                    }
+                }
+                for (String enchantment : EnchantmentSearch.suggestions(prefix)) {
+                    if (!out.contains(enchantment)) {
+                        out.add(enchantment);
                     }
                 }
                 return out;
