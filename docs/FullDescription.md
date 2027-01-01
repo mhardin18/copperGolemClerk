@@ -28,7 +28,7 @@ cobblestone.
 - **Jukebox playlists keep their order.** On Paper 26.4 a jukebox plays the discs in a chest
   on top of it, slot by slot, so golems don't tidy that chest. Nothing changes on Paper 26.3.
 - **Three Paper versions.** Each release now supports the newest three Paper versions, each at its
-  newest build (Paper 26.3 build 278 for this release). See "Which Paper versions are supported" under For admins.
+  newest build (Paper 26.3 build 279 for this release). See "Which Paper versions are supported" under For admins.
 - **Less background work.** The plugin does less work in the background. Golems behave the same.
 
 ### 🐛 Fixed
@@ -494,7 +494,7 @@ Paper 27.1, for example, also runs on 26.4 and 26.3, so you don't have to update
 Small updates such as 26.4.1 count as part of 26.4.
 
 - **Supported builds:** within each supported version, only the newest build is supported and
-  tested in game. For Copper Golem Clerk 3.5.0, that is Paper 26.3 build 278. This is updated with
+  tested in game. For Copper Golem Clerk 3.5.0, that is Paper 26.3 build 279. This is updated with
   every plugin release.
 - **Older builds and versions** may still work, but they aren't tested or supported. If you have a
   problem on one, update Paper to the newest build first. Nothing older than Paper 26.3 build 190
@@ -584,7 +584,7 @@ Trim it to the relevant minute. For a stuck or wandering golem, add a short stre
 
 ## ✅ Requirements
 
-- **Paper 26.3**, newest build (build 278 when 3.5.0 was released). Spigot and Bukkit aren't supported, because the plugin
+- **Paper 26.3**, newest build (build 279 when 3.5.0 was released). Spigot and Bukkit aren't supported, because the plugin
   uses Paper's golem events.
 - **Java 25**
 - Recommended: **GriefPrevention**.

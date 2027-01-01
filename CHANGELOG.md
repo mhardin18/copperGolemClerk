@@ -19,9 +19,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
 
 ### Changed
 - Golems don't tidy a chest that sits on a jukebox (`tidy-chests`). From Paper 26.4 the jukebox plays that chest's discs slot by slot, and tidying would reorder the playlist. It applies to the blocks in the game's `jukebox_containers` tag and not to double chests, which can't be a playlist. Nothing changes on Paper 26.3.
-- The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 278. It still compiles against Paper 26.3 build 190, the oldest build that can work.
+- The plugin is built against the Paper 26.4.1 API (build 91, beta), and the unit tests run on Paper 26.3 build 279. It still compiles against Paper 26.3 build 190, the oldest build that can work.
 - Built with Gradle 9.9.4 (was 9.8.2). The Gradle wrapper now checks the download's checksum, and the build no longer reads the project while processing resources, which Gradle 10 won't allow.
-- The README and the Hangar and Modrinth page now say which Paper versions each release supports: the newest three, and within each only its newest build is supported and tested in game (26.3 build 278 for 3.5.0). The policy states which build was newest at each release. Older builds and versions are only compiled against (down to 26.3 build 190), until one no longer compiles.
+- The README and the Hangar and Modrinth page now say which Paper versions each release supports: the newest three, and within each only its newest build is supported and tested in game (26.3 build 279 for 3.5.0). The policy states which build was newest at each release. Older builds and versions are only compiled against (down to 26.3 build 190), until one no longer compiles.
 - The plugin does less work per tick; golems behave the same.
   - Copper golems are kept in one shared list that follows them in and out of worlds (re-read from the worlds every 30 seconds). Before, about ten timers asked Paper for them, about 14 times a second per world, and each time Paper went through every entity in the world, even with no golems.
   - A golem that picks up an item looks at the chests in range once, not twice in a row.
