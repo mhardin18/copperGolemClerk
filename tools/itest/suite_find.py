@@ -7,6 +7,7 @@ import re
 
 from arena import scenario
 from suite_options import set_options
+from suite_tidy import put_book
 
 
 def find(c, what, dx=10, dz=10):
@@ -80,8 +81,38 @@ def _(c):
 
     def check():
         return [has(find(c, "emerald"), "No emerald in containers within"),
-                has(find(c, "frobnitz"), "'frobnitz' isn't an item, group, pattern or tag"),
+                has(find(c, "frobnitz"), "'frobnitz' isn't an item, group, pattern, tag or enchantment"),
                 has(re.sub(r"§.", "", c.r.cmd("cgc find")), "Usage: /cgc find <item> <x> <y> <z> [world]")]
+    return check
+
+
+@scenario("find-enchantment", "find", 30, "/cgc find looting finds Looting books and gear with their levels, also as a book's second enchantment; looting_3 only level III; 'looting books' leaves out gear.")
+def _(c):
+    c.chest("near", 12, 10, [("diamond_sword[enchantments={\"minecraft:looting\":3}]", 1)])
+    put_book(c, 12, 10, 5, looting=1)
+    c.chest("far", 16, 10, [("diamond_sword", 1)])
+    put_book(c, 16, 10, 5, fire_aspect=2, looting=3)
+    c.chest("other", 20, 10)
+    put_book(c, 20, 10, 0, mending=1)
+
+    def check():
+        every, third, books = find(c, "looting"), find(c, "looting_3"), find(c, "looting books")
+        return [has(every, "2 books and 1 other item with Looting in 2 containers"),
+                has(every, ": book (Looting I), diamond sword (Looting III)"),
+                has(third, "1 book and 1 other item with Looting III in 2 containers"),
+                has(books, "2 books with Looting in 2 containers"),
+                has(find(c, "smite"), "No books or gear with Smite in containers within")]
+    return check
+
+
+@scenario("find-enchantment-in-shulker", "find", 30, "/cgc find mending counts a Mending book inside a shulker box in a chest, and says so.")
+def _(c):
+    c.chest("box", 12, 10, [('shulker_box[minecraft:container=[{slot:0,item:{id:"minecraft:enchanted_book",count:1,'
+                             'components:{"minecraft:stored_enchantments":{"minecraft:mending":1}}}}]]', 1)])
+
+    def check():
+        reply = find(c, "mending")
+        return [has(reply, "1 book with Mending in 1 container"), has(reply, "(1 in shulker boxes)"), has(reply, ": book (Mending)")]
     return check
 
 

@@ -53,7 +53,8 @@ Download it from [Hangar](https://hangar.papermc.io/mhardin18/CopperGolemClerk),
 - Every golem death is logged with its cause.
 
 **For players**
-- **`/cgc find <item> [radius]`:** which chests near you hold something. The nearest glow.
+- **`/cgc find <item> [radius]`:** which chests near you hold something, or books and gear with an
+  enchantment (`/cgc find looting`). The nearest glow.
   By default players only search their own GriefPrevention claims.
 - **`/cgc check`:** explains a chest you could open and suggests a sign label from what's in
   it. Without a chest, it says which groups the item in your hand is in.
@@ -427,7 +428,8 @@ No enchantment starts with G, H, J, N, O, V, X, Y or Z. Two first words are shar
 - A book no chest takes is put back in its copper chest with a "no home" mark, as any other
   item is. The mark is per first enchantment, so a homeless Smite book doesn't keep golems
   from taking the other books in that chest.
-- `/cgc find mending` doesn't search by enchantment.
+- `/cgc find mending` finds books and gear with Mending, whichever enchantment comes first on
+  the book ([details](#cgc-find)).
 
 Labels only steer new deliveries. To sort books already in your chests, put the signs up,
 then put the books in a copper chest a few stacks at a time. Golems carry each one to its
@@ -1473,13 +1475,22 @@ count too. The nearest `find-highlight-count` (5) glow
 for you for `find-highlight-seconds` (10). Players can search once every 2 seconds.
 
 **What you can search for.** Anything a sign label takes: an item (`birch log`), a group
-(`logs`), a pattern (`*_log`) or a tag (`#minecraft:logs`).
+(`logs`), a pattern (`*_log`), a tag (`#minecraft:logs`) or an enchantment (`looting`).
 
 - A word that names one item finds just that item. `torch` is the torch, not copper or soul
   torches. Under the results, an "Also nearby" line lists other items near you with the word
   in their name, and suggests `*torch*` to find them all.
-- Enchantments aren't searched: `/cgc find mending` looks for an item named mending, not for
-  books with the enchantment.
+- An enchantment finds the enchanted books and the gear (swords, tools, armour) that have it,
+  shulker boxes included. `/cgc find looting` also finds a book whose first enchantment is
+  something else, though signs go by the first one. Each line names what was found with its
+  level, books first, up to 4 kinds: `2 in chest at 10, 64, 5 (...): book (Looting III),
+  diamond sword (Looting I)`. A group or item with the same name comes first.
+- For one level, add it to the name: `/cgc find looting_3` or `/cgc find looting iii`. A separate
+  number is still the distance, so `/cgc find looting 3` looks within 3 blocks, and the reply
+  says how to ask for the level.
+- `/cgc find mending books` leaves out gear. Names work as on signs: short forms such as
+  `bane`, and lists such as `books: mending, aqua`. Tab completion offers enchantment names,
+  and levels after `looting_`.
 - A number that ends an item's name is part of it (`music disc 13`, `disc fragment 5`).
   `/cgc find music disc 13` is the disc, and `/cgc find music disc 13 50` is that disc within
   50 blocks.

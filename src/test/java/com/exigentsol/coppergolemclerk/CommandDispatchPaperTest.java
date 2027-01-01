@@ -366,7 +366,7 @@ class CommandDispatchPaperTest extends PaperTest {
     @Test
     void findUsageDiffersForConsoleAndPlayer() {
         assertEquals("Usage: /cgc find <item> <x> <y> <z> [world] [radius]", run(console(), "cgc find"));
-        assertEquals("Usage: /cgc find <item, group, pattern or #tag> [radius]", run(player(), "cgc find"));
+        assertEquals("Usage: /cgc find <item, group, pattern, #tag or enchantment> [radius]", run(player(), "cgc find"));
     }
 
     @Test

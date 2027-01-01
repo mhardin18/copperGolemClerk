@@ -10,6 +10,7 @@ Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](ht
 
 ### New
 - `/cgc getmanual` gives you a book, the Copper Golem Manual, that explains how to set up sorting with copper golems. It only covers what your server has turned on and what you may use. Run it again to bring your copy up to date. Admins can give it to a player with `/cgc getmanual <player>`. Everyone may use it by default (`coppergolemclerk.getmanual`).
+- `/cgc find` now searches by enchantment. `/cgc find looting` lists the chests with books and gear that have Looting, shulker boxes included, and says which and at what level. Use `/cgc find looting_3` for one level and `/cgc find mending books` to leave out gear. Before, it always said there was none.
 
 ### Changed
 - On Paper 26.4, golems no longer tidy a chest that sits on a jukebox, so the playlist keeps its order. Nothing changes on Paper 26.3.

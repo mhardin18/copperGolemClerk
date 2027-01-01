@@ -19,6 +19,9 @@ cobblestone.
 - **A manual in a book.** `/cgc getmanual` gives you a book that explains how to set up sorting. It only
   covers what your server has turned on and what you may use. Run it again to bring your copy up to
   date. Admins can give it to a player with `/cgc getmanual <player>`.
+- **Find by enchantment.** `/cgc find looting` lists the chests holding books and gear (swords, tools,
+  armour) with Looting, shulker boxes included. Add a level to ask for one: `/cgc find looting_3`.
+  Before, it said there was none, even with the book in the chest next to you.
 
 ### 🔄 Changed
 
@@ -428,6 +431,8 @@ Neither chest receives sorted items unless it also has an item label. Put both o
   diamonds inside shulker boxes. The nearest few glow for a few seconds.
   - It looks 32 blocks around you. Add a number to change that: `/cgc find diamond 60`, up to 64 by default (`find-max-radius`).
   - By default it only looks in your own GriefPrevention claims, so nobody can use it to snoop.
+  - Search an enchantment, like `/cgc find looting`, for books and gear that have it. Each line says which and at what level: `book (Looting III)`.
+    For one level use `/cgc find looting_3`; add `books` to leave out gear: `/cgc find mending books`.
   - Search `torch` and it also tells you about the copper and soul torches nearby.
 - **`/cgc check`** explains a chest you can open: what its labels mean and what it takes.
   Looking at nothing, it says which groups the item in your hand belongs to, and which chest

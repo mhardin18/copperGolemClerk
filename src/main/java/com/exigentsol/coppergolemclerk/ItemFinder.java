@@ -36,7 +36,8 @@ import org.joml.Vector3f;
 
 /**
  * /cgc find <item>: which containers near you hold an item (or a group, pattern or tag, as
- * on a sign label), nearest first, counting items inside shulker boxes too. The containers
+ * on a sign label), nearest first, counting items inside shulker boxes too. An enchantment
+ * finds the books and gear that have it (see EnchantmentSearch). The containers
  * glow for you (only you) for find-highlight-seconds.
  *
  * Players only see containers in GriefPrevention claims they own (find-outside-own-claims
@@ -47,11 +48,34 @@ import org.joml.Vector3f;
 final class ItemFinder implements Listener {
 
     private static final int LIST_MAX = 10;
+    /** How many kinds of enchanted item a container's line names. */
+    private static final int DETAILS_MAX = 4;
     /** A player can search again after this long. */
     private static final long COOLDOWN_MILLIS = 2_000;
 
     /** One container (both halves of a double chest) holding the item. */
-    private record Hit(List<Block> blocks, Block first, String what, int count, int inShulkers, double distance) {
+    private record Hit(List<Block> blocks, Block first, String what, Found found, double distance) {
+        int count() {
+            return found.direct + found.nested;
+        }
+
+        int inShulkers() {
+            return found.nested;
+        }
+    }
+
+    /** What one container holds of what was searched for. */
+    private static final class Found {
+        private int direct;
+        private int nested;
+        /** Enchanted books among them (enchantment search only). */
+        private int books;
+        /** "book (Looting III)" and how many, books first (enchantment search only). */
+        private final Map<String, Integer> details = new java.util.LinkedHashMap<>();
+
+        private boolean isEmpty() {
+            return direct + nested == 0;
+        }
     }
 
     /** Make a highlight invisible to everyone but the player it's shown to. Unit tests swap this out. */
@@ -79,15 +103,16 @@ final class ItemFinder implements Listener {
                 throw new IllegalArgumentException("Wait a moment before searching again.");
             }
         }
-        ItemGroups.Rule rule = plugin.groups().signRule(text);
+        EnchantmentSearch enchanted = EnchantmentSearch.parse(text, plugin.groups());
+        ItemGroups.Rule rule = enchanted != null ? enchanted.rule() : plugin.groups().signRule(text);
         if (rule == null) {
-            throw new IllegalArgumentException("'" + text + "' isn't an item, group, pattern or tag.");
+            throw new IllegalArgumentException("'" + text + "' isn't an item, group, pattern, tag or enchantment.");
         }
         if (sender instanceof Player p && !p.hasPermission("coppergolemclerk.admin")) {
             lastSearch.put(p.getUniqueId(), System.currentTimeMillis()); // only real searches count: a typo can be retyped at once
         }
         Predicate<Material> wanted = rule.test();
-        Predicate<Material> related = relatedTo(text, rule);
+        Predicate<Material> related = enchanted != null ? null : relatedTo(text, rule);
         Map<Material, Integer> relatedCounts = new java.util.EnumMap<>(Material.class);
         boolean seesAll = !(sender instanceof Player) || sender.hasPermission(Claims.ALL_CLAIMS);
         Player player = sender instanceof Player p ? p : null;
@@ -134,26 +159,30 @@ final class ItemFinder implements Listener {
                     blocks = List.of(block);
                 }
                 seen.addAll(blocks);
-                int[] count = count(inventory, wanted);
+                Found found = enchanted != null ? count(inventory, enchanted) : count(inventory, wanted);
                 Map<Material, Integer> others = related == null ? Map.of() : countByType(inventory, related);
-                if (count[0] + count[1] == 0 && others.isEmpty()) {
+                if (found.isEmpty() && others.isEmpty()) {
                     continue;
                 }
                 if (!seesAll && !visible(player, state)) {
                     continue; // not theirs to look into: not even counted
                 }
                 others.forEach((type, n) -> relatedCounts.merge(type, n, Integer::sum));
-                if (count[0] + count[1] == 0) {
+                if (found.isEmpty()) {
                     continue;
                 }
-                hits.add(new Hit(blocks, block, describe(state, inventory), count[0] + count[1], count[1],
+                hits.add(new Hit(blocks, block, describe(state, inventory), found,
                         block.getLocation().clone().add(0.5, 0.5, 0.5).distance(around)));
             }
         }
         hits.sort((a, b) -> Double.compare(a.distance(), b.distance()));
-        report(sender, text, rule, hits, radius, around);
+        report(sender, text, rule, enchanted, hits, radius, around);
         unloadedNote(sender, at, radius, chunks);
         hint(sender, text, relatedCounts);
+        String level = enchanted == null ? null : enchanted.levelHint(askedRadius);
+        if (level != null) {
+            sender.sendMessage(Component.text(level, NamedTextColor.GRAY));
+        }
         if (player != null) {
             highlight(player, hits);
         }
@@ -226,27 +255,83 @@ final class ItemFinder implements Listener {
         }
     }
 
-    /** {items, of which inside shulker boxes} matching in this inventory. */
-    private static int[] count(Inventory inventory, Predicate<Material> wanted) {
-        int direct = 0;
-        int nested = 0;
+    /** The books and gear with the enchantment in this inventory, shulker boxes included. */
+    private static Found count(Inventory inventory, EnchantmentSearch wanted) {
+        Found found = new Found();
+        Map<String, Integer> gear = new java.util.LinkedHashMap<>();
+        for (ItemStack stack : inventory.getStorageContents()) {
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            found.direct += add(stack, wanted, found, gear);
+            if (stack.getItemMeta() instanceof BlockStateMeta meta && meta.hasBlockState()
+                    && meta.getBlockState() instanceof ShulkerBox box) {
+                for (ItemStack inner : box.getInventory().getContents()) {
+                    if (inner != null && !inner.isEmpty()) {
+                        found.nested += add(inner, wanted, found, gear);
+                    }
+                }
+            }
+        }
+        found.details.putAll(gear); // after the books
+        return found;
+    }
+
+    /** Note this stack if it has the enchantment; how many items that is. */
+    private static int add(ItemStack stack, EnchantmentSearch wanted, Found found, Map<String, Integer> gear) {
+        Map<org.bukkit.enchantments.Enchantment, Integer> has = wanted.on(stack);
+        if (has.isEmpty()) {
+            return 0;
+        }
+        boolean book = EnchantmentSearch.isBook(stack);
+        if (book) {
+            found.books += stack.getAmount();
+        }
+        (book ? found.details : gear).merge(EnchantmentSearch.describe(stack, has), stack.getAmount(), Integer::sum);
+        return stack.getAmount();
+    }
+
+    /** ": 2 book (Looting III), diamond sword (Looting I)", or nothing for a search by item. */
+    private static String details(Found found) {
+        if (found.details.isEmpty()) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        found.details.forEach((what, n) -> parts.add((n > 1 ? n + " " : "") + what));
+        int more = parts.size() - DETAILS_MAX;
+        return ": " + String.join(", ", parts.subList(0, Math.min(DETAILS_MAX, parts.size())))
+                + (more > 0 ? " and " + more + " more" + (more == 1 ? " kind" : " kinds") : "");
+    }
+
+    /** "2 books and 1 other item with Looting". */
+    private static String enchantedTotal(EnchantmentSearch search, List<Hit> hits, int total) {
+        int books = hits.stream().mapToInt(h -> h.found().books).sum();
+        int gear = total - books;
+        String bookText = books + (books == 1 ? " book" : " books");
+        String gearText = gear + (books > 0 ? " other" : "") + (gear == 1 ? " item" : " items");
+        return (gear == 0 ? bookText : books == 0 ? gearText : bookText + " and " + gearText) + " with " + search.what();
+    }
+
+    /** The items matching in this inventory, shulker boxes included. */
+    private static Found count(Inventory inventory, Predicate<Material> wanted) {
+        Found found = new Found();
         for (ItemStack stack : inventory.getStorageContents()) {
             if (stack == null || stack.isEmpty()) {
                 continue;
             }
             if (wanted.test(stack.getType())) {
-                direct += stack.getAmount();
+                found.direct += stack.getAmount();
             }
             if (stack.getItemMeta() instanceof BlockStateMeta meta && meta.hasBlockState()
                     && meta.getBlockState() instanceof ShulkerBox box) {
                 for (ItemStack inner : box.getInventory().getContents()) {
                     if (inner != null && !inner.isEmpty() && wanted.test(inner.getType())) {
-                        nested += inner.getAmount();
+                        found.nested += inner.getAmount();
                     }
                 }
             }
         }
-        return new int[] {direct, nested};
+        return found;
     }
 
     private String describe(BlockState state, Inventory inventory) {
@@ -273,9 +358,10 @@ final class ItemFinder implements Listener {
         sender.sendMessage(Component.text(note, NamedTextColor.GRAY));
     }
 
-    private void report(CommandSender sender, String text, ItemGroups.Rule rule, List<Hit> hits,
+    private void report(CommandSender sender, String text, ItemGroups.Rule rule, EnchantmentSearch enchanted, List<Hit> hits,
                         int radius, Location around) {
-        String what = rule.meaning().equals("item") ? text.trim().toLowerCase().replace('_', ' ')
+        String what = enchanted != null ? (enchanted.booksOnly() ? "books" : "books or gear") + " with " + enchanted.what()
+                : rule.meaning().equals("item") ? text.trim().toLowerCase().replace('_', ' ')
                 : text.trim() + " (" + rule.meaning() + ")";
         if (hits.isEmpty()) {
             String where = !(sender instanceof Player) || sender.hasPermission(Claims.ALL_CLAIMS) ? "."
@@ -290,7 +376,7 @@ final class ItemFinder implements Listener {
             return;
         }
         int total = hits.stream().mapToInt(Hit::count).sum();
-        sender.sendMessage(Component.text(total + " " + what + " in " + hits.size()
+        sender.sendMessage(Component.text((enchanted != null ? enchantedTotal(enchanted, hits, total) : total + " " + what) + " in " + hits.size()
                 + (hits.size() == 1 ? " container" : " containers") + " within " + radius + " blocks"
                 + (sender instanceof Player && plugin.findHighlightSeconds() > 0 && plugin.findHighlightCount() > 0
                         ? glowNote(hits.size()) : ":"),
@@ -300,7 +386,8 @@ final class ItemFinder implements Listener {
             Block b = hit.first();
             String line = "  " + hit.count() + (hit.inShulkers() > 0 ? " (" + hit.inShulkers() + " in shulker boxes)" : "")
                     + " in " + hit.what() + " at " + b.getX() + ", " + b.getY() + ", " + b.getZ()
-                    + " (" + GolemFinder.away(Math.round(hit.distance()), around, b.getX(), b.getY(), b.getZ()) + ")";
+                    + " (" + GolemFinder.away(Math.round(hit.distance()), around, b.getX(), b.getY(), b.getZ()) + ")"
+                    + details(hit.found());
             sender.sendMessage(Component.text(line, NamedTextColor.WHITE)
                     .hoverEvent(HoverEvent.showText(Component.text(b.getX() + " " + b.getY() + " " + b.getZ()))));
         }

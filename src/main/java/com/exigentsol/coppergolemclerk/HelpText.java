@@ -92,6 +92,9 @@ final class HelpText {
                                     + " (default 64) for players; only chunks that are loaded are searched. A number that ends"
                                     + " the item's name (music disc 13) is part of it; /cgc find music disc 13 50 is that disc"
                                     + " within 50 blocks.",
+                            "An enchantment finds the books and gear that have it: /cgc find looting, or"
+                                    + " /cgc find looting_3 for level III only."
+                                    + " /cgc find mending books leaves out gear.",
                             "Search for anything a sign label takes: an item (birch log), a group (logs), a pattern"
                                     + " (*_log) or a tag (#minecraft:logs).",
                             "An item name finds just that item (torch: not copper or soul torches); an \"Also nearby\""
