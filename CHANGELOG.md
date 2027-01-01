@@ -29,6 +29,7 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - All `furnace-fuel` items are looked for in one pass over the containers in range, and what the [Furnace Supply] containers hold is counted once per check instead of once per furnace.
   - Searches that only ask whether there is a container no longer sort them by distance, and sorting itself is cheaper.
 - Documentation corrected and completed. The README and `config.yml` give the allowed range of more settings, the descriptions of `coppergolemclerk.stats` and `coppergolemclerk.admin` are more complete, `/cgc help stats` says "the last 7 days" instead of "this week", and the `config.yml` explanation of which chest wins matches what golems do.
+- 26 new unit tests cover claims around furnaces and `/cgc golems`, returning items to chests that are full, locked or closed to golems, settings files that can't be read or written, and explosions; two checks that could never fail were repaired.
 
 ### Fixed
 - Golems that wandered up or down a few floors from their copper chest were never rescued (`rescue-lost-golems`). Golems see chests only up to 8 blocks above or below them, but the rescue started only when a golem was more than 12 blocks up or down from its home. A golem 9 to 12 blocks above or below its chest neither saw it nor was rescued, so in tall buildings idle golems that wandered up the stairs collected on such a floor and stayed.
@@ -36,6 +37,9 @@ Changes to the developer tools in `tools/` (tests and scripts that aren't part o
   - A golem carrying something, and no more than 12 up or down, gets 2 minutes, so that a delivery to a higher chest isn't cut short.
   - A golem being walked back is no longer let go as soon as its chest is in range. It is walked until it is within 4 blocks of its home's height (unless it's carrying something, or it gets no closer), so it doesn't wander straight back up.
   - Unchanged: a golem with no home looks for work up to 64 blocks sideways and 12 up or down. A golem with no walkable way back (say, at the bottom of a shaft) still can't get back, and its owner gets an alert.
+- Claims of other players are now respected when GriefPrevention is installed but the plugin can't read its claims (for example after a GriefPrevention update changes how it works). Nothing changes while GriefPrevention works normally.
+  - Furnace-feeding golems treated all land as one claim, so they could use furnaces and [Fuel] or [Furnace Supply] containers in other people's claims. They now leave furnaces alone until claims can be read again, and the console warning says so.
+  - A single failed claim lookup counted as unclaimed land. With `find-outside-own-claims: true`, a player's `/cgc find`, and commands such as `/cgc check`, could show a container in someone else's claim. It is now hidden.
 
 ## 3.4.2 (2026-12-24)
 

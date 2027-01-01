@@ -254,4 +254,31 @@ class GroupsFilePaperTest extends PaperTest {
         assertEquals(shared, Files.getPosixFilePermissions(file("groups.yml").toPath()),
                 "groups.yml gets config.yml's permissions, so whoever edits config.yml can edit it too");
     }
+
+    @Test
+    void ifConfigYmlCantBeWrittenAfterGroupsYmlTheGroupsAreInBothAndNoneIsLost() throws Exception {
+        oldServer(plugin.shippedConfigText() + OWN);
+        String before = Files.readString(file("config.yml").toPath());
+        DataFiles.Rename real = DataFiles.rename;
+        DataFiles.rename = (tmp, dest) -> {
+            if (dest.getFileName().toString().equals("config.yml")) {
+                dest.toFile().setWritable(false); // neither replaced nor written in place
+                throw new java.io.IOException("No space left on device");
+            }
+            real.move(tmp, dest);
+        };
+        try {
+            assertNull(plugin.loadSettings());
+        } finally {
+            DataFiles.rename = real;
+            file("config.yml").setWritable(true);
+        }
+        if ("root".equals(System.getProperty("user.name"))) {
+            return; // root ignores file permissions
+        }
+        assertEquals(before, Files.readString(file("config.yml").toPath()), "left whole");
+        assertTrue(GroupsFile.hasGroups(Files.readString(file("groups.yml").toPath())));
+        assertTrue(logged("Couldn't finish moving the item groups to groups.yml"), log.toString());
+        assertEquals(2, plugin.groups().groupCount(), "the server's own groups are in use");
+    }
 }

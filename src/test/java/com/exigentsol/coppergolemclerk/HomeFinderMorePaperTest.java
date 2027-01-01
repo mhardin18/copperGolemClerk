@@ -491,7 +491,7 @@ class HomeFinderMorePaperTest extends PaperTest {
         Block labelled = chest(3, 0);
         sign(labelled, "[logs]");
         assertTrue(homes().waitingNearHome(g, item(LOG, 4)));
-        assertFalse(homes().waitingNearHome(g, item(Material.DIRT, 4)) && false);
+        assertFalse(homes().waitingNearHome(g, item(Material.DIRT, 4)), "a [logs] chest is no home for dirt");
         ScriptGolem far = golemAt(0, 20, item(LOG, 4));
         assertFalse(homes().waitingNearHome(far, item(LOG, 4)), "its chest is too far to be queuing for");
     }

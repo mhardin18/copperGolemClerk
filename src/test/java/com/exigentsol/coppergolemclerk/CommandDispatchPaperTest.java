@@ -463,5 +463,15 @@ class CommandDispatchPaperTest extends PaperTest {
         assertEquals(List.of(), suggest(console(), "reload", "x"));
     }
 
-
+    @Test
+    void suggestsItemsForRouteEnchantmentsForFindAndPlayersForGetmanual() {
+        assertTrue(suggest(console(), "route", "diamond_sw").contains("diamond_sword"));
+        assertTrue(suggest(console(), "route", "zzz").isEmpty());
+        assertEquals(List.of("looting"), suggest(console(), "find", "loot"));
+        assertEquals(List.of("looting_1", "looting_2", "looting_3"), suggest(console(), "find", "Looting_"));
+        PlayerMock one = server.addPlayer("Rusty");
+        server.addPlayer("Patina");
+        assertEquals(List.of("Rusty"), suggest(console(), "getmanual", "ru"));
+        assertEquals(List.of(), suggest(one, "getmanual", "pa"), "only admins give it to others");
+    }
 }

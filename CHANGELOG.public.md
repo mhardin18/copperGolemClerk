@@ -20,6 +20,7 @@ Every change in more detail, and versions before 3.0.0, are in [CHANGELOG.md](ht
 
 ### Fixed
 - Golems that wandered a few floors up or down from their copper chest in a tall building are now walked back home. Before, a golem 9 to 12 blocks above or below its chest was never rescued, and idle golems collected on such a floor. `rescue-lost-golems` now starts at 8 blocks up or down.
+- Other players' claims stay protected if GriefPrevention can't be read (for example after a GriefPrevention update). Golems leave furnaces alone, and `/cgc find` and `/cgc check` hide containers in claims that aren't yours, until claims can be read again.
 
 ## 3.4.2 (2026-12-24)
 

@@ -347,4 +347,49 @@ class ConfigCommandPaperTest extends PaperTest {
         assertEquals("world_nether", ConfigCommand.yamlValue("text", "world_nether"), "ordinary names stay unquoted");
         assertEquals("[world, world_the_end]", ConfigCommand.yamlValue(java.util.List.of(), "world world_the_end"));
     }
+
+    // ---- a config.yml the server can't read or write
+
+    /** Root ignores file permissions, so there's nothing to see then. */
+    private static boolean isRoot() {
+        return "root".equals(System.getProperty("user.name"));
+    }
+
+    @Test
+    void aReadOnlyConfigIsRefusedAndTheSettingStays() throws Exception {
+        String before = text();
+        assertTrue(config().setWritable(false));
+        String out = run(console(), "cgc config find-radius 20");
+        config().setWritable(true);
+        if (!isRoot()) {
+            assertTrue(out.contains("config.yml can't be written (check its permissions), so find-radius wasn't changed."), out);
+            assertEquals(before, text());
+            assertEquals(32, plugin.findRadius());
+        }
+    }
+
+    @Test
+    void aConfigThatCantBeReadIsReported() throws Exception {
+        assertTrue(config().setReadable(false));
+        String out = run(console(), "cgc config find-radius 20");
+        config().setReadable(true);
+        if (!isRoot()) {
+            assertTrue(out.contains("config.yml couldn't be read ("), out);
+            assertEquals(32, plugin.findRadius());
+        }
+    }
+
+    @Test
+    void aFailedWriteIsReportedAndTheOldFileStays() throws Exception {
+        String before = text();
+        File folder = plugin.getDataFolder();
+        assertTrue(folder.setWritable(false)); // as on a full disk: the new copy can't be made
+        String out = run(console(), "cgc config find-radius 20");
+        folder.setWritable(true);
+        if (!isRoot()) {
+            assertTrue(out.contains("config.yml couldn't be written ("), out);
+            assertEquals(before, text());
+            assertEquals(32, plugin.findRadius());
+        }
+    }
 }

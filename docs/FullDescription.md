@@ -36,6 +36,9 @@ cobblestone.
 - **Golems that wandered up the stairs are walked back.** A golem 9 to 12 blocks above or below its
   copper chest was never rescued, so in tall buildings idle golems collected on one floor. `rescue-lost-golems`
   now starts at 8 blocks up or down.
+- **Claims stay protected if GriefPrevention can't be read.** After a GriefPrevention update, for example,
+  golems leave furnaces alone, and `/cgc find` and `/cgc check` hide containers in other players' claims,
+  until claims can be read again.
 
 [More details on 3.5.0 in the full changelog](https://github.com/mhardin18/copperGolemClerk/blob/main/CHANGELOG.md#350-not-released-yet)
 

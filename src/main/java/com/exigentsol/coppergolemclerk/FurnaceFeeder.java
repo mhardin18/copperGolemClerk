@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Location;
@@ -278,12 +277,10 @@ final class FurnaceFeeder {
             return true;
         }
         Location home = homeOf(golem);
-        String homeClaim = claims.claimKeyAt(home);
-        String blockClaim = claims.claimKeyAt(block.getLocation());
-        if (Objects.equals(homeClaim, blockClaim)) {
-            return true;
+        if (claims.sameClaim(home, block.getLocation())) {
+            return true; // never when GriefPrevention can't be read
         }
-        if (!plugin.furnaceTrustedClaims() || blockClaim == null) {
+        if (!plugin.furnaceTrustedClaims()) {
             return false;
         }
         UUID owner = claims.ownerAt(home);
