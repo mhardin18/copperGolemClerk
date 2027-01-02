@@ -309,6 +309,10 @@ as the golem's own (not a CopperGolemClerk job), which the cauldron keep-away sc
 `/golemperf` records tick lengths, deliveries and profiles for `tools/perf` (see its README).
 It does nothing until `/golemperf on`.
 
+`/golemperf live` runs a full garbage collection and lists what is still in use: `live BYTES:` and then
+the 60 classes taking the most, and every CopperGolemClerk class, as `name=objects/bytes`. The server
+stands still for about a second. `tools/perf` uses it to look for memory leaks.
+
 Build it with `./gradlew build` in `hooks/` and copy the jar to pluginDev's plugins
 folder. Without it the `conflicts`, `lids` and `gestures` suites, and the cauldron
 keep-away scenarios, are skipped.

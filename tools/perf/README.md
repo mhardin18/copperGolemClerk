@@ -6,9 +6,8 @@ They are separate from the in-game tests in `tools/itest`. Those check what gole
 these measure what it costs. Both use pluginDev, so they can't run at the same time.
 
 ```
-tools/perf/run-perf.sh all                 # ~2 h 45 min: everything except the stress test and the soak
-tools/perf/run-perf.sh stress              # ~36 min
-tools/perf/run-perf.sh soak                # ~1 h
+tools/perf/run-perf.sh all                 # ~2 h 45 min: everything except the stress test
+tools/perf/run-perf.sh stress              # ~1 h 40 min: 0 and 100 golems, then an hour's watch for slowdowns and memory leaks
 tools/perf/run-perf.sh --ref v3.0.0-paper26.3 golems --label 3.0.0   # an older version
 python3 -I tools/perf/perf.py --estimate all   # what a run would do and how long, without running it
 ```
@@ -27,9 +26,9 @@ if it isn't running. Options after the test names go to
 
 - `--label NAME` names the results folder; `--compare FOLDER` and `--no-plugin-run FOLDER` take an earlier one.
 - `--reps` (2), `--warmup` (60 s) and `--measure` (180 s) set how each point is repeated and sampled. `chests` and `soak` always run once.
-- `--counts` (0,25) sets the golem counts for `golems` and `--stress-golems` (150) the count for `stress`; `--modes` (plugin,vanilla) picks the modes for the tests that have them.
+- `--counts` (0,25) sets the golem counts for `golems` and `--stress-golems` (100) the count for `stress`, and for the hour's watch at its end; `--modes` (plugin,vanilla) picks the modes for the tests that have them.
 - `--distances` (32), `--cauldron-distances` (32) and `--search-golems` (20) set the search, idle, cauldron and labels points.
-- `--mobs` (300), `--soak-golems` (100) and `--soak-minutes` (60) size the `mobs` and `soak` points.
+- `--mobs` (300) sizes the `mobs` point and `--soak-minutes` (60) the hour's watch at the end of `stress`.
 - `--jfr SECONDS` is under "Profiles"; `--clear` is under "When it's interrupted"; `--estimate` is at the top.
 - `--force` runs even while an itest run is going or with players on pluginDev. `run-perf.sh` checks for an itest run itself and refuses before `perf.py` starts unless `--force` is given, so `--force` also works through `run-perf.sh`.
 
@@ -51,7 +50,7 @@ tools/perf/run-perf.sh quick --jfr 60 --no-plugin-run ~/claude/perf-results/<the
 
 `--no-plugin` moves the jar to `/opt/minecraft/pluginDev/perf-aside`, restarts pluginDev, runs
 the points as `nojar` and puts the jar back. If the run is killed, the next `run-perf.sh` puts
-it back first (unless a newer jar has been deployed). `cauldrons`, `chests` and `soak` are left out,
+it back first (unless a newer jar has been deployed). `cauldrons`, `chests` and `soak` (the hour's watch in `stress`) are left out,
 because they test the plugin itself. `--no-plugin-run` adds a table of what
 the plugin adds. Points are matched by scene, ignoring `search-distance` and `avoid-cauldrons`.
 
@@ -90,10 +89,10 @@ setting was in use.
 | `mobs` | 300 cows and no golems: `avoid-cauldrons` on, off, and the plugin off | 3 | 27 min |
 | `labels` | 20 golems sorting among 441 labelled chests and 8 labelled furnaces, `search-distance` 64, `deliver-reach` 4 | 2 | 19 min |
 | `chests` | the itest `perf` suite (`many-chests-tick-time`, `many-idle-golems-scan`): pass or fail | 1 | 11 min |
-| `stress` | 0 and 150 golems sorting, more than any server reports, with the plugin and with it off; only when named | 4 | 36 min |
-| `soak` | 100 golems sorting for 60 minutes: whether tick time or memory creeps up | 1 | 1 h |
+| `stress` | 0 and 100 golems sorting, more than any server reports, with the plugin and with it off; then the `soak` below. Only when named | 5 | 1 h 38 min |
+| `soak` | 100 golems sorting for 60 minutes, in 4 stretches: whether tick time or memory creeps up. Part of `stress`; `run-perf.sh soak` runs only this | 1 | 1 h |
 
-`all` (about 2 h 40 min) is everything but `stress` and `soak`. `quick` (about 2 h 10 min) is `baseline`, `golems` (0 and 25), `search`, `idle`, `mobs` and `labels`. The times are estimates (`--estimate` works them out for any
+`all` (about 2 h 40 min) is everything but `stress`. `quick` (about 2 h 10 min) is `baseline`, `golems` (0 and 25), `search`, `idle`, `mobs` and `labels`. The times are estimates (`--estimate` works them out for any
 options). 25 golems per server is the load the plugin is optimized for. Add 75 only when you need to see whether a difference shows up at a higher load: `run-perf.sh golems --counts 0,25,75` (6 points, 54 min). After changing the chest search, or when a server with a higher search-distance reports lag, add the longer distances: `run-perf.sh search idle --distances 32,128` and `run-perf.sh cauldrons --cauldron-distances 32,128`. The first run also generates the chunks the perf area uses.
 
 ### The golems' work
@@ -125,7 +124,7 @@ A point goes through these steps (`chests` runs its itest scenarios instead):
 
 1. Reset: units refilled, golems killed and summoned again, settings set and reloaded.
 2. Warm up for 60 seconds.
-3. Sample every 5 seconds for 180 seconds (`soak`: every 30 seconds for `--soak-minutes`).
+3. Sample every 5 seconds for 180 seconds (`soak`: every 30 seconds for `--soak-minutes`, in 4 equal stretches with a memory reading before, between and after them).
 4. Do it all again (`--reps 2`; not for `soak`).
 
 Each test loads the same chunks for all its points, so points within a test compare
@@ -154,7 +153,7 @@ A point is marked **noisy** when more than a fifth of its samples had any of the
 - survival over 20 ms per tick
 
 This machine's CPU reaches 96 °C and slows to about 2.9 GHz under full load. Check the
-notes before trusting a number, especially at 150 golems.
+notes before trusting a number, especially at 100 golems.
 
 ## Results
 
@@ -169,8 +168,24 @@ Results go in `~/claude/perf-results/<time>-<label>/`. `latest` links to the new
   - the hottest the CPU got, and the lowest its fastest core's clock fell
   - any noise
 
-  For `soak`, it shows how fast tick time and memory grew per hour.
+  For `soak`, it shows how fast tick time and memory grew per hour, and whether it was flagged (see "Over time").
 - `results.json` has every sample, for anything the summary doesn't show.
+
+### Over time
+
+`soak` (the end of `stress`) adds an "Over time" section: one row per stretch, with the median ms per
+tick and the MB in use after it. The first row is the reading before the first stretch. Each reading
+is taken after a full garbage collection (`/golemperf live` in GolemTestHooks, which stops the server
+for about a second, so ticks aren't recorded meanwhile). The server process's memory can't show a leak,
+because Java claims the whole heap at start. Below the table are the 10 classes whose objects took the
+most extra memory between the first reading after a stretch and the last.
+
+The summary flags two things:
+
+- `SLOWER`: the last stretch's median is more than 10% and 0.5 ms above the first's.
+- `MEMORY KEEPS GROWING`: the MB in use rose after every stretch from the first on, and the last is more than 5% and 20 MB above the first stretch's. The reading before the first stretch isn't used, because caches fill then. One stretch up and the next down is normal.
+
+If neither is flagged, the notes say "no slowdown, no leak".
 
 `--compare <earlier results folder>` adds a table of the points both runs measured. It
 marks a point **worse** when its median is more than 10% and 0.5 ms higher.
