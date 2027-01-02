@@ -81,7 +81,7 @@ class Layout(unittest.TestCase):
 
 OPTS = {"reps": 2, "warmup": 60, "measure": 180, "counts": [0, 25], "modes": ["plugin", "vanilla"],
         "distances": [32], "cauldron_distances": [32], "search_golems": 20,
-        "soak_golems": 100, "soak_minutes": 60, "stress_golems": 150}
+        "soak_minutes": 60, "stress_golems": 100}
 
 
 class Planning(unittest.TestCase):
@@ -98,12 +98,30 @@ class Planning(unittest.TestCase):
 
     def test_stress(self):
         points = L.plan(["stress"], OPTS)
-        self.assertEqual([(p["mode"], p["params"]["golems"]) for p in points],
-                         [("plugin", 0), ("plugin", 150), ("vanilla", 0), ("vanilla", 150)])
+        self.assertEqual([(p["test"], p["mode"], p["params"]["golems"]) for p in points],
+                         [("golems", "plugin", 0), ("golems", "plugin", 100), ("golems", "vanilla", 0), ("golems", "vanilla", 100),
+                          ("soak", "plugin", 100)])
+        self.assertTrue(95 < L.estimate_seconds(points, OPTS) / 60 < 105)
+        self.assertNotIn("soak", [p["test"] for p in L.plan(["stress"], dict(OPTS, modes=["nojar"]))])
+
+    def test_creeping(self):
+        def live(*mbs):
+            return [{"mb": m, "classes": {"a.B": [int(m), int(m) * 10], "a.C": [5, 50]}} for m in mbs]
+        self.assertEqual(L.creeping([5.0, 5.1, 5.0, 5.2], live(400, 450, 440, 455, 445)), [])
+        self.assertEqual(L.creeping([5.0, 5.1, 5.0, 5.2], live(300, 450, 452, 454, 456)), [], "up every time, but hardly")
+        self.assertIn("MEMORY", L.creeping([5.0, 5.0, 5.0, 5.0], live(400, 450, 480, 510, 540))[0])
+        self.assertIn("SLOWER", L.creeping([5.0, 5.5, 6.0, 6.5], live(400, 450, 440, 455, 445))[0])
+        self.assertEqual(L.creeping([5.0, 5.0], [None, None, None]), [])
+        self.assertEqual(L.growers(live(400, 450, 480, 510, 540)), [("a.B", 450, 540)])
+
+    def test_reading_live_memory(self):
+        got = L.live_memory("live 5000000: java.lang.String=10/240 [B=20/4000")
+        self.assertEqual(got, {"mb": 5.0, "classes": {"java.lang.String": [10, 240], "[B": [20, 4000]}})
+        self.assertIsNone(L.live_memory("golemperf failed: x"))
 
     def test_golems_and_stress_measure_no_golems_once(self):
         counts = [p["params"]["golems"] for p in L.plan(["golems", "stress"], OPTS) if p["mode"] == "plugin"]
-        self.assertEqual(counts, [0, 25, 150])
+        self.assertEqual(counts, [0, 25, 100, 100])
 
     def test_unknown(self):
         with self.assertRaises(ValueError):
