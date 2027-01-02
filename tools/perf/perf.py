@@ -11,10 +11,10 @@ Tests (see tools/perf/README.md):
     mobs       300 cows and no golems: what having the plugin costs, with and without avoid-cauldrons
     labels     20 golems sorting among 441 labelled chests and 8 labelled furnaces, search-distance 64, deliver-reach 4
     chests     the itest perf suite (363 chests, 20 idle golems): pass/fail and tick time
-    soak       100 golems sorting for 60 minutes: does tick time or memory creep up?
-    stress     0 and 150 golems sorting: more than any server reports
+    stress     0 and 100 golems sorting (more than any server reports), then 100 for 60 minutes: slowdowns, memory leaks
+    soak       only that last part of stress
     quick      baseline, golems, search, idle, mobs, labels
-    all        baseline golems search cauldrons idle mobs labels chests (stress and soak only when named)
+    all        baseline golems search cauldrons idle mobs labels chests (stress only when named)
 
 --jfr SECONDS profiles each point after it's measured (Java Flight Recorder, through
 GolemTestHooks) and lists the plugin methods the main thread spent its time in.
@@ -49,6 +49,7 @@ RESULTS = os.path.expanduser("~/claude/perf-results")
 LABELS = ["stone", "ores", "food", "tools", "seeds", "maps", "books", "wool"]
 SAMPLE_SECONDS = 5
 SOAK_SAMPLE_SECONDS = 30
+SOAK_STRETCHES = 4
 LUCK = '{id:"minecraft:luck",duration:-1,show_particles:0b,show_icon:0b}'
 BIRCH = ",".join(f'{{Slot:{s}b,id:"minecraft:birch_log",count:64}}' for s in range(27))
 
@@ -458,7 +459,7 @@ def run_point(srv, arena, settings, point, opts):
         if not probing:
             log("    GolemTestHooks has no /golemperf: no p99, worst tick or deliveries (see tools/perf/README.md)")
         if test == "soak":
-            samples = measure(srv, params["minutes"] * 60, SOAK_SAMPLE_SECONDS, selector)
+            samples = soak(srv, point, selector)
         else:
             samples = measure(srv, opts["measure"], SAMPLE_SECONDS, selector)
         end = count(srv.cmd(f"execute if entity {selector}")) if selector else None
@@ -469,6 +470,25 @@ def run_point(srv, arena, settings, point, opts):
         point["reps"].append({"rep": rep + 1, "median": summary["median"], "golems_at_end": end})
         point["samples"] += samples
     finish(point)
+
+
+def soak(srv, point, selector):
+    """The long part, in stretches. Between them, and before and after, what memory is really in use:
+    that takes a full garbage collection, so ticks aren't recorded meanwhile."""
+    samples, stretch = [], point["params"]["minutes"] * 60 / SOAK_STRETCHES
+    point["live"], point["stretches"] = [], []
+    for i in range(SOAK_STRETCHES + 1):
+        srv.cmd("golemperf off")
+        reading = L.live_memory(L.strip_colours(srv.cmd("golemperf live")))
+        point["live"].append(reading)
+        log(f"    {reading['mb'] if reading else '?'} MB in use after {i * stretch / 60:.0f} min")
+        if i == SOAK_STRETCHES:
+            return samples
+        time.sleep(5)
+        srv.cmd("golemperf on")
+        got = measure(srv, stretch - 5, SOAK_SAMPLE_SECONDS, selector)
+        point["stretches"].append(L.summarize([s["mspt"] for s in got])["median"])
+        samples += [dict(s, t=s["t"] + i * stretch) for s in got]
 
 
 def profile(srv, point, opts):
@@ -557,6 +577,8 @@ def report(points, meta, compare_with, no_plugin=None):
         notes = list(s.get("noise", []))
         if p["test"] == "soak":
             notes.append(f"ms/tick {s.get('mspt_per_hour')}/h, memory {s.get('rss_mb_per_hour')} MB/h")
+            if p.get("live"):
+                notes += L.creeping(p["stretches"], p["live"]) or ["no slowdown, no leak"]
         ends = [r["golems_at_end"] for r in p.get("reps", []) if r.get("golems_at_end") not in (None, n)]
         if ends:
             notes.append(f"golems at the end: {ends} (want {n})")
@@ -574,6 +596,12 @@ def report(points, meta, compare_with, no_plugin=None):
                   "| Point | Without | With | Added (mean) | Added (p99) | Delivered/min without | with |", "|---|---|---|---|---|---|---|"]
         lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]:+.2f} | {r[4]:+.2f} | {r[5]} | {r[6]} |" for r in L.against(points, no_plugin["points"])]
     for p in points:
+        if p.get("live"):
+            lines += ["", f"## Over time: {L.label(p)}", "", "| Stretch | ms/tick (median) | MB in use after it |", "|---|---|---|",
+                      f"| start | | {(p['live'][0] or {}).get('mb')} |"]
+            lines += [f"| {i + 1} | {ms} | {(mem or {}).get('mb')} |" for i, (ms, mem) in enumerate(zip(p["stretches"], p["live"][1:]))]
+            lines += ["", "Objects that grew most after the first stretch:", ""]
+            lines += [f"- {name}: {a} -> {b}" for name, a, b in L.growers(p["live"])] or ["- none"]
         if p.get("profile"):
             f = p["profile"]
             lines += ["", f"## Profile: {L.label(p)}", "", f"{f['in_plugin']} of {f['samples']} main-thread samples were in the plugin.", ""]
@@ -616,12 +644,11 @@ def main(argv):
     ap.add_argument("--warmup", type=int, default=60, help="seconds before sampling each point")
     ap.add_argument("--measure", type=int, default=180, help="seconds sampled per point and repeat")
     ap.add_argument("--counts", default="0,25")
-    ap.add_argument("--stress-golems", type=int, default=150)
+    ap.add_argument("--stress-golems", type=int, default=100)
     ap.add_argument("--modes", default="plugin,vanilla")
     ap.add_argument("--distances", default="32")
     ap.add_argument("--cauldron-distances", default="32")
     ap.add_argument("--search-golems", type=int, default=20)
-    ap.add_argument("--soak-golems", type=int, default=100)
     ap.add_argument("--soak-minutes", type=int, default=60)
     ap.add_argument("--compare", help="an earlier results folder to compare with")
     ap.add_argument("--mobs", type=int, default=300)
@@ -643,7 +670,7 @@ def main(argv):
             "counts": [int(x) for x in a.counts.split(",")], "modes": a.modes.split(","),
             "distances": [int(x) for x in a.distances.split(",")],
             "cauldron_distances": [int(x) for x in a.cauldron_distances.split(",")],
-            "search_golems": a.search_golems, "soak_golems": a.soak_golems, "soak_minutes": a.soak_minutes,
+            "search_golems": a.search_golems, "soak_minutes": a.soak_minutes,
             "stress_golems": a.stress_golems,
             "mobs": a.mobs, "jfr": a.jfr}
     if max(opts["counts"] + [a.stress_golems]) > len(L.unit_positions()):

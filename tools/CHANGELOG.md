@@ -9,7 +9,9 @@ Versions are the plugin release each change came out with.
 ## 3.5.0 (not released yet)
 
 ### New
-- `run-perf.sh stress`: an optional performance test with 0 and 150 golems (`--stress-golems`). It only runs when named.
+- `run-perf.sh stress`: an optional performance test with 0 and 100 golems (`--stress-golems`), with the plugin on and off, followed by an hour with 100 golems working, measured in 4 stretches. It only runs when named and takes about 1 h 40 min.
+- `run-perf.sh stress` watches for slowdowns and memory leaks: after each stretch it reads what is alive in Java memory, and the report's "Over time" section flags tick time that got slower or memory that kept growing, and lists the classes that grew most. `run-perf.sh soak` runs only that part, with the same `--stress-golems` golems (the `--soak-golems` option is gone).
+- GolemTestHooks: `/golemperf live` lists what is still in use after a full garbage collection.
 - `rescue`: a new scenario `rescue-from-upstairs`. A golem on a floor 12 blocks above its copper chest, with stairs down, must count as lost and walk back down.
 - `tidy`: a new scenario `tidy-jukebox-playlist`. A golem delivers birch logs to a `[logs]` chest on a jukebox. On Paper 26.4 the chest's split stacks must be left alone; on 26.3, which has no jukebox playlists, they must be merged.
 - `commands`: a new scenario `getmanual-console`. From the console, `/cgc getmanual` must say how to use it, and name a player who isn't online. The `help` scenario also checks that the command is listed.
@@ -18,7 +20,7 @@ Versions are the plugin release each change came out with.
 ### Changed
 - The `golems` performance test now uses 0 and 25 golems (was 0, 20, 50, 100, 150, 200), and `quick` uses the same counts (was 0 and 200), because 25 golems per server is the load the plugin is optimized for and no server using the plugin reports more than 50. `--counts 0,25,75` adds 75 when a higher load is needed. `all` takes about 2 h 45 min instead of 5 h. Results at the new counts can't be compared with older runs' golem points: measure the older version again with `--ref`.
 - The `search`, `idle` and `cauldrons` performance tests now measure one search distance, 32, instead of several (`--distances` 32, was 32,64,96,128; `--cauldron-distances` 32, was 32,128), so each takes about 20 minutes. After changing the chest search, or when a server with a higher search-distance reports lag, run `run-perf.sh search idle --distances 32,128` and `run-perf.sh cauldrons --cauldron-distances 32,128`.
-- The itest hooks plugin is built against the Paper 26.4.1 API (build 91, beta) with Gradle 9.9.4, and its Gradle wrapper checks the download's checksum.
+- The itest hooks plugin is built against the Paper 26.4.1 API (build 103, beta) with Gradle 9.9.4, and its Gradle wrapper checks the download's checksum.
 - `tools/perf/README.md` brought up to date: how long each test takes, which tests repeat, how often `soak` samples, what `--no-plugin` leaves out, and when pluginDev is restarted and stopped.
 
 ## 3.4.2 (2026-12-24)

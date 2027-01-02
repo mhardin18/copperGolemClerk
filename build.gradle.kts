@@ -20,7 +20,7 @@ repositories {
 
 // The newest Paper API to build and test against, and the oldest Paper build the plugin supports
 // (PaperSupport.MIN_BUILD: Paper added the golem sorting event in 26.3 build 190).
-val paperApi = "26.4.1.build.91-beta"
+val paperApi = "26.4.1.build.103-beta"
 val minPaperApi = "26.3.build.190-stable"
 // The Paper API the unit tests run on: MockBukkit has no 26.4 build yet, and the newest one
 // (mockbukkit-v26.3) refuses any other API. Paper 26.4 itself is tested on pluginDev (tools/itest).

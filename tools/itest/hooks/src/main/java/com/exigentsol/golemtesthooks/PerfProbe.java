@@ -2,6 +2,7 @@ package com.exigentsol.golemtesthooks;
 
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.ParseException;
@@ -9,6 +10,8 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.HashMap;
 import java.util.Map;
+import javax.management.JMException;
+import javax.management.ObjectName;
 import jdk.jfr.Configuration;
 import jdk.jfr.Recording;
 import org.bukkit.entity.CopperGolem;
@@ -33,6 +36,7 @@ final class PerfProbe implements Listener {
 
     private static final int MAX_KEPT = 20_000;
     private static final int MAX_READ = 1_000;
+    private static final int LIVE_CLASSES = 60;
 
     private final JavaPlugin plugin;
     private final float[] ticks = new float[MAX_KEPT];
@@ -72,9 +76,10 @@ final class PerfProbe implements Listener {
                 case "off" -> set(false);
                 case "read" -> read();
                 case "jfr" -> jfr(args);
-                default -> "Usage: /golemperf on|off|read|jfr start|jfr stop FILE";
+                case "live" -> live();
+                default -> "Usage: /golemperf on|off|read|live|jfr start|jfr stop FILE";
             };
-        } catch (IOException | ParseException | RuntimeException e) {
+        } catch (IOException | ParseException | JMException | RuntimeException e) {
             return "golemperf failed: " + e;
         }
     }
@@ -106,6 +111,31 @@ final class PerfProbe implements Listener {
         dropped = 0;
         delivered = 0;
         return out.toString();
+    }
+
+    /**
+     * What is still in use after a full garbage collection (the server stands still for it, about a
+     * second): "live BYTES:", then the classes taking the most, as name=objects/bytes, and every class
+     * of CopperGolemClerk's. The process's memory can't show a leak: the whole heap is claimed at start.
+     */
+    private static String live() throws JMException {
+        String histogram = (String) ManagementFactory.getPlatformMBeanServer().invoke(
+                new ObjectName("com.sun.management:type=DiagnosticCommand"), "gcClassHistogram",
+                new Object[] {new String[0]}, new String[] {String[].class.getName()});
+        long total = 0;
+        int rank = 0;
+        StringBuilder out = new StringBuilder();
+        for (String line : histogram.split("\n")) {
+            String[] w = line.trim().split("\\s+"); // "1:  12345  67890  java.lang.String (java.base@25)"
+            if (w.length < 4 || !w[0].matches("\\d+:")) {
+                continue;
+            }
+            total += Long.parseLong(w[2]);
+            if (rank++ < LIVE_CLASSES || w[3].startsWith("com.exigentsol.coppergolemclerk.")) {
+                out.append(' ').append(w[3]).append('=').append(w[1]).append('/').append(w[2]);
+            }
+        }
+        return "live " + total + ":" + out;
     }
 
     private String jfr(String[] args) throws IOException, ParseException {

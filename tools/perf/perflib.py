@@ -190,6 +190,45 @@ def forceload_strips(radius, limit=256):
     return strips
 
 
+# ---- the long part of the stress test: does it slow down, does memory leak?
+
+LEAK_RATIO, LEAK_MB = 1.05, 20
+
+
+def live_memory(reply):
+    """{"mb": ..., "classes": {name: [objects, bytes]}} from /golemperf live, or None."""
+    m = re.search(r"live (\d+):(.*)", reply, re.S)
+    if not m:
+        return None
+    classes = {n: [int(c), int(b)] for n, c, b in re.findall(r"(\S+)=(\d+)/(\d+)", m.group(2))}
+    return {"mb": round(int(m.group(1)) / 1e6, 1), "classes": classes}
+
+
+def creeping(quarters, live):
+    """What got worse over the long part, in words; empty if nothing did.
+
+    quarters: median ms/tick of each stretch. live: live_memory() before the first stretch and after
+    each. Memory counts as leaking if it rose in every stretch after the first (which fills caches)
+    and by more than LEAK_RATIO and LEAK_MB in all. One stretch up and the next down is normal."""
+    out = []
+    if len(quarters) > 1 and quarters[-1] > quarters[0] * WORSE_RATIO and quarters[-1] - quarters[0] > WORSE_MS:
+        out.append(f"SLOWER: {quarters[0]} -> {quarters[-1]} ms/tick")
+    mbs = [x["mb"] for x in live if x][1:]
+    if len(mbs) > 2 and all(b > a for a, b in zip(mbs, mbs[1:])) and mbs[-1] > mbs[0] * LEAK_RATIO and mbs[-1] - mbs[0] > LEAK_MB:
+        out.append(f"MEMORY KEEPS GROWING: {mbs[0]} -> {mbs[-1]} MB in use")
+    return out
+
+
+def growers(live, n=10):
+    """The classes whose objects grew most from the second reading to the last: (name, before, after)."""
+    kept = [x for x in live if x]
+    if len(kept) < 3:
+        return []
+    first, last = kept[1]["classes"], kept[-1]["classes"]
+    rows = [(k, first[k][0], v[0], v[1] - first[k][1]) for k, v in last.items() if k in first and v[1] > first[k][1]]
+    return [r[:3] for r in sorted(rows, key=lambda r: -r[3])[:n]]
+
+
 # ---- what a run does
 
 def plan(tests, opts):
@@ -204,11 +243,14 @@ def plan(tests, opts):
                     points.append({"test": "golems", "mode": mode, "params": {"golems": n}})
         elif test == "stress":
             # More golems than any server reports, only when named. 0 golems too, for what they add.
+            # Then the long part (soak): slowdowns and memory leaks.
             for mode in opts["modes"]:
                 for n in (0, opts["stress_golems"]):
                     point = {"test": "golems", "mode": mode, "params": {"golems": n}}
                     if point not in points:  # `golems stress`: 0 golems once
                         points.append(point)
+            if "plugin" in opts["modes"]:
+                points += plan(["soak"], opts)
         elif test == "search":
             for mode in ("vanilla", "nojar"):
                 if mode in opts["modes"]:
@@ -239,7 +281,7 @@ def plan(tests, opts):
         elif test == "chests":
             points.append({"test": "chests", "mode": "plugin", "params": {}})
         elif test == "soak":
-            points.append({"test": "soak", "mode": "plugin", "params": {"golems": opts["soak_golems"], "minutes": opts["soak_minutes"]}})
+            points.append({"test": "soak", "mode": "plugin", "params": {"golems": opts["stress_golems"], "minutes": opts["soak_minutes"]}})
         else:
             raise ValueError(f"unknown test: {test}")
     return points

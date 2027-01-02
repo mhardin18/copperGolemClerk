@@ -10,7 +10,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4.1.build.91-beta")
+    compileOnly("io.papermc.paper:paper-api:26.4.1.build.103-beta")
 }
 
 java {
