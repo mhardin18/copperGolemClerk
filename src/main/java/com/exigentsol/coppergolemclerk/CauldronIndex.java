@@ -6,7 +6,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
@@ -20,7 +20,8 @@ import org.bukkit.block.data.BlockData;
  * and for avoid-cauldrons, which listens for mob moves only while a golem is near a filled one.
  * Cauldrons aren't block entities, so they can't be listed the way chests are, and reading
  * every block out to 128 was far too slow. Instead each chunk is asked whether it has a
- * cauldron at all (a quick look at its block palette); only chunks that do are scanned. What's
+ * cauldron at all (a quick look at its block palette); only chunks that do are scanned,
+ * and of those only the 16-block layers golems look at. What's
  * found is kept for a few seconds and shared by every golem. It isn't kept up to date by block
  * events, since /setblock and world editors place blocks without any, so a new cauldron is
  * seen within KEEP_MILLIS. Whether a cauldron is full, or fed by dripstone, is checked on the
@@ -65,13 +66,17 @@ final class CauldronIndex {
         return false;
     };
 
-    /** Every cauldron in a chunk (see isCauldron). A seam: MockBukkit lacks chunk snapshots. */
-    static Function<Chunk, List<HomeFinder.Pos>> scan = CauldronIndex::scanSnapshot;
+    /**
+     * Every cauldron (see isCauldron) in these layers of a chunk: layer n is y 16n to 16n+15.
+     * A seam: MockBukkit lacks chunk snapshots.
+     */
+    static BiFunction<Chunk, List<Integer>, Map<Integer, List<HomeFinder.Pos>>> scan = CauldronIndex::scanSnapshot;
 
     private record Key(UUID world, int x, int z) {
     }
 
-    private record Entry(long at, List<HomeFinder.Pos> cauldrons) {
+    /** The layers of a chunk looked at so far; a layer is read when a golem near it first asks. */
+    private record Entry(long at, boolean mayHave, Map<Integer, List<HomeFinder.Pos>> layers) {
     }
 
     private static final Map<Key, Entry> chunks = new HashMap<>();
@@ -87,6 +92,8 @@ final class CauldronIndex {
     static Block nearest(Block at, int h, int v, Predicate<Block> wanted, long now) {
         World world = at.getWorld();
         prune(now);
+        int lowest = Math.max(at.getY() - v, world.getMinHeight()) >> 4;
+        int highest = Math.min(at.getY() + v, world.getMaxHeight() - 1) >> 4;
         Block best = null;
         long bestDist = Long.MAX_VALUE;
         for (int cx = (at.getX() - h) >> 4; cx <= (at.getX() + h) >> 4; cx++) {
@@ -94,7 +101,7 @@ final class CauldronIndex {
                 if (!world.isChunkLoaded(cx, cz)) {
                     continue;
                 }
-                for (HomeFinder.Pos p : cauldrons(world, cx, cz, now)) {
+                for (HomeFinder.Pos p : cauldrons(world, cx, cz, lowest, highest, now)) {
                     long dx = p.x() - at.getX();
                     long dy = p.y() - at.getY();
                     long dz = p.z() - at.getZ();
@@ -113,29 +120,49 @@ final class CauldronIndex {
         return best;
     }
 
-    private static List<HomeFinder.Pos> cauldrons(World world, int cx, int cz, long now) {
+    /** The cauldrons in these layers of a chunk. Reading whole chunks took 55 ms where many had cauldrons. */
+    private static List<HomeFinder.Pos> cauldrons(World world, int cx, int cz, int lowest, int highest, long now) {
         Key key = new Key(world.getUID(), cx, cz);
         Entry entry = chunks.get(key);
         if (entry == null || now - entry.at() > KEEP_MILLIS) {
-            Chunk chunk = world.getChunkAt(cx, cz);
-            entry = new Entry(now, mayHaveCauldron.test(chunk) ? scan.apply(chunk) : List.of());
+            entry = new Entry(now, mayHaveCauldron.test(world.getChunkAt(cx, cz)), new HashMap<>());
             chunks.put(key, entry);
         }
-        return entry.cauldrons();
+        if (!entry.mayHave()) {
+            return List.of();
+        }
+        List<Integer> missing = new ArrayList<>();
+        for (int layer = lowest; layer <= highest; layer++) {
+            if (!entry.layers().containsKey(layer)) {
+                missing.add(layer);
+            }
+        }
+        if (!missing.isEmpty()) {
+            entry.layers().putAll(scan.apply(world.getChunkAt(cx, cz), missing));
+        }
+        List<HomeFinder.Pos> found = new ArrayList<>();
+        for (int layer = lowest; layer <= highest; layer++) {
+            found.addAll(entry.layers().getOrDefault(layer, List.of()));
+        }
+        return found;
     }
 
-    private static List<HomeFinder.Pos> scanSnapshot(Chunk chunk) {
-        List<HomeFinder.Pos> found = new ArrayList<>();
+    private static Map<Integer, List<HomeFinder.Pos>> scanSnapshot(Chunk chunk, List<Integer> layers) {
+        Map<Integer, List<HomeFinder.Pos>> found = new HashMap<>();
         ChunkSnapshot snap = chunk.getChunkSnapshot(false, false, false);
         int baseX = chunk.getX() << 4;
         int baseZ = chunk.getZ() << 4;
         World world = chunk.getWorld();
-        for (int y = world.getMinHeight(); y < world.getMaxHeight(); y++) {
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    Material type = snap.getBlockType(x, y, z);
-                    if (isCauldron(type)) {
-                        found.add(new HomeFinder.Pos(baseX + x, y, baseZ + z));
+        for (int layer : layers) {
+            List<HomeFinder.Pos> here = new ArrayList<>();
+            found.put(layer, here);
+            int top = Math.min((layer << 4) + 16, world.getMaxHeight());
+            for (int y = Math.max(layer << 4, world.getMinHeight()); y < top; y++) {
+                for (int x = 0; x < 16; x++) {
+                    for (int z = 0; z < 16; z++) {
+                        if (isCauldron(snap.getBlockType(x, y, z))) {
+                            here.add(new HomeFinder.Pos(baseX + x, y, baseZ + z));
+                        }
                     }
                 }
             }

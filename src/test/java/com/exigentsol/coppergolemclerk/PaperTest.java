@@ -4,7 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.util.BoundingBox;
@@ -109,18 +111,21 @@ abstract class PaperTest {
         MockBukkit.unmock();
     }
 
-    /** Cauldrons in a chunk, within the heights tests use (FLOOR - 12 to FLOOR + 12). */
-    static List<HomeFinder.Pos> cauldronsIn(org.bukkit.Chunk chunk) {
-        List<HomeFinder.Pos> found = new ArrayList<>();
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 16; z++) {
-                for (int y = FLOOR - 12; y <= FLOOR + 12; y++) {
-                    Material type = chunk.getBlock(x, y, z).getType();
-                    if (CauldronIndex.isCauldron(type)) {
-                        found.add(new HomeFinder.Pos((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
+    /** The cauldrons in these layers of a chunk, as CauldronIndex.scan gives them, without a snapshot. */
+    static Map<Integer, List<HomeFinder.Pos>> cauldronsIn(org.bukkit.Chunk chunk, List<Integer> layers) {
+        Map<Integer, List<HomeFinder.Pos>> found = new HashMap<>();
+        for (int layer : layers) {
+            List<HomeFinder.Pos> here = new ArrayList<>();
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int y = layer << 4; y < (layer << 4) + 16; y++) {
+                        if (CauldronIndex.isCauldron(chunk.getBlock(x, y, z).getType())) {
+                            here.add(new HomeFinder.Pos((chunk.getX() << 4) + x, y, (chunk.getZ() << 4) + z));
+                        }
                     }
                 }
             }
+            found.put(layer, here);
         }
         return found;
     }
